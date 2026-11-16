@@ -2,12 +2,15 @@
 
 namespace App\Livewire\Storefront;
 
+use App\Models\ChatSession;
 use App\Models\ContactMessage;
 use App\Models\Setting;
 use App\Rules\PhoneNumber;
+use App\Services\Bot\Ai\AiAssistant;
 use App\Services\Bot\BotEngine;
 use App\Support\Attribution;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -17,8 +20,11 @@ use Livewire\Component;
  * - Bot off (default): a form that stores a question with the visitor's
  *   phone; `chat-messages:send` delivers it to the Super Admin on Telegram on
  *   a schedule, so a Telegram outage never loses a message.
- * - Bot on (Admin > Bot training > Website consultant): the rule-based bot
- *   (no AI, App\Services\Bot\BotEngine) answers first. "Leave your phone" and
+ * - Bot on (Admin > Bot training > Website consultant): the visitor first
+ *   registers (first name, surname, phone; stored as a ChatSession whose uuid
+ *   lives in the Laravel session only), then the rule-based bot
+ *   (App\Services\Bot\BotEngine) answers; typed text goes to the AI
+ *   assistant first when it is available, with the rule bot as the floor. "Leave your phone" and
  *   "Talk to a person" open the same form, so nothing reaches staff any
  *   other way. The conversation lives in the visitor's session (no account,
  *   no database row) so it survives page changes; the transcript is #[Locked]
@@ -28,7 +34,11 @@ class ChatWidget extends Component
 {
     private const MIN_FILL_SECONDS = 3;
 
-    private const SESSION_KEY = 'bot.web';
+    /** Not under `bot.web.`: putting an array there would overwrite the registration uuid key. */
+    private const SESSION_KEY = 'bot.chat';
+
+    /** Laravel-session key holding the registered ChatSession uuid (never client input). */
+    private const REGISTRATION_KEY = 'bot.web.session';
 
     private const MAX_MESSAGES = 30;
 
@@ -41,6 +51,13 @@ class ChatWidget extends Component
     public string $phone = '';
 
     public string $message = '';
+
+    // Registration step (bot mode).
+    public string $firstName = '';
+
+    public string $surname = '';
+
+    public string $regPhone = '';
 
     public bool $submitted = false;
 
@@ -67,6 +84,10 @@ class ChatWidget extends Component
     #[Locked]
     public bool $botMode = false;
 
+    /** Bot mode on and no registered ChatSession in this Laravel session yet. */
+    #[Locked]
+    public bool $needsRegistration = false;
+
     /** @var list<array<string, mixed>> */
     #[Locked]
     public array $messages = [];
@@ -89,6 +110,13 @@ class ChatWidget extends Component
             $current = is_array($saved) && ($saved['locale'] ?? null) === app()->getLocale();
             $this->messages = $current ? (array) ($saved['messages'] ?? []) : [];
             $this->formMode = $current && in_array($saved['form'] ?? null, ['lead', 'handoff'], true) ? $saved['form'] : null;
+
+            $this->needsRegistration = $this->chatSession() === null;
+
+            if ($this->needsRegistration) {
+                $this->messages = [];
+                $this->formMode = null;
+            }
         }
     }
 
@@ -98,7 +126,7 @@ class ChatWidget extends Component
     protected function rules(): array
     {
         return [
-            'phone' => ['required', 'string', 'max:32', new PhoneNumber],
+            'phone' => [$this->botMode ? 'nullable' : 'required', 'string', 'max:32', new PhoneNumber],
             'message' => ['required', 'string', 'min:2', 'max:1000'],
         ];
     }
@@ -111,20 +139,89 @@ class ChatWidget extends Component
         return [
             'phone' => __('storefront.chat.phone'),
             'message' => __('storefront.chat.message'),
+            'firstName' => __('storefront.chat.register_first_name'),
+            'surname' => __('storefront.chat.register_surname'),
+            'regPhone' => __('storefront.chat.register_phone'),
         ];
+    }
+
+    /** The registered session of this visitor, looked up by the server-held uuid only. */
+    private function chatSession(): ?ChatSession
+    {
+        $uuid = session(self::REGISTRATION_KEY);
+
+        if (! is_string($uuid) || $uuid === '') {
+            return null;
+        }
+
+        return ChatSession::query()->where('uuid', $uuid)->where('channel', 'web')->first();
+    }
+
+    /** Registration form submit: validate, trap, throttle, then create the ChatSession. */
+    public function register(BotEngine $engine): void
+    {
+        if (! $this->botMode || ! $this->needsRegistration) {
+            return;
+        }
+
+        // Spam traps: save nothing and just show the form again (no signal, no fake success).
+        if ($this->website !== '' || now()->getTimestamp() - $this->renderedAt < self::MIN_FILL_SECONDS) {
+            return;
+        }
+
+        $name = ['required', 'string', 'min:2', 'max:60', "regex:/^[\\p{L}\\p{M}][\\p{L}\\p{M}\\s'’\\-]*$/u"];
+
+        $this->resetErrorBag();
+        $this->validate([
+            'firstName' => $name,
+            'surname' => $name,
+            'regPhone' => ['required', 'string', 'max:32', new PhoneNumber],
+        ], ['firstName.regex' => __('storefront.chat.register_name_invalid'), 'surname.regex' => __('storefront.chat.register_name_invalid')]);
+
+        $ipKey = 'chatreg:ip:'.request()->ip();
+        $phoneKey = 'chatreg:phone:'.PhoneNumber::digits($this->regPhone);
+
+        if (RateLimiter::tooManyAttempts($ipKey, 5) || RateLimiter::tooManyAttempts($phoneKey, 3)) {
+            $this->addError('regPhone', __('storefront.chat.throttled'));
+
+            return;
+        }
+
+        RateLimiter::hit($ipKey, 600);
+        RateLimiter::hit($phoneKey, 3600);
+
+        $session = ChatSession::create([
+            'uuid' => (string) Str::uuid(),
+            'channel' => 'web',
+            'first_name' => trim($this->firstName),
+            'surname' => trim($this->surname),
+            'phone' => trim($this->regPhone),
+            'locale' => app()->getLocale(),
+            'state' => 'active',
+            'page' => mb_substr($this->page, 0, 255),
+            'utm' => $this->utm !== [] ? $this->utm : null,
+            'referrer' => $this->referrer,
+        ]);
+
+        session()->put(self::REGISTRATION_KEY, $session->uuid);
+        $this->needsRegistration = false;
+        $this->firstName = $this->surname = $this->regPhone = '';
+        $this->messages = [];
+        $this->formMode = null;
+        $this->addBot($engine->start(app()->getLocale())->toArray());
     }
 
     /** First open: greet with the start menu. Called by the window, so plain page views cost nothing. */
     public function openBot(BotEngine $engine): void
     {
-        if ($this->botMode && $this->messages === []) {
+        if ($this->botMode && ! $this->needsRegistration && $this->messages === []) {
             $this->addBot($engine->start(app()->getLocale())->toArray());
         }
     }
 
     public function restartBot(BotEngine $engine): void
     {
-        if (! $this->botMode) {
+        if (! $this->botMode || $this->needsRegistration) {
             return;
         }
 
@@ -139,7 +236,7 @@ class ChatWidget extends Component
         $text = trim(mb_substr($this->text, 0, 500));
         $this->text = '';
 
-        if (! $this->botMode || $text === '') {
+        if (! $this->botMode || $this->needsRegistration || $text === '') {
             return;
         }
 
@@ -155,14 +252,33 @@ class ChatWidget extends Component
 
         // `typed`: a real question (button labels are recorded as user turns too).
         $this->add(['from' => 'user', 'text' => $text, 'typed' => true]);
-        $this->handle($engine->ask($text, app()->getLocale(), 'web')->toArray());
+
+        $session = $this->chatSession();
+
+        if ($session === null) {
+            $this->needsRegistration = true;
+
+            return;
+        }
+
+        $ai = app(AiAssistant::class);
+        $reply = $ai->isAvailable() ? $ai->answer($session, $text, app()->getLocale()) : null;
+
+        $this->handle(($reply ?? $engine->ask($text, app()->getLocale(), 'web'))->toArray());
     }
 
     public function press(BotEngine $engine, int $message, int $button): void
     {
         $picked = $this->messages[$message]['buttons'][$button] ?? null;
 
-        if (! $this->botMode || ! is_array($picked) || ! empty($picked['url'])) {
+        if (! $this->botMode || $this->needsRegistration || ! is_array($picked) || ! empty($picked['url'])) {
+            return;
+        }
+
+        // The server session may have expired since the page was rendered.
+        if ($this->chatSession() === null) {
+            $this->needsRegistration = true;
+
             return;
         }
 
@@ -233,13 +349,33 @@ class ChatWidget extends Component
 
     private function addBot(array $reply): void
     {
-        $this->add(['from' => 'bot'] + array_intersect_key($reply, array_flip(['kind', 'text', 'buttons', 'form'])));
+        $this->add(['from' => 'bot'] + array_intersect_key($reply, array_flip(['kind', 'text', 'buttons', 'form'])), $reply['matchedBy'] ?? null);
     }
 
-    private function add(array $message): void
+    private function add(array $message, ?string $matchedBy = null): void
     {
+        $this->record($message, $matchedBy);
+
         $this->messages = array_slice([...$this->messages, $message], -self::MAX_MESSAGES);
         $this->remember();
+    }
+
+    /** Append the turn (text only) to the registered session's transcript. */
+    private function record(array $message, ?string $matchedBy): void
+    {
+        if (! $this->botMode || $this->needsRegistration) {
+            return;
+        }
+
+        $session = $this->chatSession();
+
+        if ($session === null) {
+            return;
+        }
+
+        $from = $message['from'] === 'user' ? 'user' : ($matchedBy === 'ai' ? 'ai' : 'bot');
+
+        $session->appendTurn($from, (string) ($message['text'] ?? ''), $matchedBy);
     }
 
     /** Keep the conversation (and an open phone form) for the next page. */
@@ -258,10 +394,28 @@ class ChatWidget extends Component
         }
 
         $this->resetErrorBag();
-        $this->validate();
+
+        // Bot mode: name and phone come from the registered session, never from the client.
+        $session = null;
+
+        if ($this->botMode) {
+            $session = $this->chatSession();
+
+            if ($session === null) {
+                $this->needsRegistration = true;
+
+                return;
+            }
+
+            $this->validateOnly('message');
+            $phone = $session->phone;
+        } else {
+            $this->validate();
+            $phone = trim($this->phone);
+        }
 
         $ipKey = 'chat:ip:'.request()->ip();
-        $phoneKey = 'chat:phone:'.PhoneNumber::digits($this->phone);
+        $phoneKey = 'chat:phone:'.PhoneNumber::digits($phone);
 
         if (RateLimiter::tooManyAttempts($ipKey, 5) || RateLimiter::tooManyAttempts($phoneKey, 3)) {
             $this->addError('message', __('storefront.chat.throttled'));
@@ -274,7 +428,8 @@ class ChatWidget extends Component
 
         ContactMessage::create([
             'source' => 'chat',
-            'phone' => trim($this->phone),
+            'name' => $session ? $session->fullName() : null,
+            'phone' => $phone,
             'message' => trim($this->message),
             'page' => mb_substr($this->page, 0, 255),
             'locale' => app()->getLocale(),
@@ -300,6 +455,8 @@ class ChatWidget extends Component
 
     public function render()
     {
-        return view('livewire.storefront.chat-widget');
+        return view('livewire.storefront.chat-widget', [
+            'registeredPhone' => $this->botMode && ! $this->needsRegistration && $this->formMode !== null ? $this->chatSession()?->phone : null,
+        ]);
     }
 }

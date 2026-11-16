@@ -5,6 +5,7 @@ namespace App\Livewire\Admin\Bot;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\BotAnswer;
 use App\Models\Setting;
+use App\Services\Bot\Ai\AiAssistant;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -28,6 +29,8 @@ class Index extends Component
 
     public bool $telegramEnabled = false;
 
+    public bool $aiEnabled = false;
+
     #[Locked]
     public ?int $deletingId = null;
 
@@ -38,6 +41,7 @@ class Index extends Component
         $settings = Setting::current();
         $this->webEnabled = (bool) $settings->bot_web_enabled;
         $this->telegramEnabled = (bool) $settings->bot_telegram_enabled;
+        $this->aiEnabled = (bool) $settings->bot_ai_enabled;
     }
 
     public function updatedWebEnabled(bool $value): void
@@ -50,6 +54,12 @@ class Index extends Component
     {
         $this->authorizeSuperAdmin();
         Setting::current()->update(['bot_telegram_enabled' => $value]);
+    }
+
+    public function updatedAiEnabled(bool $value): void
+    {
+        $this->authorizeSuperAdmin();
+        Setting::current()->update(['bot_ai_enabled' => $value]);
     }
 
     public function confirmDelete(int $id): void
@@ -87,6 +97,7 @@ class Index extends Component
 
         return view('livewire.admin.bot.index', [
             'answers' => $answers,
+            'ai' => app(AiAssistant::class)->status(),
             'canSwitch' => Gate::allows('super-admin'),
             'hasStart' => $answers->contains(fn ($a) => $a->is_start && $a->is_active),
         ])->layout('layouts.admin', [

@@ -3,6 +3,8 @@
 namespace App\Livewire\Admin\Bot;
 
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Models\ChatSession;
+use App\Services\Bot\Ai\AiAssistant;
 use App\Services\Bot\BotEngine;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -71,7 +73,14 @@ class TestChat extends Component
         }
 
         $this->add(['from' => 'user', 'text' => $text]);
-        $this->addBot($engine->ask($text, $this->locale, 'admin', learn: false)->toArray());
+
+        // Throwaway, never saved: the AI sees a session with no history and no buyer data.
+        $ai = app(AiAssistant::class);
+        $reply = $ai->isAvailable()
+            ? $ai->answer(new ChatSession(['channel' => 'web', 'locale' => $this->locale, 'ai_turns' => 0]), $text, $this->locale)
+            : null;
+
+        $this->addBot(($reply ?? $engine->ask($text, $this->locale, 'admin', learn: false))->toArray());
     }
 
     public function press(BotEngine $engine, int $message, int $button): void

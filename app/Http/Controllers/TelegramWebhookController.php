@@ -20,13 +20,13 @@ use Illuminate\Http\Request;
  * set together with the webhook URL in Admin\Settings\Show::
  * connectTelegramBot()).
  *
- * Only plain text messages and inline-button presses are handled (bot
- * buttons via App\Services\Bot\TelegramBotChat, seller outcome buttons via
- * SellerTelegramService) — anything else Telegram might send (photos,
- * stickers, edited_message, ...) is
- * silently ignored (still a 200, since Telegram will keep retrying a
- * non-2xx response) rather than erroring, since this app only supports
- * a plain text conversation.
+ * Text messages and inline-button presses are handled (bot buttons via
+ * App\Services\Bot\TelegramBotChat, seller outcome buttons via
+ * SellerTelegramService). Media (photo, document, voice, ...) in a buyer's
+ * private chat gets a "text only" reply, lands in the Admin inbox as a
+ * "[photo] caption" line and is forwarded to the bot admin's chat. Anything
+ * else (media elsewhere, edited_message, ...) is silently ignored (still a
+ * 200, since Telegram will keep retrying a non-2xx response).
  */
 class TelegramWebhookController extends Controller
 {
@@ -52,11 +52,21 @@ class TelegramWebhookController extends Controller
         $text = $message['text'] ?? null;
         $chatId = $message['chat']['id'] ?? null;
 
-        if (! $text || ! $chatId) {
+        if (! $chatId || ! is_array($message)) {
             return response()->json(['ok' => true]);
         }
 
         $from = $message['from'] ?? [];
+
+        if (! $text) {
+            // A shared contact during registration is handled by the bot; other non-text
+            // messages in a buyer's private chat go to the staff inbox.
+            if (! $botChat->handleMessage($message) && ($body = $botChat->handleMedia($message)) !== null) {
+                $this->storeInInbox($chatId, $from, $body, $message['message_id'] ?? null);
+            }
+
+            return response()->json(['ok' => true]);
+        }
 
         // A linking token is a secret: handled here and never saved to the inbox.
         if (preg_match('/^\/start(?:@\w+)?\s+(\S+)/', $text, $match)) {
@@ -69,10 +79,20 @@ class TelegramWebhookController extends Controller
 
         // The rule-based bot (when switched on) answers buyers in private chats;
         // everything else, and hand-off messages, go to the Admin inbox below.
-        if (is_array($message) && $botChat->handleMessage($message)) {
+        if ($botChat->handleMessage($message)) {
             return response()->json(['ok' => true]);
         }
 
+        $this->storeInInbox($chatId, $from, $text, $message['message_id'] ?? null);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $from
+     */
+    private function storeInInbox(int|string $chatId, array $from, string $body, mixed $telegramMessageId): void
+    {
         $contact = TelegramContact::query()->updateOrCreate(
             ['chat_id' => $chatId],
             [
@@ -86,10 +106,8 @@ class TelegramWebhookController extends Controller
         TelegramMessage::create([
             'telegram_contact_id' => $contact->id,
             'direction' => 'in',
-            'body' => $text,
-            'telegram_message_id' => $message['message_id'] ?? null,
+            'body' => $body,
+            'telegram_message_id' => $telegramMessageId,
         ]);
-
-        return response()->json(['ok' => true]);
     }
 }

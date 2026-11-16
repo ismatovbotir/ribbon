@@ -126,6 +126,12 @@ class TelegramBotService
         }
     }
 
+    /** Forwards one message (as is, with its media) to another chat, e.g. a buyer's photo to the bot admin. */
+    public function forwardMessage(string $token, int|string $toChatId, int|string $fromChatId, int $messageId): void
+    {
+        $this->call($token, 'forwardMessage', ['chat_id' => $toChatId, 'from_chat_id' => $fromChatId, 'message_id' => $messageId]);
+    }
+
     /** Stops the spinner on a pressed inline button and shows a short toast. */
     public function answerCallbackQuery(string $token, string $callbackId, string $text): void
     {

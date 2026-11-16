@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\Storefront\ChatWidget;
 use App\Models\BotAnswer;
 use App\Models\BotUnanswered;
+use App\Models\ChatSession;
 use App\Models\ContactMessage;
 use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,6 +29,9 @@ class ChatWidgetBotTest extends TestCase
 
     private function botOn(): void
     {
+        // Bot mode needs a registered visitor; most tests exercise the chat after that step.
+        $registered = ChatSession::create(['channel' => 'web', 'first_name' => 'Ali', 'surname' => 'Valiyev', 'phone' => '+998901234567', 'locale' => 'en']);
+        $this->withSession(['bot.web.session' => $registered->uuid]);
         Setting::current()->update(['bot_web_enabled' => true]);
         BotAnswer::create([
             'name' => 'Prices',
@@ -171,7 +175,7 @@ class ChatWidgetBotTest extends TestCase
             ['from' => 'user', 'text' => '110 mm', 'typed' => false, 'action' => 'finder', 'target' => 'c1.2-3'],
             ['from' => 'bot', 'kind' => 'finder', 'text' => 'Pick', 'buttons' => [['label' => 'Leave my phone', 'action' => 'lead', 'target' => '', 'url' => null]]],
         ];
-        session()->put('bot.web', ['locale' => app()->getLocale(), 'messages' => $messages, 'form' => null]);
+        session()->put('bot.chat', ['locale' => app()->getLocale(), 'messages' => $messages, 'form' => null]);
 
         $widget = Livewire::test(ChatWidget::class)->call('press', 3, 0);
 

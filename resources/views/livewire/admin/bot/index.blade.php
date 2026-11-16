@@ -21,14 +21,15 @@
             <p class="text-xs text-text-muted">{{ __('admin.bot.switch_hint') }}</p>
         </div>
         @if ($canSwitch)
-            <div class="grid gap-2 px-5 py-4 sm:grid-cols-2">
+            <div class="grid gap-2 px-5 py-4 sm:grid-cols-2 lg:grid-cols-3">
                 <x-toggle wire:model.live="webEnabled" :label="__('admin.bot.switch_web')" :caption="$webEnabled ? __('admin.bot.on') : __('admin.bot.off')" />
                 <x-toggle wire:model.live="telegramEnabled" :label="__('admin.bot.switch_telegram')" :caption="$telegramEnabled ? __('admin.bot.on') : __('admin.bot.off')" />
+                <x-toggle wire:model.live="aiEnabled" :label="__('admin.bot.ai_title')" :caption="$aiEnabled ? __('admin.bot.on') : __('admin.bot.off')" />
             </div>
         @else
             {{-- Moderators see the state; only Super Admin switches the bot on or off. --}}
             <dl class="grid gap-x-10 gap-y-2 px-5 py-4 sm:grid-cols-2">
-                @foreach (['switch_web' => $webEnabled, 'switch_telegram' => $telegramEnabled] as $label => $on)
+                @foreach (['switch_web' => $webEnabled, 'switch_telegram' => $telegramEnabled, 'ai_title' => $aiEnabled] as $label => $on)
                     <div class="flex min-h-11 items-center justify-between gap-4">
                         <dt class="text-sm text-text-primary">{{ __('admin.bot.'.$label) }}</dt>
                         <dd><x-badge :variant="$on ? 'success' : 'muted'" dot>{{ $on ? __('admin.bot.on') : __('admin.bot.off') }}</x-badge></dd>
@@ -37,6 +38,17 @@
             </dl>
             <p class="px-5 pb-4 text-xs text-text-muted">{{ __('admin.bot.switch_super_only') }}</p>
         @endif
+
+        {{-- AI status: key, circuit breaker, daily usage. Read-only, shown to every role that can open this page. --}}
+        <ul class="flex flex-wrap gap-x-6 gap-y-1 border-t border-border px-5 py-3 text-xs text-text-secondary" aria-label="{{ __('admin.bot.ai_title') }}">
+            <li>{{ $ai['configured'] ? __('admin.bot.key_ok') : __('admin.bot.key_missing') }}</li>
+            @if ($ai['down_until'])
+                <li class="font-medium text-warning-700">{{ __('admin.bot.paused', ['time' => $ai['down_until']->format('H:i'), 'reason' => $ai['down_reason'] ?? '—']) }}</li>
+            @elseif ($ai['enabled'] && $ai['configured'])
+                <li>{{ __('admin.bot.running') }}</li>
+            @endif
+            <li class="font-mono tabular-nums">{{ __('admin.bot.requests_today', ['count' => $ai['today'], 'cap' => config('ribbon.ai.daily_requests')]) }}</li>
+        </ul>
     </section>
 
     @unless ($hasStart)

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\BotAnswer;
 use App\Models\BotUnanswered;
+use App\Models\ChatSession;
 use App\Models\Setting;
 use App\Models\TelegramLink;
 use App\Models\TelegramMessage;
@@ -29,6 +30,9 @@ class TelegramRuleBotTest extends TestCase
             'telegram_webhook_secret' => 'the-secret',
             'bot_telegram_enabled' => true,
         ]);
+
+        // Buyers are registered before the bot answers (see TelegramBotRegistrationTest).
+        ChatSession::create(['channel' => 'telegram', 'telegram_chat_id' => '555', 'locale' => 'ru', 'state' => 'active', 'first_name' => 'Aziz', 'surname' => 'Karimov', 'phone' => '+998901234567']);
 
         BotAnswer::create([
             'name' => 'Prices',

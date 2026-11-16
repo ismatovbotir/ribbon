@@ -34,6 +34,7 @@ use Illuminate\Database\Eloquent\Model;
     'telegram_channel_url',
     'bot_web_enabled',
     'bot_telegram_enabled',
+    'bot_ai_enabled',
 ])]
 class Setting extends Model
 {
@@ -54,6 +55,7 @@ class Setting extends Model
             'office_address' => 'array',
             'bot_web_enabled' => 'boolean',
             'bot_telegram_enabled' => 'boolean',
+            'bot_ai_enabled' => 'boolean',
         ];
     }
 

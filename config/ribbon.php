@@ -42,4 +42,13 @@ return [
     // Claude Desktop MCP (routes/ai.php, local/SSH only): the Super Admin
     // user every MCP action is done as. Empty = every MCP tool refuses.
     'mcp_admin_email' => env('MCP_ADMIN_EMAIL'),
+
+    // AI assistant on the consultant chat (spec .claude/docs/bot/ai-assistant.md).
+    // The rule bot is always the fallback; these only bound the API usage.
+    'ai' => [
+        'model' => env('AI_MODEL', 'claude-haiku-5-5'),
+        'daily_requests' => (int) env('AI_DAILY_REQUESTS', 2000),
+        'session_turns' => 20,
+        'timeout_seconds' => 8,
+    ],
 ];

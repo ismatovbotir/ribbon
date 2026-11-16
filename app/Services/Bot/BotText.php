@@ -26,13 +26,13 @@ final class BotText
     }
 
     /** Hide phone numbers, emails and @usernames before a buyer's question is stored for staff. */
-    public static function mask(string $text): string
+    public static function mask(string $text, int $limit = 255): string
     {
         $text = preg_replace('/[\w.+-]+@[\w-]+(\.[\w-]+)+/u', '[email]', $text) ?? '';
         $text = preg_replace('/\+?\d[\d\s().\-_\/]{5,}\d/u', '[phone]', $text) ?? '';
         $text = preg_replace('/(?<![\w.@])@\w{4,}/u', '[telegram]', $text) ?? '';
 
-        return mb_substr(trim(preg_replace('/\s+/u', ' ', $text) ?? ''), 0, 255);
+        return mb_substr(trim(preg_replace('/\s+/u', ' ', $text) ?? ''), 0, $limit);
     }
 
     /**

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Buyer PII: visible to Super Admin only, never written to logs or
  * analytics events.
  */
-#[Fillable(['source', 'phone', 'message', 'locale', 'utm', 'referrer', 'page', 'status', 'handled_by', 'handled_at'])]
+#[Fillable(['source', 'name', 'phone', 'message', 'locale', 'utm', 'referrer', 'page', 'status', 'handled_by', 'handled_at'])]
 class ContactMessage extends Model
 {
     public const SOURCES = ['contact', 'chat', 'cant_find'];

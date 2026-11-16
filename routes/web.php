@@ -14,6 +14,8 @@ use App\Livewire\Admin\Bot\Unanswered as AdminBotUnanswered;
 use App\Livewire\Admin\Brands\Index as AdminBrandsIndex;
 use App\Livewire\Admin\Categories\Index as CategoriesIndex;
 use App\Livewire\Admin\Categories\Show as CategoriesShow;
+use App\Livewire\Admin\ChatSessions\Index as AdminChatSessionsIndex;
+use App\Livewire\Admin\ChatSessions\Show as AdminChatSessionsShow;
 use App\Livewire\Admin\Compatibility\Show as AdminCompatibilityShow;
 use App\Livewire\Admin\ContactMessages\Index as AdminContactMessagesIndex;
 use App\Livewire\Admin\Geography\Cities\Index as AdminGeographyCitiesIndex;
@@ -340,6 +342,11 @@ Route::prefix('admin')->name('admin.')->middleware('admin.auth')->group(function
     // (whoever can see buyer/contact conversations should be the same
     // staff role that can act on them).
     Route::get('/messages', AdminTelegramShow::class)->name('telegram.show')->middleware('super_admin');
+
+    // Consultant chat sessions (registered visitor name + phone + transcript):
+    // buyer PII, Super Admin only in the route and inside each component.
+    Route::get('/chat-sessions', AdminChatSessionsIndex::class)->name('chat-sessions.index')->middleware('super_admin');
+    Route::get('/chat-sessions/{session}', AdminChatSessionsShow::class)->name('chat-sessions.show')->middleware('super_admin');
 
     // Platform-wide analytics (traffic sources, top viewed products, top
     // searches) — distinct from Sellers\Analytics\Show, which is each

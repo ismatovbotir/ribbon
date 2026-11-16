@@ -9,7 +9,7 @@
         x-show="open"
         x-cloak
         x-trap.noautofocus="open"
-        x-effect="if (open) setTimeout(() => { const list = $el.querySelector('ol'); if (list) list.scrollTop = list.scrollHeight; ($el.querySelector('#chat-text') || $el.querySelector('#chat-message'))?.focus() }, 50)"
+        x-effect="if (open) setTimeout(() => { const list = $el.querySelector('ol'); if (list) list.scrollTop = list.scrollHeight; ($el.querySelector('#chat-first-name') || $el.querySelector('#chat-text') || $el.querySelector('#chat-message'))?.focus() }, 50)"
         role="dialog"
         aria-modal="false"
         aria-labelledby="chat-title"
@@ -18,7 +18,7 @@
         <div class="flex shrink-0 items-center justify-between gap-2 border-b border-border py-1 pr-1 pl-4">
             <h2 id="chat-title" class="font-display text-base font-semibold text-text-primary">{{ __('storefront.chat.title') }}</h2>
             <div class="flex items-center">
-                @if ($botMode && count($messages) > 1)
+                @if ($botMode && ! $needsRegistration && count($messages) > 1)
                     <button type="button" wire:click="restartBot" class="flex h-11 items-center px-2 text-xs font-medium text-text-secondary hover:text-text-primary">{{ __('storefront.chat.restart') }}</button>
                 @endif
                 <button type="button" x-on:click="open = false" aria-label="{{ __('storefront.chat.close') }}" class="flex size-11 items-center justify-center text-text-secondary hover:text-text-primary">
@@ -27,7 +27,7 @@
             </div>
         </div>
 
-        @if ($botMode)
+        @if ($botMode && ! $needsRegistration)
             <ol class="flex min-h-24 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4" aria-live="polite">
                 @if ($messages === [])
                     <li class="text-sm text-text-muted" wire:loading.delay>…</li>
@@ -60,8 +60,31 @@
             </ol>
         @endif
 
-        <div class="shrink-0 {{ $botMode ? 'border-t border-border' : '' }} p-4">
-            @if (! $botMode && $submitted)
+        <div class="shrink-0 {{ $botMode && ! $needsRegistration ? 'border-t border-border' : '' }} overflow-y-auto p-4">
+            @if ($botMode && $needsRegistration)
+                <p class="mb-1 text-sm font-medium text-text-primary">{{ __('storefront.chat.register_title') }}</p>
+                <p class="mb-3 text-sm text-text-secondary">{{ __('storefront.chat.register_intro') }}</p>
+
+                <form wire:submit="register" class="space-y-3">
+                    <div class="absolute -left-[9999px]" aria-hidden="true">
+                        <label>Website <input type="text" wire:model="website" tabindex="-1" autocomplete="off"></label>
+                    </div>
+
+                    <x-field :label="__('storefront.chat.register_first_name')" for="chat-first-name" :required="true" :error="$errors->first('firstName')">
+                        <x-input id="chat-first-name" wire:model="firstName" maxlength="60" autocomplete="given-name" :error="$errors->has('firstName')" />
+                    </x-field>
+
+                    <x-field :label="__('storefront.chat.register_surname')" for="chat-surname" :required="true" :error="$errors->first('surname')">
+                        <x-input id="chat-surname" wire:model="surname" maxlength="60" autocomplete="family-name" :error="$errors->has('surname')" />
+                    </x-field>
+
+                    <x-field :label="__('storefront.chat.register_phone')" for="chat-reg-phone" :required="true" :error="$errors->first('regPhone')" :hint="__('storefront.chat.register_helper')">
+                        <x-input id="chat-reg-phone" type="tel" inputmode="tel" autocomplete="tel" wire:model="regPhone" :error="$errors->has('regPhone')" placeholder="+998 90 123 45 67" />
+                    </x-field>
+
+                    <x-button type="submit" variant="primary" class="w-full" wire:loading.attr="disabled" wire:target="register">{{ __('storefront.chat.register_submit') }}</x-button>
+                </form>
+            @elseif (! $botMode && $submitted)
                 <p role="status" class="text-sm text-text-primary">{{ __('storefront.chat.success') }}</p>
             @elseif (! $botMode || $formMode !== null)
                 @unless ($botMode)
@@ -77,9 +100,16 @@
                         <x-textarea id="chat-message" rows="3" maxlength="1000" wire:model="message" :error="$errors->has('message')" />
                     </x-field>
 
-                    <x-field :label="__('storefront.chat.phone')" for="chat-phone" :required="true" :error="$errors->first('phone')">
-                        <x-input id="chat-phone" type="tel" inputmode="tel" autocomplete="tel" wire:model="phone" :error="$errors->has('phone')" placeholder="+998 90 123 45 67" />
-                    </x-field>
+                    @if ($botMode)
+                        {{-- Read-only: the server takes the phone from the registered session, not from this field. --}}
+                        <x-field :label="__('storefront.chat.phone')" for="chat-phone-ro">
+                            <x-input id="chat-phone-ro" type="tel" readonly :value="$registeredPhone" class="bg-surface-band" />
+                        </x-field>
+                    @else
+                        <x-field :label="__('storefront.chat.phone')" for="chat-phone" :required="true" :error="$errors->first('phone')">
+                            <x-input id="chat-phone" type="tel" inputmode="tel" autocomplete="tel" wire:model="phone" :error="$errors->has('phone')" placeholder="+998 90 123 45 67" />
+                        </x-field>
+                    @endif
 
                     <x-button type="submit" variant="primary" class="w-full" wire:loading.attr="disabled" wire:target="submit">{{ __('storefront.chat.send') }}</x-button>
 
@@ -101,7 +131,7 @@
 
     <button
         type="button"
-        x-on:click="open = ! open{{ $botMode ? '; if (open && $wire.messages.length === 0) $wire.openBot()' : '' }}"
+        x-on:click="open = ! open{{ $botMode && ! $needsRegistration ? '; if (open && $wire.messages.length === 0) $wire.openBot()' : '' }}"
         x-bind:aria-expanded="open"
         aria-haspopup="dialog"
         aria-label="{{ __('storefront.chat.open') }}"

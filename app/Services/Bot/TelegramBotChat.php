@@ -2,8 +2,11 @@
 
 namespace App\Services\Bot;
 
+use App\Models\ChatSession;
 use App\Models\Setting;
 use App\Models\TelegramLink;
+use App\Rules\PhoneNumber;
+use App\Services\Bot\Ai\AiAssistant;
 use App\Services\TelegramBotService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
@@ -20,6 +23,12 @@ use Illuminate\Support\Facades\RateLimiter;
  * which messages go to the Admin Telegram inbox as before and staff reply
  * from there; /start or /menu brings the bot back. Each chat is limited to
  * PER_MINUTE messages and presses.
+ *
+ * Every buyer chat is registered first (ChatSession: name + surname, then
+ * phone) and nothing is answered before that. Typed text then goes to the AI
+ * assistant when it is available, else to the rule bot; the transcript is kept.
+ * Non-text messages are never answered by the bot (handleMedia): the buyer is
+ * told "text only" and staff get them in the inbox and forwarded.
  */
 final class TelegramBotChat
 {
@@ -36,6 +45,7 @@ final class TelegramBotChat
     public function __construct(
         private readonly BotEngine $engine,
         private readonly TelegramBotService $telegram,
+        private readonly AiAssistant $ai,
     ) {}
 
     /**
@@ -48,8 +58,9 @@ final class TelegramBotChat
     {
         $chatId = $message['chat']['id'] ?? null;
         $text = trim((string) ($message['text'] ?? ''));
+        $contact = is_array($message['contact'] ?? null) ? $message['contact'] : null;
 
-        if (! $chatId || $text === '' || ! $this->appliesTo($message['chat'] ?? [])) {
+        if (! $chatId || ($text === '' && $contact === null) || ! $this->appliesTo($message['chat'] ?? [])) {
             return false;
         }
 
@@ -62,6 +73,8 @@ final class TelegramBotChat
             Cache::forget($this->handoffKey($chatId).':ack');
         }
 
+        $session = $this->session($chatId);
+
         if ($this->inHandoff($chatId)) {
             Cache::put($this->handoffKey($chatId), true, now()->addMinutes(self::HANDOFF_MINUTES));
 
@@ -70,6 +83,15 @@ final class TelegramBotChat
                 $this->send($chatId, __('storefront.bot.telegram_sent', [], $locale));
             }
 
+            if ($session?->isActive() && $text !== '') {
+                $session->appendTurn('user', $text, 'handoff');
+            }
+
+            return false;
+        }
+
+        // A contact outside the phone step is media (handled by handleMedia), not a message for the bot.
+        if ($text === '' && ! ($session && $session->state === 'awaiting_phone')) {
             return false;
         }
 
@@ -77,13 +99,204 @@ final class TelegramBotChat
             return true;
         }
 
-        $reply = $isMenu
-            ? $this->engine->start($locale)
-            : $this->engine->ask($text, $locale, 'telegram');
+        // Nothing is answered before the buyer is registered.
+        if (! $session || ! $session->isActive()) {
+            $this->register($message, $session, $text, $contact, $isMenu, $locale);
 
-        $this->reply($chatId, $reply, $locale);
+            return true;
+        }
+
+        if ($isMenu) {
+            $reply = $this->engine->start($locale);
+        } else {
+            $session->appendTurn('user', $text);
+            $reply = ($this->ai->isAvailable() ? $this->ai->answer($session, $text, $locale) : null)
+                ?? $this->engine->ask($text, $locale, 'telegram');
+        }
+
+        $this->reply($chatId, $reply, $locale, $session);
 
         return true;
+    }
+
+    /**
+     * A message that is not text (photo, document, voice, video, audio,
+     * sticker, animation, location, video_note, poll, contact) in a buyer's
+     * private chat. The bot answers "text only"; the caller stores the
+     * returned body in the Admin inbox. The message is also forwarded to the
+     * bot admin's chat. Null when it is not for the bot (group, seller chat,
+     * bot off, not media) or throttled.
+     *
+     * @param  array<string, mixed>  $message
+     */
+    public function handleMedia(array $message): ?string
+    {
+        $chatId = $message['chat']['id'] ?? null;
+
+        if (! $chatId || ! $this->appliesTo($message['chat'] ?? []) || ($body = $this->mediaBody($message)) === null) {
+            return null;
+        }
+
+        if ($this->throttled($chatId)) {
+            return null;
+        }
+
+        $locale = $this->locale($message['from'] ?? []);
+        $this->send($chatId, __('storefront.bot.telegram_text_only', [], $locale));
+
+        $token = Setting::current()->effectiveTelegramBotToken();
+        $adminChat = config('services.telegram.super_admin_chat_id');
+
+        if ($token && $adminChat && isset($message['message_id'])) {
+            $this->telegram->forwardMessage($token, $adminChat, $chatId, (int) $message['message_id']);
+        }
+
+        return $body;
+    }
+
+    private const MEDIA_TYPES = ['photo', 'document', 'voice', 'video', 'audio', 'sticker', 'animation', 'location', 'video_note', 'poll', 'contact'];
+
+    /** "[photo] caption", "[document: file.pdf] caption", "[sticker] emoji"; null when the message carries no media type. */
+    private function mediaBody(array $message): ?string
+    {
+        foreach (self::MEDIA_TYPES as $type) {
+            if (! isset($message[$type])) {
+                continue;
+            }
+
+            $item = is_array($message[$type]) ? $message[$type] : [];
+            $name = in_array($type, ['document', 'audio', 'video', 'animation'], true) ? trim((string) ($item['file_name'] ?? '')) : '';
+            $tail = match ($type) {
+                'sticker' => (string) ($item['emoji'] ?? ''),
+                'poll' => (string) ($item['question'] ?? ''),
+                default => (string) ($message['caption'] ?? ''),
+            };
+
+            return mb_substr(trim(($name !== '' ? "[{$type}: {$name}]" : "[{$type}]").' '.$tail), 0, 1000);
+        }
+
+        return null;
+    }
+
+    /** The buyer's chat session in this Telegram chat, if any. */
+    private function session(int|string $chatId): ?ChatSession
+    {
+        return ChatSession::query()
+            ->where('channel', 'telegram')
+            ->where('telegram_chat_id', (string) $chatId)
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * One registration step. Step 1 (awaiting_name): first name and surname as
+     * two words. Step 2 (awaiting_phone): the shared contact (only the sender's
+     * own) or a typed number. /start and /menu restart at step 1.
+     *
+     * @param  array<string, mixed>  $message
+     * @param  array<string, mixed>|null  $contact
+     */
+    private function register(array $message, ?ChatSession $session, string $text, ?array $contact, bool $isMenu, string $locale): void
+    {
+        $chatId = $message['chat']['id'];
+        $from = $message['from'] ?? [];
+
+        if (! $session) {
+            $session = ChatSession::create([
+                'channel' => 'telegram',
+                'locale' => $locale,
+                'telegram_chat_id' => (string) $chatId,
+                'state' => 'awaiting_name',
+            ]);
+            $isMenu = true;
+        }
+
+        if ($isMenu) {
+            $session->forceFill(['state' => 'awaiting_name', 'first_name' => null, 'surname' => null, 'phone' => null, 'locale' => $locale])->save();
+            $this->askName($chatId, $from, $locale);
+
+            return;
+        }
+
+        if ($session->state === 'awaiting_name') {
+            $this->acceptName($session, $chatId, $text, $locale, $from);
+
+            return;
+        }
+
+        // awaiting_phone
+        if ($contact !== null) {
+            // Only the sender's own contact counts, not a forwarded or someone else's card.
+            if ((string) ($contact['user_id'] ?? '') !== (string) ($from['id'] ?? '') || ! PhoneNumber::isValid('+'.ltrim((string) ($contact['phone_number'] ?? ''), '+'))) {
+                $this->askPhone($chatId, $locale, __('storefront.bot.telegram_register_phone_foreign', [], $locale));
+
+                return;
+            }
+
+            $phone = '+'.ltrim((string) $contact['phone_number'], '+');
+        } elseif (PhoneNumber::isValid($text)) {
+            $phone = $text;
+        } else {
+            $this->askPhone($chatId, $locale, __('storefront.bot.telegram_register_phone_invalid', [], $locale));
+
+            return;
+        }
+
+        $session->forceFill(['phone' => mb_substr(trim($phone), 0, 32), 'state' => 'active', 'locale' => $locale])->save();
+
+        $this->send($chatId, __('storefront.bot.telegram_register_done', ['name' => $session->first_name], $locale), ['remove_keyboard' => true]);
+        $this->reply($chatId, $this->engine->start($locale), $locale, $session);
+    }
+
+    /**
+     * @param  array<string, mixed>  $from
+     */
+    private function acceptName(ChatSession $session, int|string $chatId, string $text, string $locale, array $from): void
+    {
+        $words = preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        $valid = count($words) === 2 && collect($words)->every(fn ($w) => (bool) preg_match('/^\p{L}[\p{L}\'’\-]{1,59}$/u', $w));
+
+        if (! $valid) {
+            $this->send($chatId, __('storefront.bot.telegram_register_name_invalid', [], $locale));
+
+            return;
+        }
+
+        $this->saveName($session, $chatId, $words[0], $words[1], $locale);
+    }
+
+    private function saveName(ChatSession $session, int|string $chatId, string $first, string $surname, string $locale): void
+    {
+        $session->forceFill(['first_name' => $first, 'surname' => $surname, 'state' => 'awaiting_phone', 'locale' => $locale])->save();
+
+        $this->askPhone($chatId, $locale, __('storefront.bot.telegram_register_phone', [], $locale));
+    }
+
+    /**
+     * @param  array<string, mixed>  $from
+     */
+    private function askName(int|string $chatId, array $from, string $locale): void
+    {
+        $first = trim((string) ($from['first_name'] ?? ''));
+        $last = trim((string) ($from['last_name'] ?? ''));
+        $keyboard = null;
+
+        // Suggest the Telegram profile name when it is a valid first name + surname.
+        if ($first !== '' && $last !== '' && mb_strlen($first.' '.$last) <= 30) {
+            $keyboard = ['inline_keyboard' => [[['text' => __('storefront.bot.telegram_register_use_name', ['name' => $first.' '.$last], $locale), 'callback_data' => self::CALLBACK_PREFIX.'usename|']]]];
+        }
+
+        $this->send($chatId, __('storefront.bot.telegram_register_name', [], $locale), $keyboard);
+    }
+
+    private function askPhone(int|string $chatId, string $locale, string $text): void
+    {
+        $this->send($chatId, $text, [
+            'keyboard' => [[['text' => __('storefront.bot.telegram_register_phone_button', [], $locale), 'request_contact' => true]]],
+            'resize_keyboard' => true,
+            'one_time_keyboard' => true,
+        ]);
     }
 
     /**
@@ -119,10 +332,49 @@ final class TelegramBotChat
 
         [, $action, $target] = array_pad(explode('|', $data, 3), 3, '');
         $locale = $this->locale($callback['from'] ?? []);
+        $session = $this->session($chatId);
 
-        $this->reply($chatId, $this->engine->press($action, $target, $locale), $locale);
+        // Nothing is answered before the buyer is registered.
+        if (! $session || ! $session->isActive()) {
+            $this->registerFromButton($action, $session, $chatId, $callback['from'] ?? [], $locale);
+
+            return true;
+        }
+
+        $this->reply($chatId, $this->engine->press($action, $target, $locale), $locale, $session);
 
         return true;
+    }
+
+    /**
+     * A button pressed before registration is finished: the "use my Telegram
+     * name" suggestion, otherwise the step is simply asked again.
+     *
+     * @param  array<string, mixed>  $from
+     */
+    private function registerFromButton(string $action, ?ChatSession $session, int|string $chatId, array $from, string $locale): void
+    {
+        if (! $session) {
+            $session = ChatSession::create(['channel' => 'telegram', 'locale' => $locale, 'telegram_chat_id' => (string) $chatId, 'state' => 'awaiting_name']);
+        }
+
+        if ($session->state === 'awaiting_name' && $action === 'usename') {
+            $first = trim((string) ($from['first_name'] ?? ''));
+            $last = trim((string) ($from['last_name'] ?? ''));
+            $ok = fn (string $w) => (bool) preg_match('/^\p{L}[\p{L}\'’\- ]{1,59}$/u', $w);
+
+            if ($ok($first) && $ok($last)) {
+                $this->saveName($session, $chatId, $first, $last, $locale);
+
+                return;
+            }
+        }
+
+        if ($session->state === 'awaiting_name') {
+            $this->askName($chatId, $from, $locale);
+        } else {
+            $this->askPhone($chatId, $locale, __('storefront.bot.telegram_register_phone', [], $locale));
+        }
     }
 
     /** Private chat, bot switched on, and not a seller's linked chat. */
@@ -133,13 +385,14 @@ final class TelegramBotChat
             && ! TelegramLink::where('chat_id', (string) ($chat['id'] ?? ''))->exists();
     }
 
-    private function reply(int|string $chatId, BotReply $reply, string $locale): void
+    private function reply(int|string $chatId, BotReply $reply, string $locale, ?ChatSession $session = null): void
     {
         if ($reply->form !== null) {
             Cache::put($this->handoffKey($chatId), true, now()->addMinutes(self::HANDOFF_MINUTES));
             Cache::forget($this->handoffKey($chatId).':ack');
 
             $this->send($chatId, __('storefront.bot.telegram_handoff', [], $locale));
+            $session?->appendTurn('bot', __('storefront.bot.telegram_handoff', [], $locale), 'handoff');
 
             return;
         }
@@ -167,6 +420,8 @@ final class TelegramBotChat
         }
 
         $text = trim($reply->text."\n\n".implode("\n", $links));
+
+        $session?->appendTurn($reply->matchedBy === 'ai' ? 'ai' : 'bot', $reply->text, $reply->matchedBy);
 
         $this->send($chatId, $text, $rows === [] ? null : ['inline_keyboard' => $this->pairShort($rows)]);
     }
