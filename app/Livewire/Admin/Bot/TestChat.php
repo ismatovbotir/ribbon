@@ -30,6 +30,10 @@ class TestChat extends Component
 
     public string $text = '';
 
+    /** Throwaway AI session (never saved): keeps ai_turns and pending between pressed chips. */
+    #[Locked]
+    public array $throwaway = [];
+
     /** @var list<array{from: string, text: string, buttons?: array, matchedBy?: ?string, form?: ?string, kind?: string}> */
     #[Locked]
     public array $messages = [];
@@ -58,6 +62,7 @@ class TestChat extends Component
         $this->authorizeAdmin('bot.manage');
 
         $this->messages = [];
+        $this->throwaway = [];
         $this->addBot($engine->start($this->locale)->toArray());
     }
 
@@ -75,12 +80,26 @@ class TestChat extends Component
         $this->add(['from' => 'user', 'text' => $text]);
 
         // Throwaway, never saved: the AI sees a session with no history and no buyer data.
+        $this->reply($engine, $text, $this->session());
+    }
+
+    private function reply(BotEngine $engine, string $text, ChatSession $session): void
+    {
         $ai = app(AiAssistant::class);
-        $reply = $ai->isAvailable()
-            ? $ai->answer(new ChatSession(['channel' => 'web', 'locale' => $this->locale, 'ai_turns' => 0]), $text, $this->locale)
-            : null;
+        $reply = $ai->isAvailable() ? $ai->answer($session, $text, $this->locale) : null;
+
+        // Carry the in-memory AI state (turns, pending question, profile) to the next press; nothing is saved.
+        $this->throwaway = array_intersect_key($session->getAttributes(), array_flip(['ai_turns', 'pending', 'profile', 'greeted_at']));
 
         $this->addBot(($reply ?? $engine->ask($text, $this->locale, 'admin', learn: false))->toArray());
+    }
+
+    private function session(): ChatSession
+    {
+        $session = new ChatSession(['channel' => 'web', 'locale' => $this->locale]);
+        $session->setRawAttributes(array_merge(['ai_turns' => 0], $session->getAttributes(), $this->throwaway));
+
+        return $session;
     }
 
     public function press(BotEngine $engine, int $message, int $button): void
@@ -90,6 +109,18 @@ class TestChat extends Component
         $picked = $this->messages[$message]['buttons'][$button] ?? null;
 
         if (! $picked || $picked['url']) {
+            return;
+        }
+
+        if (in_array($picked['action'], ['ai_option', 'ai_skip', 'ai_cancel'], true)) {
+            $session = $this->session();
+            $text = app(AiAssistant::class)->resolvePress($session, $picked['action'], (string) $picked['target'], $this->locale);
+
+            if ($text !== null) {
+                $this->add(['from' => 'user', 'text' => $text]);
+                $this->reply($engine, $text, $session);
+            }
+
             return;
         }
 

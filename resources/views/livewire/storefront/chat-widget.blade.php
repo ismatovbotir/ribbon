@@ -29,32 +29,95 @@
 
         @if ($botMode && ! $needsRegistration)
             <ol class="flex min-h-24 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4" aria-live="polite">
-                @if ($messages === [])
-                    <li class="text-sm text-text-muted" wire:loading.delay>…</li>
-                @endif
+                @php
+                    // A link button is only drawn for this site's own pages (relative or same host); anything else is dropped.
+                    $ownHost = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
+                    $isOwnUrl = function (?string $url) use ($ownHost): bool {
+                        $url = trim((string) $url);
+
+                        if (preg_match('/[\\\\\s\x00-\x1f\x7f]/', $url)) {
+                            return false;
+                        }
+
+                        if (str_starts_with($url, '/') && ! str_starts_with($url, '//')) {
+                            return true;
+                        }
+
+                        return (bool) preg_match('#^https?://#i', $url) && ! isset(parse_url($url)['user']) && strtolower((string) parse_url($url, PHP_URL_HOST)) === $ownHost;
+                    };
+                @endphp
                 @foreach ($messages as $m => $msg)
                     @if ($msg['from'] === 'user')
                         <li wire:key="chat-{{ $m }}" class="ml-auto max-w-[85%] rounded-md bg-accent-700 px-3 py-2 text-sm whitespace-pre-line text-white">{{ $msg['text'] }}</li>
                     @else
-                        <li wire:key="chat-{{ $m }}" class="max-w-[90%]">
-                            <div class="rounded-md border border-border bg-surface-band px-3 py-2 text-sm whitespace-pre-line text-text-primary">{{ $msg['text'] }}</div>
-                            @if (! empty($msg['buttons']) && $loop->last && $formMode === null)
-                                <div class="mt-2 flex flex-wrap gap-1.5">
-                                    @foreach ($msg['buttons'] as $b => $button)
-                                        @if (! empty($button['url']) && \App\Services\Bot\BotEngine::isExternal($button['url']))
+                        @php
+                            $isAi = ($msg['matchedBy'] ?? null) === 'ai' || ! empty($msg['meta']);
+                            $buttons = $msg['buttons'] ?? [];
+                            $showButtons = ! empty($buttons) && $loop->last && $formMode === null;
+                        @endphp
+                        <li wire:key="chat-{{ $m }}" class="max-w-[92%]">
+                            <div class="flex items-start gap-2">
+                                @if ($isAi)
+                                    <span class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-700 text-white" title="{{ __('storefront.chat.assistant') }}">
+                                        <x-icon name="chat" class="size-4" />
+                                        <span class="sr-only">{{ __('storefront.chat.assistant') }}</span>
+                                    </span>
+                                @endif
+                                <div class="min-w-0 rounded-md border border-border bg-surface-band px-3 py-2 text-sm break-words whitespace-pre-line text-text-primary">{{ $msg['text'] }}@if (filled($msg['meta']['question']['text'] ?? null))<span class="mt-2 block font-medium">{{ $msg['meta']['question']['text'] }}</span>@endif</div>
+                            </div>
+                            @if ($showButtons)
+                                <div class="mt-2 flex flex-wrap gap-1.5 {{ $isAi ? 'pl-9' : '' }}">
+                                    @foreach ($buttons as $b => $button)
+                                        @php $action = $button['action'] ?? ''; @endphp
+                                        @if ($action === 'ai_option')
+                                            <button type="button" wire:click="press({{ $m }}, {{ $b }})" wire:loading.attr="disabled" class="inline-flex min-h-11 items-center rounded-full border border-accent-700 bg-surface px-4 text-left text-sm font-medium text-accent-700 hover:bg-accent-50 disabled:opacity-60">{{ $button['label'] }}</button>
+                                        @elseif ($action === 'ai_skip' || $action === 'ai_cancel')
+                                            {{-- Rendered below, on their own row. --}}
+                                        @elseif ($action === 'ai_link')
+                                            @if ($isOwnUrl($button['url'] ?? null))
+                                                <a href="{{ $button['url'] }}" wire:navigate class="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-accent-700 bg-surface px-3 text-sm font-medium text-accent-700 hover:bg-accent-50">
+                                                    <x-icon name="{{ ($button['target'] ?? '') === 'article' ? 'article' : 'product' }}" class="size-4" />
+                                                    <span>{{ $button['label'] }}</span>
+                                                    <span class="sr-only">({{ ($button['target'] ?? '') === 'article' ? __('storefront.chat.open_article') : __('storefront.chat.open_product') }})</span>
+                                                </a>
+                                            @endif
+                                        @elseif (! empty($button['url']) && \App\Services\Bot\BotEngine::isExternal($button['url']))
                                             {{-- Another website: new tab, so the conversation stays open here. --}}
                                             <a href="{{ $button['url'] }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center gap-1 rounded-sm border border-accent-700 bg-surface px-3 text-sm font-medium text-accent-700 hover:bg-accent-50">{{ $button['label'] }}<x-icon name="external-link" class="size-4" /><span class="sr-only">({{ __('storefront.opens_new_tab') }})</span></a>
                                         @elseif (! empty($button['url']))
                                             <a href="{{ $button['url'] }}" wire:navigate class="inline-flex min-h-11 items-center gap-1 rounded-sm border border-accent-700 bg-surface px-3 text-sm font-medium text-accent-700 hover:bg-accent-50">{{ $button['label'] }}<x-icon name="arrow-right" class="size-4" /></a>
+                                        @elseif ($action === 'handoff')
+                                            <button type="button" wire:click="press({{ $m }}, {{ $b }})" wire:loading.attr="disabled" class="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-border-input bg-surface px-3 text-left text-sm font-medium text-text-primary hover:bg-surface-hover disabled:opacity-60"><x-icon name="users" class="size-4" />{{ $button['label'] }}</button>
                                         @else
-                                            <button type="button" wire:click="press({{ $m }}, {{ $b }})" wire:loading.attr="disabled" class="inline-flex min-h-11 items-center rounded-sm border border-border-input bg-surface px-3 text-left text-sm font-medium text-text-primary hover:bg-surface-hover">{{ $button['label'] }}</button>
+                                            <button type="button" wire:click="press({{ $m }}, {{ $b }})" wire:loading.attr="disabled" class="inline-flex min-h-11 items-center rounded-sm border border-border-input bg-surface px-3 text-left text-sm font-medium text-text-primary hover:bg-surface-hover disabled:opacity-60">{{ $button['label'] }}</button>
                                         @endif
                                     @endforeach
                                 </div>
+                                @if (collect($buttons)->contains(fn ($x) => in_array($x['action'] ?? '', ['ai_skip', 'ai_cancel'], true)))
+                                    <div class="mt-1 flex flex-wrap gap-x-4 {{ $isAi ? 'pl-9' : '' }}">
+                                        @foreach ($buttons as $b => $button)
+                                            @if (in_array($button['action'] ?? '', ['ai_skip', 'ai_cancel'], true))
+                                                <button type="button" wire:click="press({{ $m }}, {{ $b }})" wire:loading.attr="disabled" class="inline-flex min-h-11 items-center px-1 text-sm font-medium text-text-secondary underline-offset-2 hover:text-text-primary hover:underline disabled:opacity-60">{{ $button['label'] }}</button>
+                                            @endif
+                                        @endforeach
+                                    </div>
+                                @endif
                             @endif
                         </li>
                     @endif
                 @endforeach
+                {{-- Typing indicator while the assistant works (CSS only; still under prefers-reduced-motion). --}}
+                <li wire:loading.flex.delay wire:target="ask, press" class="items-center gap-2" role="status">
+                    <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-700 text-white"><x-icon name="chat" class="size-4" /></span>
+                    <span class="flex items-center gap-2 rounded-md border border-border bg-surface-band px-3 py-2 text-sm text-text-secondary">
+                        {{ __('storefront.chat.typing') }}
+                        <span class="flex gap-1" aria-hidden="true">
+                            <span class="size-1.5 animate-bounce rounded-full bg-text-secondary motion-reduce:animate-none"></span>
+                            <span class="size-1.5 animate-bounce rounded-full bg-text-secondary [animation-delay:150ms] motion-reduce:animate-none"></span>
+                            <span class="size-1.5 animate-bounce rounded-full bg-text-secondary [animation-delay:300ms] motion-reduce:animate-none"></span>
+                        </span>
+                    </span>
+                </li>
                 {{-- New key per message count, so Alpine runs x-init again and the newest message is scrolled into view. --}}
                 <li wire:key="chat-end-{{ count($messages) }}-{{ $formMode ?? 'chat' }}" x-data x-init="$el.parentElement.scrollTop = $el.parentElement.scrollHeight; if (! document.activeElement || document.activeElement === document.body) document.getElementById('chat-text')?.focus({ preventScroll: true })" aria-hidden="true"></li>
             </ol>

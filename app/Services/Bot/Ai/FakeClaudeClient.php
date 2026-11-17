@@ -32,6 +32,12 @@ final class FakeClaudeClient implements ClaudeClient
         return self::message([['type' => 'text', 'text' => $text]], $stopReason);
     }
 
+    /** A structured (JSON) final answer: text, question, links, profile. */
+    public static function json(array $payload): Message
+    {
+        return self::text((string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+
     /** A request to run one tool. */
     public static function toolUse(string $name, array $input = [], string $id = 'toolu_test'): Message
     {

@@ -111,11 +111,17 @@ class ChatWidget extends Component
             $this->messages = $current ? (array) ($saved['messages'] ?? []) : [];
             $this->formMode = $current && in_array($saved['form'] ?? null, ['lead', 'handoff'], true) ? $saved['form'] : null;
 
-            $this->needsRegistration = $this->chatSession() === null;
+            $session = $this->chatSession();
+            $this->needsRegistration = $session === null;
 
             if ($this->needsRegistration) {
                 $this->messages = [];
                 $this->formMode = null;
+            } elseif ($this->messages === []) {
+                // Keep the dialog: the Laravel session cache is gone but the registration is not.
+                $this->messages = $this->rebuildFromTranscript($session);
+                $this->formMode = null;
+                $this->remember();
             }
         }
     }
@@ -261,10 +267,80 @@ class ChatWidget extends Component
             return;
         }
 
+        $this->answerText($engine, $session, $text);
+    }
+
+    /** AI first when it is available, the rule bot as the floor. */
+    private function answerText(BotEngine $engine, ChatSession $session, string $text): void
+    {
         $ai = app(AiAssistant::class);
         $reply = $ai->isAvailable() ? $ai->answer($session, $text, app()->getLocale()) : null;
 
         $this->handle(($reply ?? $engine->ask($text, app()->getLocale(), 'web'))->toArray());
+    }
+
+    /**
+     * The last 30 stored turns as visible bubbles. Rule-bot buttons are gone; only the
+     * last AI turn gets its question chips back, rebuilt from ChatSession::pending.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function rebuildFromTranscript(ChatSession $session): array
+    {
+        $rows = $session->messages()->reorder('id', 'desc')->limit(self::MAX_MESSAGES)->get()->reverse()->values();
+        $messages = [];
+
+        foreach ($rows as $i => $row) {
+            if ($row->from === 'user') {
+                $messages[] = ['from' => 'user', 'text' => (string) $row->text, 'typed' => true];
+
+                continue;
+            }
+
+            $turn = ['from' => 'bot', 'kind' => 'answer', 'text' => (string) $row->text, 'buttons' => []];
+
+            if ($row->from === 'ai' || $row->matched_by === 'ai') {
+                $turn['matchedBy'] = 'ai';
+                $turn['meta'] = [];
+
+                if ($i === $rows->count() - 1) {
+                    $turn = $this->withPendingQuestion($turn, $session);
+                }
+            }
+
+            $messages[] = $turn;
+        }
+
+        return $messages;
+    }
+
+    /** @param array<string, mixed> $turn */
+    private function withPendingQuestion(array $turn, ChatSession $session): array
+    {
+        $pending = $session->pending ?? null;
+        $options = is_array($pending) ? ($pending['options'] ?? (array_is_list($pending) ? $pending : [])) : [];
+        $options = array_values(array_filter((array) $options, 'is_string'));
+        $nonce = is_array($pending) ? (int) ($pending['n'] ?? 0) : 0;
+
+        if ($options === [] || $nonce === 0) {
+            return $turn;
+        }
+
+        $locale = app()->getLocale();
+        $buttons = [];
+
+        foreach ($options as $index => $option) {
+            $buttons[] = ['label' => $option, 'action' => 'ai_option', 'target' => $nonce.':'.$index, 'url' => null];
+        }
+
+        $buttons[] = ['label' => __('storefront.bot.ai_skip', [], $locale), 'action' => 'ai_skip', 'target' => (string) $nonce, 'url' => null];
+        $buttons[] = ['label' => __('storefront.bot.ai_cancel', [], $locale), 'action' => 'ai_cancel', 'target' => (string) $nonce, 'url' => null];
+        $buttons[] = ['label' => __('storefront.bot.handoff', [], $locale), 'action' => 'handoff', 'target' => '', 'url' => null];
+
+        $turn['buttons'] = $buttons;
+        $turn['meta'] = ['question' => ['text' => $turn['text'], 'options' => $options], 'links' => [], 'profile' => null];
+
+        return $turn;
     }
 
     public function press(BotEngine $engine, int $message, int $button): void
@@ -276,7 +352,9 @@ class ChatWidget extends Component
         }
 
         // The server session may have expired since the page was rendered.
-        if ($this->chatSession() === null) {
+        $session = $this->chatSession();
+
+        if ($session === null) {
             $this->needsRegistration = true;
 
             return;
@@ -292,7 +370,34 @@ class ChatWidget extends Component
 
         RateLimiter::hit($key, 60);
 
-        $this->add(['from' => 'user', 'text' => (string) $picked['label'], 'typed' => false, 'action' => (string) $picked['action'], 'target' => (string) $picked['target']]);
+        $action = (string) $picked['action'];
+
+        if (in_array($action, ['ai_option', 'ai_skip', 'ai_cancel'], true)) {
+            // Quick replies to an AI question: the text comes from the server's pending question, never the client.
+            // They cost an AI call, so they share the typed-ask limiter.
+            $askKey = 'bot:ip:'.request()->ip();
+
+            if (RateLimiter::tooManyAttempts($askKey, self::ASKS_PER_MINUTE)) {
+                $this->addBot(['kind' => 'fallback', 'text' => __('storefront.chat.throttled'), 'buttons' => []]);
+
+                return;
+            }
+
+            RateLimiter::hit($askKey, 60);
+
+            $text = app(AiAssistant::class)->resolvePress($session, $action, (string) $picked['target'], app()->getLocale());
+
+            if ($text === null) {
+                return;
+            }
+
+            $this->add(['from' => 'user', 'text' => $text, 'typed' => false, 'action' => $action, 'target' => (string) $picked['target']]);
+            $this->answerText($engine, $session, $text);
+
+            return;
+        }
+
+        $this->add(['from' => 'user', 'text' => (string) $picked['label'], 'typed' => false, 'action' => $action, 'target' => (string) $picked['target']]);
         $this->handle($engine->press((string) $picked['action'], (string) $picked['target'], app()->getLocale())->toArray());
     }
 
@@ -349,7 +454,7 @@ class ChatWidget extends Component
 
     private function addBot(array $reply): void
     {
-        $this->add(['from' => 'bot'] + array_intersect_key($reply, array_flip(['kind', 'text', 'buttons', 'form'])), $reply['matchedBy'] ?? null);
+        $this->add(['from' => 'bot'] + array_intersect_key($reply, array_flip(['kind', 'text', 'buttons', 'form', 'meta', 'matchedBy'])), $reply['matchedBy'] ?? null);
     }
 
     private function add(array $message, ?string $matchedBy = null): void
@@ -375,7 +480,10 @@ class ChatWidget extends Component
 
         $from = $message['from'] === 'user' ? 'user' : ($matchedBy === 'ai' ? 'ai' : 'bot');
 
-        $session->appendTurn($from, (string) ($message['text'] ?? ''), $matchedBy);
+        // The stored line carries the question the assistant asked, so history and rebuilds keep the thread.
+        $text = trim((string) ($message['text'] ?? '')."\n".(string) ($message['meta']['question']['text'] ?? ''));
+
+        $session->appendTurn($from, $text, $matchedBy);
     }
 
     /** Keep the conversation (and an open phone form) for the next page. */

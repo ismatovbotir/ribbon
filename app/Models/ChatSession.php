@@ -14,13 +14,19 @@ use Illuminate\Support\Str;
  */
 #[Fillable([
     'uuid', 'channel', 'first_name', 'surname', 'phone', 'locale', 'telegram_chat_id', 'state',
-    'page', 'utm', 'referrer', 'messages_count', 'ai_turns', 'last_message_at',
+    'page', 'utm', 'referrer', 'messages_count', 'ai_turns', 'last_message_at', 'profile', 'pending', 'greeted_at',
 ])]
 class ChatSession extends Model
 {
     public const CHANNELS = ['web', 'telegram'];
 
     public const STATES = ['awaiting_name', 'awaiting_phone', 'active'];
+
+    public const PROFILE_KEYS = ['business_type', 'labels', 'printer', 'purpose', 'volume', 'environment', 'equipment', 'other'];
+
+    private const PROFILE_VALUE_MAX = 120;
+
+    private const PROFILE_OTHER_MAX = 80;
 
     protected static function booted(): void
     {
@@ -36,6 +42,9 @@ class ChatSession extends Model
             'messages_count' => 'integer',
             'ai_turns' => 'integer',
             'last_message_at' => 'datetime',
+            'profile' => 'array',
+            'pending' => 'array',
+            'greeted_at' => 'datetime',
         ];
     }
 
@@ -73,5 +82,58 @@ class ChatSession extends Model
         $this->increment('messages_count');
 
         return $message;
+    }
+
+    /**
+     * Merge what the buyer told the assistant into the stored profile: only
+     * known keys, non-empty strings, each cut to 120 chars. Persists when the
+     * session exists (a throwaway test-chat session stays in memory).
+     *
+     * @param  array<string, mixed>  $profile
+     */
+    public function mergeProfile(array $profile): void
+    {
+        $merged = (array) ($this->profile ?? []);
+
+        foreach (self::PROFILE_KEYS as $key) {
+            $value = $profile[$key] ?? null;
+
+            if (! is_string($value)) {
+                continue;
+            }
+
+            // One short plain line: no control characters or newlines.
+            $value = trim(preg_replace('/[\x00-\x1f\x7f]+/u', ' ', $value) ?? '');
+
+            if ($value !== '') {
+                $merged[$key] = mb_substr($value, 0, $key === 'other' ? self::PROFILE_OTHER_MAX : self::PROFILE_VALUE_MAX);
+            }
+        }
+
+        if ($merged === (array) ($this->profile ?? [])) {
+            return;
+        }
+
+        $this->profile = $merged;
+
+        if ($this->exists) {
+            $this->save();
+        }
+    }
+
+    /** One line: "Business: Pharmacy; Labels: Paper". Empty when nothing is known. */
+    public function profileSummary(string $locale): string
+    {
+        $parts = [];
+
+        foreach (self::PROFILE_KEYS as $key) {
+            $value = $this->profile[$key] ?? null;
+
+            if (is_string($value) && $value !== '') {
+                $parts[] = __('storefront.bot.profile_'.$key, [], $locale).': '.$value;
+            }
+        }
+
+        return implode('; ', $parts);
     }
 }

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Anthropic\Core\Exceptions\APIConnectionException;
 use App\Models\BotAnswer;
+use App\Models\Category;
 use App\Models\ChatSession;
 use App\Models\Setting;
 use App\Models\TelegramLink;
@@ -11,6 +12,7 @@ use App\Models\TelegramMessage;
 use App\Models\User;
 use App\Services\Bot\Ai\ClaudeClient;
 use App\Services\Bot\Ai\FakeClaudeClient;
+use App\Support\CatalogFilterUrl;
 use GuzzleHttp\Psr7\Request as PsrRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -291,10 +293,97 @@ class TelegramChatRegistrationTest extends TestCase
 
         $this->webhook($this->text('which ribbon fits my printer?'));
 
-        $this->assertSame('AI says hello.', $this->sent()[0]['text']);
+        $this->assertSame('🤖 AI says hello.', $this->sent()[0]['text']);
         $this->assertSame(['user', 'ai'], $session->messages()->pluck('from')->all());
         $this->assertSame(1, $session->fresh()->ai_turns);
         $this->assertSame(0, TelegramMessage::count());
+    }
+
+    public function test_structured_ai_reply_renders_markers_and_inline_buttons(): void
+    {
+        $this->enableAi();
+        $session = $this->registered();
+        $category = Category::create([
+            'name' => ['uz' => 'Lenta', 'ru' => 'Lenta', 'en' => 'Ribbon'],
+            'slug' => ['uz' => 'lenta', 'ru' => 'lenta-ru', 'en' => 'ribbon'],
+            'is_active' => true,
+            'requires_subscription' => false,
+        ]);
+        $link = CatalogFilterUrl::category($category, 'en');
+        $this->fake->push(FakeClaudeClient::toolUse('list_categories'))->push(FakeClaudeClient::json([
+            'text' => 'Good day.',
+            'question' => ['text' => 'What printer do you have?', 'options' => ['Zebra ZD420', 'Other']],
+            'links' => [['type' => 'article', 'label' => 'Guide', 'url' => $link]],
+            'profile' => ['business_type' => 'Pharmacy'],
+        ]));
+
+        $this->webhook($this->text('need a ribbon'));
+
+        $sent = $this->sent()[0];
+        $this->assertStringContainsString('🤖 Good day.', $sent['text']);
+        $this->assertStringContainsString('❓ What printer do you have?', $sent['text']);
+        $buttons = collect($sent['reply_markup']['inline_keyboard'] ?? json_decode($sent['reply_markup'], true)['inline_keyboard'])->flatten(1);
+        $data = $buttons->pluck('callback_data')->filter()->values()->all();
+        $n = $session->fresh()->pending['n'];
+        $this->assertSame(["b|ai|{$n}|0", "b|ai|{$n}|1", "b|ai|{$n}|skip", "b|ai|{$n}|cancel", 'b|handoff|'], $data);
+        // Test app URL is http, so the link goes in the text instead of a url button.
+        $this->assertStringContainsString('🔗 Guide: '.$link, $sent['text']);
+        $this->assertSame(['n' => $n, 'options' => ['Zebra ZD420', 'Other']], $session->fresh()->pending);
+        $this->assertSame('Pharmacy', $session->fresh()->profile['business_type']);
+    }
+
+    public function test_ai_callbacks_resolve_from_pending_and_reach_the_ai_as_user_turns(): void
+    {
+        $this->enableAi();
+        $session = $this->registered();
+        $session->update(['pending' => ['n' => 4242, 'options' => ['Zebra ZD420', 'Other']]]);
+        $this->fake->push(FakeClaudeClient::text('Noted.'));
+
+        $this->webhook($this->press('b|ai|4242|0'));
+
+        $this->assertSame(['user', 'ai'], $session->messages()->pluck('from')->all());
+        $this->assertSame('Zebra ZD420', $session->messages()->first()->text);
+        $this->assertSame('Zebra ZD420', end($this->fake->calls[0]['messages'])['content']);
+        $this->assertStringContainsString('Noted.', $this->sent()[0]['text']);
+    }
+
+    public function test_ai_skip_and_cancel_callbacks_become_translated_user_turns(): void
+    {
+        $this->enableAi();
+        $session = $this->registered();
+
+        foreach (['skip' => 'Skip', 'cancel' => 'Cancel'] as $data => $label) {
+            $session->fresh()->update(['pending' => ['n' => 4242, 'options' => ['A']]]);
+            $this->fake->push(FakeClaudeClient::text('ok'));
+            $this->webhook($this->press('b|ai|4242|'.$data));
+            $this->assertSame($label, $session->messages()->where('from', 'user')->reorder('id', 'desc')->first()->text);
+        }
+    }
+
+    public function test_an_invalid_ai_callback_index_is_silently_ignored(): void
+    {
+        $this->enableAi();
+        $session = $this->registered();
+        $session->update(['pending' => ['n' => 4242, 'options' => ['A']]]);
+
+        $this->webhook($this->press('b|ai|4242|5'));
+        $this->webhook($this->press('b|ai|4242|abc'));
+        $this->webhook($this->press('b|ai|1|0')); // stale nonce
+
+        $this->assertSame([], $this->fake->calls);
+        $this->assertSame(0, $session->messages()->count());
+        $this->assertSame([], $this->sent());
+    }
+
+    public function test_an_ai_callback_without_a_pending_question_is_ignored(): void
+    {
+        $this->enableAi();
+        $session = $this->registered();
+
+        $this->webhook($this->press('b|ai|4242|skip'));
+
+        $this->assertSame([], $this->fake->calls);
+        $this->assertSame(0, $session->messages()->count());
     }
 
     public function test_active_session_text_falls_back_to_the_rules_when_the_ai_fails(): void

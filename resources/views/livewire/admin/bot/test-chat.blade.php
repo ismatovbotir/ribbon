@@ -25,7 +25,7 @@
                     <li wire:key="msg-{{ $m }}" class="ml-auto max-w-[80%] rounded-md bg-accent-700 px-3 py-2 text-sm whitespace-pre-line text-white">{{ $message['text'] }}</li>
                 @else
                     <li wire:key="msg-{{ $m }}" class="max-w-[85%]">
-                        <div class="rounded-md border border-border bg-surface px-3 py-2 text-sm whitespace-pre-line text-text-primary">{{ $message['text'] }}</div>
+                        <div class="rounded-md border border-border bg-surface px-3 py-2 text-sm whitespace-pre-line text-text-primary">@if (($message['matchedBy'] ?? null) === 'ai')<x-icon name="chat" class="mr-1 inline size-4 align-text-bottom text-accent-700" />@endif{{ $message['text'] }}@if (filled($message['meta']['question']['text'] ?? null))<span class="mt-2 block font-medium">{{ $message['meta']['question']['text'] }}</span>@endif</div>
 
                         @if (($message['form'] ?? null) !== null)
                             <p class="mt-1 text-xs text-text-muted italic">{{ __('admin.bot.form_note') }}</p>
@@ -34,10 +34,14 @@
                         @if (! empty($message['buttons']))
                             <div class="mt-2 flex flex-wrap gap-1.5">
                                 @foreach ($message['buttons'] as $b => $button)
-                                    @if ($button['url'])
+                                    @php $action = $button['action'] ?? ''; @endphp
+                                    @if ($action === 'ai_link')
+                                        {{-- Read-only in the test chat: shown as a labelled link, never as an anchor to client-controlled URLs. --}}
+                                        <span class="inline-flex min-h-9 items-center gap-1 rounded-sm border border-border-strong bg-surface px-2.5 text-xs font-medium text-accent-700"><x-icon name="{{ ($button['target'] ?? '') === 'article' ? 'article' : 'product' }}" class="size-3" />{{ $button['label'] }}</span>
+                                    @elseif ($button['url'])
                                         <a href="{{ $button['url'] }}" target="_blank" rel="noopener" class="inline-flex min-h-9 items-center gap-1 rounded-sm border border-border-strong bg-surface px-2.5 text-xs font-medium text-accent-700 hover:bg-surface-hover">{{ $button['label'] }} <x-icon name="arrow-right" class="size-3" /></a>
                                     @else
-                                        <button type="button" wire:click="press({{ $m }}, {{ $b }})" @disabled(! $loop->parent->last) class="inline-flex min-h-9 items-center rounded-sm border border-border-strong bg-surface px-2.5 text-xs font-medium text-text-primary hover:bg-surface-hover disabled:opacity-50">{{ $button['label'] }}</button>
+                                        <button type="button" wire:click="press({{ $m }}, {{ $b }})" @disabled(! $loop->parent->last) class="inline-flex min-h-9 items-center {{ $action === 'ai_option' ? 'rounded-full' : 'rounded-sm' }} border border-border-strong bg-surface px-2.5 text-xs font-medium {{ in_array($action, ['ai_skip', 'ai_cancel'], true) ? 'text-text-secondary' : 'text-text-primary' }} hover:bg-surface-hover disabled:opacity-50">{{ $button['label'] }}</button>
                                     @endif
                                 @endforeach
                             </div>

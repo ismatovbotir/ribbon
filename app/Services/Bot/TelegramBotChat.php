@@ -341,9 +341,44 @@ final class TelegramBotChat
             return true;
         }
 
+        if ($action === 'ai') {
+            $this->handleAiPress($chatId, $session, $target, $locale);
+
+            return true;
+        }
+
         $this->reply($chatId, $this->engine->press($action, $target, $locale), $locale, $session);
 
         return true;
+    }
+
+    /**
+     * A press on an AI question chip (b|ai|<index>, b|ai|skip, b|ai|cancel).
+     * The text comes from the session's stored pending question, never from the
+     * client; an invalid index or no pending question is silently ignored.
+     */
+    private function handleAiPress(int|string $chatId, ChatSession $session, string $target, string $locale): void
+    {
+        // Callback data: b|ai|<nonce>|<index|skip|cancel>.
+        [$nonce, $what] = array_pad(explode('|', $target, 2), 2, '');
+
+        $action = match ($what) {
+            'skip' => 'ai_skip',
+            'cancel' => 'ai_cancel',
+            default => 'ai_option',
+        };
+
+        $text = $this->ai->resolvePress($session, $action, $action === 'ai_option' ? $nonce.':'.$what : $nonce, $locale);
+
+        if ($text === null) {
+            return;
+        }
+
+        $session->appendTurn('user', $text);
+        $reply = ($this->ai->isAvailable() ? $this->ai->answer($session, $text, $locale) : null)
+            ?? $this->engine->ask($text, $locale, 'telegram');
+
+        $this->reply($chatId, $reply, $locale, $session);
     }
 
     /**
@@ -397,31 +432,51 @@ final class TelegramBotChat
             return;
         }
 
+        $isAi = $reply->matchedBy === 'ai';
         $rows = [];
         $links = [];
 
         foreach ($reply->buttons as $button) {
             if ($button['url']) {
+                $label = ($isAi ? '🔗 ' : '').$button['label'];
+
                 // Telegram only accepts valid https link buttons (one bad one drops the whole reply); other links go in the text.
                 if (str_starts_with($button['url'], 'https://') && BotEngine::safeUrl($button['url']) !== null) {
-                    $rows[] = [['text' => $button['label'], 'url' => $button['url']]];
+                    $rows[] = [['text' => $label, 'url' => $button['url']]];
                 } else {
-                    $links[] = $button['label'].': '.$button['url'];
+                    $links[] = $label.': '.$button['url'];
                 }
 
                 continue;
             }
 
-            $data = self::CALLBACK_PREFIX.$button['action'].'|'.$button['target'];
+            // AI chips use the short b|ai|<index|skip|cancel> form.
+            $data = match ($button['action']) {
+                'ai_option' => self::CALLBACK_PREFIX.'ai|'.str_replace(':', '|', $button['target']),
+                'ai_skip' => self::CALLBACK_PREFIX.'ai|'.$button['target'].'|skip',
+                'ai_cancel' => self::CALLBACK_PREFIX.'ai|'.$button['target'].'|cancel',
+                default => self::CALLBACK_PREFIX.$button['action'].'|'.$button['target'],
+            };
+            $label = $isAi && $button['action'] === 'handoff' ? '👤 '.$button['label'] : $button['label'];
 
             if (strlen($data) <= self::MAX_CALLBACK_BYTES) {
-                $rows[] = [['text' => $button['label'], 'callback_data' => $data]];
+                $rows[] = [['text' => $label, 'callback_data' => $data]];
             }
         }
 
-        $text = trim($reply->text."\n\n".implode("\n", $links));
+        $body = $reply->text;
 
-        $session?->appendTurn($reply->matchedBy === 'ai' ? 'ai' : 'bot', $reply->text, $reply->matchedBy);
+        if ($isAi) {
+            $body = '🤖 '.$body;
+
+            if ($question = $reply->meta['question']['text'] ?? null) {
+                $body .= "\n\n❓ ".$question;
+            }
+        }
+
+        $text = trim($body."\n\n".implode("\n", $links));
+
+        $session?->appendTurn($isAi ? 'ai' : 'bot', $reply->transcriptText(), $reply->matchedBy);
 
         $this->send($chatId, $text, $rows === [] ? null : ['inline_keyboard' => $this->pairShort($rows)]);
     }

@@ -26,6 +26,30 @@
         </dl>
     </section>
 
+    @php
+        $profile = collect(is_array($session->profile ?? null) ? $session->profile : [])->filter(fn ($v) => is_scalar($v) && trim((string) $v) !== '');
+        $pendingOptions = collect(is_array($session->pending ?? null) ? ($session->pending['options'] ?? (array_is_list($session->pending) ? $session->pending : [])) : [])->filter('is_string')->values();
+        $lastAiId = $messages->where('from', 'ai')->last()?->id;
+    @endphp
+
+    <section aria-labelledby="cs-profile" class="mb-6 rounded-md border border-border-strong bg-surface-raised">
+        <div class="border-b border-border bg-surface-subtle px-5 py-3">
+            <h2 id="cs-profile" class="text-lg font-semibold text-text-primary">{{ __('admin.chat_sessions.profile_title') }}</h2>
+        </div>
+        @if ($profile->isEmpty())
+            <p class="px-5 py-4 text-sm text-text-muted">{{ __('admin.chat_sessions.profile_empty') }}</p>
+        @else
+            <dl class="grid gap-x-10 gap-y-3 px-5 py-4 text-sm sm:grid-cols-2">
+                @foreach ($profile as $key => $value)
+                    <div>
+                        <dt class="text-xs text-text-muted">{{ \Illuminate\Support\Facades\Lang::has('admin.chat_sessions.profile_'.$key) ? __('admin.chat_sessions.profile_'.$key) : \Illuminate\Support\Str::headline((string) $key) }}</dt>
+                        <dd class="break-words">{{ $value }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        @endif
+    </section>
+
     <section aria-labelledby="cs-transcript" class="rounded-md border border-border-strong bg-surface-raised">
         <div class="border-b border-border bg-surface-subtle px-5 py-3">
             <h2 id="cs-transcript" class="text-lg font-semibold text-text-primary">{{ __('admin.chat_sessions.transcript') }}</h2>
@@ -36,7 +60,17 @@
                     @if ($message->from === 'user')
                         <div class="rounded-md bg-accent-700 px-3 py-2 text-sm whitespace-pre-line text-white">{{ $message->text }}</div>
                     @else
-                        <div class="rounded-md border border-border bg-surface px-3 py-2 text-sm whitespace-pre-line text-text-primary">{{ $message->text }}</div>
+                        <div class="rounded-md border border-border bg-surface px-3 py-2 text-sm whitespace-pre-line text-text-primary">
+                            @if ($message->from === 'ai')<x-icon name="chat" class="mr-1 inline size-4 align-text-bottom text-accent-700" />@endif{{ $message->text }}
+                        </div>
+                        @if ($message->id === $lastAiId && $pendingOptions->isNotEmpty())
+                            <p class="mt-1 flex flex-wrap items-center gap-1 text-xs text-text-secondary">
+                                <span>{{ __('admin.chat_sessions.options') }}:</span>
+                                @foreach ($pendingOptions as $option)
+                                    <span class="rounded-full border border-border bg-surface px-2 py-0.5">{{ $option }}</span>
+                                @endforeach
+                            </p>
+                        @endif
                     @endif
                     <p class="mt-1 font-mono text-[11px] text-text-muted {{ $message->from === 'user' ? 'text-right' : '' }}">
                         {{ __('admin.chat_sessions.from_'.$message->from) }}
