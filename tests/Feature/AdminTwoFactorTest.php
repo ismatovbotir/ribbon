@@ -7,7 +7,6 @@ use App\Livewire\Auth\TwoFactorChallenge;
 use App\Livewire\Auth\TwoFactorSetup;
 use App\Models\Brand;
 use App\Models\Role;
-use App\Models\Setting;
 use App\Models\User;
 use App\Models\UserTwoFactor;
 use App\Services\TwoFactorService;
@@ -246,7 +245,7 @@ class AdminTwoFactorTest extends TestCase
 
     public function test_inline_scripts_carry_the_requests_nonce(): void
     {
-        Setting::current()->update(['google_analytics_id' => 'G-TEST', 'yandex_metrica_id' => '123']);
+        config(['ribbon.seo.google_analytics_id' => 'G-TEST', 'ribbon.seo.yandex_metrica_id' => '123']);
 
         $response = $this->get('/')->assertOk();
         preg_match("/'nonce-([^']+)'/", $response->headers->get('Content-Security-Policy'), $match);

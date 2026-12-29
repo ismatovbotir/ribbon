@@ -3,7 +3,7 @@
     Livewire\Admin\Settings\Show's docblock.
 --}}
 <div class="mx-auto w-full max-w-4xl">
-    <x-page-header :title="__('admin.ui.settings')" :subtitle="__('admin.ui.sitewide_analytics_contact_info_and_default_seo_tags')">
+    <x-page-header :title="__('admin.ui.settings')" :subtitle="__('admin.ui.contact_info_telegram_bot_and_default_seo_tags')">
         <x-slot:actions>
             <x-button variant="primary" wire:click="save" wire:loading.attr="disabled" wire:target="save, ogImageUpload">
                 {{ __('admin.ui.save_settings') }}
@@ -18,50 +18,6 @@
     @endif
 
     <div class="flex flex-col gap-6">
-        {{-- Analytics & verification --}}
-        <div class="rounded-md border border-border-strong bg-surface-raised">
-            <div class="border-b border-border bg-surface-subtle px-5 py-3">
-                <h2 class="text-lg font-semibold text-text-primary">{{ __('admin.ui.analytics_verification') }}</h2>
-            </div>
-            <div class="grid grid-cols-1 gap-5 px-5 py-5 sm:grid-cols-2">
-                <div>
-                    <label for="field-googleAnalyticsId" class="mb-1 block text-sm font-medium text-text-primary">{{ __('admin.ui.google_analytics_id') }}</label>
-                    <x-input id="field-googleAnalyticsId" type="text" wire:model="googleAnalyticsId" :error="$errors->has('googleAnalyticsId')" placeholder="G-XXXXXXXXXX" />
-                    @error('googleAnalyticsId')
-                        <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
-                    @enderror
-                    <p class="mt-1 text-xs text-text-muted">{{ __('admin.ui.injects_the_ga4_tracking_snippet_sitewide_when_set') }}</p>
-                </div>
-
-                <div>
-                    <label for="field-yandexMetricaId" class="mb-1 block text-sm font-medium text-text-primary">{{ __('admin.ui.yandex_metrica_counter_id') }}</label>
-                    <x-input id="field-yandexMetricaId" type="text" wire:model="yandexMetricaId" :error="$errors->has('yandexMetricaId')" placeholder="12345678" />
-                    @error('yandexMetricaId')
-                        <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
-                    @enderror
-                    <p class="mt-1 text-xs text-text-muted">{{ __('admin.ui.injects_the_yandex_metrica_tag_sitewide_when_set') }}</p>
-                </div>
-
-                <div>
-                    <label for="field-googleSiteVerification" class="mb-1 block text-sm font-medium text-text-primary">{{ __('admin.ui.google_search_console_verification') }}</label>
-                    <x-input id="field-googleSiteVerification" type="text" wire:model="googleSiteVerification" :error="$errors->has('googleSiteVerification')" :placeholder="__('admin.ui.verification_token')" />
-                    @error('googleSiteVerification')
-                        <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
-                    @enderror
-                    <p class="mt-1 text-xs text-text-muted">{{ __('admin.ui.the_token_from_search_console_s_html_tag_verification_method') }}</p>
-                </div>
-
-                <div>
-                    <label for="field-yandexSiteVerification" class="mb-1 block text-sm font-medium text-text-primary">{{ __('admin.ui.yandex_webmaster_verification') }}</label>
-                    <x-input id="field-yandexSiteVerification" type="text" wire:model="yandexSiteVerification" :error="$errors->has('yandexSiteVerification')" :placeholder="__('admin.ui.verification_token')" />
-                    @error('yandexSiteVerification')
-                        <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
-                    @enderror
-                    <p class="mt-1 text-xs text-text-muted">{{ __('admin.ui.the_token_from_yandex_webmaster_s_meta_tag_verification_meth') }}</p>
-                </div>
-            </div>
-        </div>
-
         {{-- Telegram bot --}}
         <div class="rounded-md border border-border-strong bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">

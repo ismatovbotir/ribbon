@@ -53,10 +53,6 @@ class AdminSettingsTest extends TestCase
         $this->actingAsAdmin();
 
         Livewire::test(Show::class)
-            ->set('googleAnalyticsId', 'G-ABC123')
-            ->set('yandexMetricaId', '12345678')
-            ->set('googleSiteVerification', 'gsc-token')
-            ->set('yandexSiteVerification', 'yandex-token')
             ->set('adminPhone', '+998901234567')
             ->set('adminEmail', 'hello@ribbon.uz')
             ->set('defaultMetaDescription', 'Fallback description.')
@@ -66,8 +62,6 @@ class AdminSettingsTest extends TestCase
 
         $setting = Setting::current();
 
-        $this->assertSame('G-ABC123', $setting->google_analytics_id);
-        $this->assertSame('12345678', $setting->yandex_metrica_id);
         $this->assertSame('hello@ribbon.uz', $setting->admin_email);
         $this->assertNotNull($setting->default_og_image_path);
         Storage::disk('public')->assertExists($setting->default_og_image_path);
@@ -101,12 +95,12 @@ class AdminSettingsTest extends TestCase
 
     public function test_storefront_renders_analytics_and_verification_tags_when_configured(): void
     {
-        Setting::current()->update([
+        config(['ribbon.seo' => [
             'google_analytics_id' => 'G-ABC123',
             'yandex_metrica_id' => '999999',
             'google_site_verification' => 'gsc-token-value',
             'yandex_site_verification' => 'yandex-token-value',
-        ]);
+        ]]);
 
         $response = $this->get('/');
 

@@ -91,31 +91,30 @@
         @endisset
 
         {{--
-            Sitewide tracking/verification, sourced from the one Setting row
-            (admin.settings.show) rather than any per-page data — every
-            storefront page gets these whenever an admin has actually set
-            them, no per-page opt-in needed.
+            Sitewide tracking/verification, sourced from .env through
+            config('ribbon.seo') — every storefront page gets each tag
+            whenever its value is set, no per-page opt-in needed.
         --}}
-        @if ($settings->google_site_verification)
-            <meta name="google-site-verification" content="{{ $settings->google_site_verification }}">
+        @if (config('ribbon.seo.google_site_verification'))
+            <meta name="google-site-verification" content="{{ config('ribbon.seo.google_site_verification') }}">
         @endif
-        @if ($settings->yandex_site_verification)
-            <meta name="yandex-verification" content="{{ $settings->yandex_site_verification }}">
+        @if (config('ribbon.seo.yandex_site_verification'))
+            <meta name="yandex-verification" content="{{ config('ribbon.seo.yandex_site_verification') }}">
         @endif
 
         @stack('meta')
 
-        @if ($settings->google_analytics_id)
-            <script async src="https://www.googletagmanager.com/gtag/js?id={{ $settings->google_analytics_id }}"></script>
+        @if (config('ribbon.seo.google_analytics_id'))
+            <script async src="https://www.googletagmanager.com/gtag/js?id={{ config('ribbon.seo.google_analytics_id') }}"></script>
             <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
                 window.dataLayer = window.dataLayer || [];
                 function gtag() { dataLayer.push(arguments); }
                 gtag('js', new Date());
-                gtag('config', @js($settings->google_analytics_id));
+                gtag('config', @js(config('ribbon.seo.google_analytics_id')));
             </script>
         @endif
 
-        @if ($settings->yandex_metrica_id)
+        @if (config('ribbon.seo.yandex_metrica_id'))
             <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
                 (function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
                 m[i].l=1*new Date();
@@ -123,14 +122,14 @@
                 k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})
                 (window, document, "script", "https://mc.yandex.ru/metrika/tag.js", "ym");
 
-                ym(@js($settings->yandex_metrica_id), "init", {
+                ym(@js(config('ribbon.seo.yandex_metrica_id')), "init", {
                     clickmap: true,
                     trackLinks: true,
                     accurateTrackBounce: true,
                 });
             </script>
             <noscript>
-                <div><img src="https://mc.yandex.ru/watch/{{ $settings->yandex_metrica_id }}" style="position:absolute; left:-9999px;" alt=""></div>
+                <div><img src="https://mc.yandex.ru/watch/{{ config('ribbon.seo.yandex_metrica_id') }}" style="position:absolute; left:-9999px;" alt=""></div>
             </noscript>
         @endif
 

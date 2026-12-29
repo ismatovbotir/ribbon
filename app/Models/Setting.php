@@ -12,10 +12,6 @@ use Illuminate\Database\Eloquent\Model;
  * admin.settings.show).
  */
 #[Fillable([
-    'google_analytics_id',
-    'yandex_metrica_id',
-    'google_site_verification',
-    'yandex_site_verification',
     'admin_phone',
     'admin_email',
     'default_meta_description',

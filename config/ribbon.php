@@ -43,6 +43,16 @@ return [
     // user every MCP action is done as. Empty = every MCP tool refuses.
     'mcp_admin_email' => env('MCP_ADMIN_EMAIL'),
 
+    // SEO / analytics tools, printed in <head> by layouts/storefront.
+    // Empty = that tag is not rendered.
+    'seo' => [
+        'google_analytics_id' => env('GOOGLE_ANALYTICS_ID'),
+        'yandex_metrica_id' => env('YANDEX_METRICA_ID'),
+        // Only the token from the meta tag's content="...", not the whole tag.
+        'google_site_verification' => env('GOOGLE_SITE_VERIFICATION'),
+        'yandex_site_verification' => env('YANDEX_SITE_VERIFICATION'),
+    ],
+
     // AI assistant on the consultant chat (spec .claude/docs/bot/ai-assistant.md).
     // The rule bot is always the fallback; these only bound the API usage.
     'ai' => [

@@ -29,14 +29,6 @@ class Show extends Component
 
     public Setting $setting;
 
-    public ?string $googleAnalyticsId = null;
-
-    public ?string $yandexMetricaId = null;
-
-    public ?string $googleSiteVerification = null;
-
-    public ?string $yandexSiteVerification = null;
-
     public ?string $adminPhone = null;
 
     public ?string $adminEmail = null;
@@ -67,10 +59,6 @@ class Show extends Component
 
     protected function resetForm(): void
     {
-        $this->googleAnalyticsId = $this->setting->google_analytics_id;
-        $this->yandexMetricaId = $this->setting->yandex_metrica_id;
-        $this->googleSiteVerification = $this->setting->google_site_verification;
-        $this->yandexSiteVerification = $this->setting->yandex_site_verification;
         $this->adminPhone = $this->setting->admin_phone;
         $this->adminEmail = $this->setting->admin_email;
         $this->defaultMetaDescription = $this->setting->default_meta_description;
@@ -167,10 +155,6 @@ class Show extends Component
         $this->authorizeSuperAdmin();
 
         $this->validate([
-            'googleAnalyticsId' => ['nullable', 'string', 'max:64'],
-            'yandexMetricaId' => ['nullable', 'string', 'max:32'],
-            'googleSiteVerification' => ['nullable', 'string', 'max:255'],
-            'yandexSiteVerification' => ['nullable', 'string', 'max:255'],
             'adminPhone' => ['nullable', 'string', 'max:32'],
             'adminEmail' => ['nullable', 'email', 'max:255'],
             'defaultMetaDescription' => ['nullable', 'string', 'max:300'],
@@ -185,10 +169,6 @@ class Show extends Component
             : $this->existingOgImagePath;
 
         $this->setting->update([
-            'google_analytics_id' => $this->googleAnalyticsId,
-            'yandex_metrica_id' => $this->yandexMetricaId,
-            'google_site_verification' => $this->googleSiteVerification,
-            'yandex_site_verification' => $this->yandexSiteVerification,
             'admin_phone' => $this->adminPhone,
             'admin_email' => $this->adminEmail,
             'default_meta_description' => $this->defaultMetaDescription,
