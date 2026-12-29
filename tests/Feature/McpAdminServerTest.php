@@ -135,7 +135,7 @@ class McpAdminServerTest extends TestCase
         RibbonAdminServer::actingAs($this->user())->tool(RecordPaymentTool::class, ['seller_id' => $seller->id, 'amount_uzs' => 750000, 'months' => 2, 'note' => 'transfer 15'])
             ->assertOk();
 
-        $this->assertSame(today()->addMonths(2)->toDateString(), $seller->fresh()->subscription_paid_until->toDateString());
+        $this->assertSame(today()->addMonthsNoOverflow(2)->toDateString(), $seller->fresh()->subscription_paid_until->toDateString());
     }
 
     public function test_teaching_the_bot_adds_keywords_and_resolves_the_question(): void
