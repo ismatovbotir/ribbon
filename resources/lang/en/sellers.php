@@ -166,6 +166,7 @@ return [
     'products.create.section_details' => 'Category & Details',
     'products.create.category_label' => 'Category',
     'products.create.category_placeholder' => 'Select a category',
+    'products.no_brand' => 'No brand',
     'products.create.brand_label' => 'Brand',
     'products.create.generated_name_label' => 'Name (auto-generated)',
     'products.create.generated_name_caption' => 'The name is composed automatically from the brand, category specifications, and the extra field below.',

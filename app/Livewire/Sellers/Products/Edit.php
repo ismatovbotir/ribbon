@@ -160,7 +160,7 @@ class Edit extends Component
     #[Computed]
     public function brands()
     {
-        return Brand::orderBy('name')->get();
+        return Brand::forSelect();
     }
 
     /**

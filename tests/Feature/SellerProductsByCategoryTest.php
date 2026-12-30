@@ -237,4 +237,17 @@ class SellerProductsByCategoryTest extends TestCase
         $this->assertSame([$this->paid->id], $component->instance()->lockedCategoryIds);
         $component->assertSee(__('sellers.products.create.category_locked_suffix'));
     }
+
+    public function test_no_brand_is_first_and_selected_by_default_even_when_it_is_not_id_1(): void
+    {
+        Brand::create(['name' => 'Armor']);
+        $noBrand = Brand::firstOrCreate(['name' => Brand::NO_BRAND]);
+        Brand::create(['name' => 'Zebra']);
+        $this->assertNotSame(1, $noBrand->id);
+        $this->actAs($this->seller());
+
+        Livewire::test(ProductsCreate::class)
+            ->assertSet('brandId', $noBrand->id)
+            ->assertSeeInOrder([__('sellers.products.no_brand'), 'Armor', 'Zebra']);
+    }
 }

@@ -166,6 +166,7 @@ return [
     'products.create.section_details' => 'Категория и детали',
     'products.create.category_label' => 'Категория',
     'products.create.category_placeholder' => 'Выберите категорию',
+    'products.no_brand' => 'Без бренда',
     'products.create.brand_label' => 'Бренд',
     'products.create.generated_name_label' => 'Название (генерируется автоматически)',
     'products.create.generated_name_caption' => 'Название формируется автоматически из бренда, характеристик категории и дополнительного поля.',

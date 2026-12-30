@@ -166,6 +166,7 @@ return [
     'products.create.section_details' => 'Kategoriya va tafsilotlar',
     'products.create.category_label' => 'Kategoriya',
     'products.create.category_placeholder' => 'Kategoriyani tanlang',
+    'products.no_brand' => 'Brendsiz',
     'products.create.brand_label' => 'Brend',
     'products.create.generated_name_label' => 'Nomi (avtomatik yaratiladi)',
     'products.create.generated_name_caption' => "Nomi brend, kategoriya xususiyatlari va qo'shimcha maydon asosida avtomatik shakllanadi.",

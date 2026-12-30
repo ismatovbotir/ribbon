@@ -85,6 +85,9 @@ class Create extends Component
 
     public function mount(SubscriptionService $subscriptions): void
     {
+        // "No Brand" is selected until the seller picks one.
+        $this->brandId = Brand::noBrandId();
+
         $requested = request()->integer('category');
 
         if (! $requested) {
@@ -136,7 +139,7 @@ class Create extends Component
     #[Computed]
     public function brands()
     {
-        return Brand::orderBy('name')->get();
+        return Brand::forSelect();
     }
 
     #[Computed]
