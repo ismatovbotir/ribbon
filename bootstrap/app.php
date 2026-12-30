@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureSellerIsAuthenticated;
 use App\Http\Middleware\EnsureUserIsSuperAdmin;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
+use App\Support\StaleCaches;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,6 +15,9 @@ use Livewire\Exceptions\MethodNotFoundException;
 use Livewire\Features\SupportComputed\CannotCallComputedDirectlyException;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Mechanisms\HandleComponents\CorruptComponentPayloadException;
+
+// Must run before the application looks for its caches.
+StaleCaches::drop(dirname(__DIR__));
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
