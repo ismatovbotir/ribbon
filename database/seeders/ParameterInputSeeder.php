@@ -60,6 +60,7 @@ class ParameterInputSeeder extends Seeder
             ],
             'TT labels' => [
                 'Gap' => ['default' => 3],
+                'Black mark' => ['input' => 'buttons', 'default' => 'No black mark'],
                 'Core' => ['input' => 'dropdown'],
                 'Material' => ['input' => 'dropdown'],
                 'Adhesive' => ['input' => 'buttons', 'default' => 'Permanent'],

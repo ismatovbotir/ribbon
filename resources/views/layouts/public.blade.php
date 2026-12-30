@@ -46,6 +46,8 @@
 
         <livewire:storefront.chat-widget />
 
+        <x-dev.role-switcher />
+
         @livewireScripts
     </body>
 </html>

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Boot;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use LogicException;
 
@@ -45,6 +46,34 @@ class Brand extends Model
     public static function forSelect(): Collection
     {
         return static::orderByRaw('name = ? desc', [self::NO_BRAND])->orderBy('name')->get();
+    }
+
+    /**
+     * Brands a seller may pick for a product of this category: "No Brand"
+     * first, then the brands matched to the category in the admin and the
+     * brands matched to no category at all (those fit everywhere). $keepId
+     * keeps a product's current brand selectable after the matching changed.
+     *
+     * @return Collection<int, Brand>
+     */
+    public static function forCategory(?int $categoryId, ?int $keepId = null): Collection
+    {
+        return static::query()
+            ->where(function ($query) use ($categoryId, $keepId) {
+                $query->where('name', self::NO_BRAND)
+                    ->orWhereDoesntHave('categories')
+                    ->when($categoryId, fn ($q) => $q->orWhereHas('categories', fn ($c) => $c->whereKey($categoryId)))
+                    ->when($keepId, fn ($q) => $q->orWhere('id', $keepId));
+            })
+            ->orderByRaw('name = ? desc', [self::NO_BRAND])
+            ->orderBy('name')
+            ->get();
+    }
+
+    /** The categories this brand is offered in (none = every category). */
+    public function categories(): BelongsToMany
+    {
+        return $this->belongsToMany(Category::class, 'brand_category');
     }
 
     /**

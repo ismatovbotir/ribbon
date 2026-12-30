@@ -16,7 +16,7 @@
     <x-page-header :title="$product->name ?: $categoryName" :subtitle="__('sellers.products.edit.subtitle')">
         <x-slot:actions>
             <x-badge :variant="$statusVariant" dot>{{ __('sellers.status.'.$product->status) }}</x-badge>
-            <x-button tag="a" href="{{ route('seller.products.index') }}" wire:navigate variant="ghost">
+            <x-button tag="a" href="{{ $product->category->sellerProductsUrl() }}" wire:navigate variant="ghost">
                 ← {{ __('sellers.nav.products') }}
             </x-button>
         </x-slot:actions>
@@ -137,7 +137,13 @@
                     <label for="moq-pcs" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.moq_label') }} <span class="text-danger-600">*</span></label>
                     <div class="flex items-center gap-2">
                         <x-input id="moq-pcs" type="number" min="1" step="1" wire:model="moqPcs" class="w-44 text-right" :error="$errors->has('moqPcs')" aria-describedby="moq-pcs-hint" />
-                        <span class="text-sm text-text-secondary">{{ __('sellers.products.moq_unit') }}</span>
+                        <x-select id="moq-unit" wire:model="moqUnit" class="w-32" aria-label="{{ __('sellers.products.moq_unit_label') }}" :error="$errors->has('moqUnit')">
+                            @foreach (['pcs', 'pack', 'box'] as $moqOption)
+                                @if ($moqOption === 'pcs' || isset($this->pricesByUnit[$moqOption]))
+                                    <option value="{{ $moqOption }}">{{ __('sellers.products.unit.'.$moqOption) }}</option>
+                                @endif
+                            @endforeach
+                        </x-select>
                     </div>
                     <p id="moq-pcs-hint" class="mt-1 text-xs text-text-muted">{{ __('sellers.products.moq_caption') }}</p>
                     @error('moqPcs')
@@ -197,120 +203,102 @@
                     @endif
                 </p>
 
-                <div class="space-y-3">
-                    @foreach (['pcs', 'pack', 'box'] as $unit)
-                        @php($row = $this->pricesByUnit[$unit] ?? null)
+                {{-- One row per unit: pcs always, pack and box when the seller adds them. --}}
+                <div class="overflow-x-auto rounded-sm border border-border">
+                    <table class="w-full min-w-[40rem] text-sm">
+                        <thead class="bg-surface-subtle text-left text-xs font-semibold text-text-secondary">
+                            <tr>
+                                <th scope="col" class="px-4 py-2.5">{{ __('sellers.products.edit.pricing.col_unit') }}</th>
+                                <th scope="col" class="px-4 py-2.5">{{ __('sellers.products.edit.pricing.col_qty') }}</th>
+                                <th scope="col" class="px-4 py-2.5">{{ __('sellers.products.edit.pricing.col_price') }}</th>
+                                <th scope="col" class="px-4 py-2.5">{{ __('sellers.products.edit.pricing.col_storefront') }}</th>
+                                <th scope="col" class="px-4 py-2.5 text-right"><span class="sr-only">{{ __('sellers.products.edit.pricing.col_actions') }}</span></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-border">
+                            @foreach (['pcs', 'pack', 'box'] as $unit)
+                                @php($row = $this->pricesByUnit[$unit] ?? null)
+                                @php($unitName = __('sellers.products.unit.'.$unit))
 
-                        @if ($row)
-                            <div wire:key="price-row-{{ $unit }}-enabled" class="rounded-md border border-border bg-surface-raised p-4">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-lg font-semibold text-text-primary">{{ __('sellers.products.unit.'.$unit) }}</span>
-                                    @if ($row->is_vitrin)
-                                        <x-badge variant="info" dot>{{ __('sellers.products.edit.pricing.vitrin_badge') }}</x-badge>
-                                    @endif
-                                </div>
-
-                                <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
-                                    @if ($unit === 'pcs')
-                                        <p class="pt-2 text-sm text-text-secondary">{{ __('sellers.products.edit.pricing.pcs_fixed') }}</p>
-                                    @else
-                                        <div>
-                                            <div class="flex items-center gap-2 text-sm text-text-secondary">
-                                                <label for="qty-{{ $unit }}">{{ __('sellers.products.edit.pricing.qty_prefix', ['unit' => __('sellers.products.unit.'.$unit)]) }}</label>
-                                                <x-input id="qty-{{ $unit }}" type="number" min="1" step="1" wire:model.blur="priceForm.{{ $unit }}.qty_in_pcs" class="h-8 w-20 text-right" :error="$errors->has('priceForm.'.$unit.'.qty_in_pcs')" />
-                                                <span>{{ __('sellers.products.edit.pricing.pcs_suffix') }}</span>
-                                            </div>
-                                            @error('priceForm.'.$unit.'.qty_in_pcs')
+                                @if ($row)
+                                    <tr wire:key="price-row-{{ $unit }}-enabled" class="align-top">
+                                        <th scope="row" class="px-4 py-3 text-left text-base font-semibold text-text-primary">{{ $unitName }}</th>
+                                        <td class="px-4 py-3">
+                                            @if ($unit === 'pcs')
+                                                <span class="font-mono text-text-secondary">1</span>
+                                            @else
+                                                <x-input id="qty-{{ $unit }}" type="number" min="1" step="1" wire:model.blur="priceForm.{{ $unit }}.qty_in_pcs" class="h-9 w-24 text-right" :error="$errors->has('priceForm.'.$unit.'.qty_in_pcs')" aria-label="{{ __('sellers.products.edit.pricing.col_qty') }}: {{ $unitName }}" />
+                                                @error('priceForm.'.$unit.'.qty_in_pcs')
+                                                    <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                                                @enderror
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            <x-input id="price-{{ $unit }}" type="number" min="0" step="0.01" wire:model.blur="priceForm.{{ $unit }}.price" class="h-9 w-36 text-right" :error="$errors->has('priceForm.'.$unit.'.price')" aria-label="{{ __('sellers.products.edit.pricing.col_price') }}: {{ $unitName }}" />
+                                            @error('priceForm.'.$unit.'.price')
                                                 <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
                                             @enderror
-                                        </div>
-                                    @endif
-
-                                    <div>
-                                        <div class="flex items-center gap-2">
-                                            <label for="price-{{ $unit }}" class="relative text-sm text-text-secondary">{{ __('sellers.products.edit.pricing.price_label') }}<span class="sr-only"> {{ __('sellers.products.unit.'.$unit) }}</span></label>
-                                            <x-input id="price-{{ $unit }}" type="number" min="0" step="0.01" wire:model.blur="priceForm.{{ $unit }}.price" class="h-9 w-36 text-right text-base" :error="$errors->has('priceForm.'.$unit.'.price')" />
-                                            <span class="text-sm text-text-secondary">UZS</span>
-                                        </div>
-                                        @error('priceForm.'.$unit.'.price')
-                                            <p class="mt-1 text-right text-xs text-danger-600">{{ $message }}</p>
-                                        @enderror
-                                    </div>
-                                </div>
-
-                                @if ($unit === 'pcs' && (float) $row->price <= 0)
-                                    <p class="mt-2 text-xs text-warning-700">{{ __('sellers.products.edit.pricing.set_price_warning') }}</p>
-                                @endif
-
-                                <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                                    @if (! $row->is_vitrin)
-                                        @if ((float) $row->price > 0)
-                                            <button type="button" wire:click="setVitrin('{{ $unit }}')" class="text-accent-700 hover:underline">{{ __('sellers.products.edit.pricing.set_vitrin') }}</button>
-                                        @else
-                                            <span class="cursor-not-allowed text-text-disabled" title="{{ __('sellers.products.edit.pricing.set_vitrin_disabled_caption') }}">{{ __('sellers.products.edit.pricing.set_vitrin') }}</span>
-                                        @endif
-                                    @endif
-
-                                    @if (! $row->is_vitrin && $unit !== 'pcs')
-                                        <span class="text-border-strong">·</span>
-                                    @endif
-
-                                    @if ($unit !== 'pcs')
-                                        @if ($row->is_vitrin)
-                                            <span class="cursor-not-allowed text-text-disabled" title="{{ __('sellers.products.edit.pricing.remove_disabled_caption') }}">{{ __('sellers.products.edit.pricing.remove') }}</span>
-                                        @else
-                                            <button type="button" wire:click="confirmRemove('{{ $unit }}')" class="text-danger-600 hover:underline">{{ __('sellers.products.edit.pricing.remove') }}</button>
-                                        @endif
-                                    @endif
-                                </div>
-                            </div>
-                        @elseif ($addingUnit[$unit] ?? false)
-                            <div wire:key="price-row-{{ $unit }}-adding" class="rounded-md border border-border bg-surface-raised p-4">
-                                <span class="text-lg font-semibold text-text-primary">{{ __('sellers.products.unit.'.$unit) }}</span>
-
-                                <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
-                                    <div>
-                                        <div class="flex items-center gap-2 text-sm text-text-secondary">
-                                            <label for="new-qty-{{ $unit }}">{{ __('sellers.products.edit.pricing.qty_prefix', ['unit' => __('sellers.products.unit.'.$unit)]) }}</label>
-                                            <x-input id="new-qty-{{ $unit }}" type="number" min="1" step="1" wire:model="newRowForm.{{ $unit }}.qty_in_pcs" class="h-8 w-20 text-right" :error="$errors->has('newRowForm.'.$unit.'.qty_in_pcs')" />
-                                            <span>{{ __('sellers.products.edit.pricing.pcs_suffix') }}</span>
-                                        </div>
-                                        @error('newRowForm.'.$unit.'.qty_in_pcs')
-                                            <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
-                                        @enderror
-                                    </div>
-
-                                    <div>
-                                        <div class="flex items-center gap-2">
-                                            <label for="new-price-{{ $unit }}" class="relative text-sm text-text-secondary">{{ __('sellers.products.edit.pricing.price_label') }}<span class="sr-only"> {{ __('sellers.products.unit.'.$unit) }}</span></label>
-                                            <x-input id="new-price-{{ $unit }}" type="number" min="0" step="0.01" wire:model="newRowForm.{{ $unit }}.price" class="h-9 w-36 text-right text-base" :error="$errors->has('newRowForm.'.$unit.'.price')"
+                                            @if ($unit === 'pcs' && (float) $row->price <= 0)
+                                                <p class="mt-1 text-xs text-warning-700">{{ __('sellers.products.edit.pricing.set_price_warning') }}</p>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            @if ($row->is_vitrin)
+                                                <x-badge variant="info" dot>{{ __('sellers.products.edit.pricing.vitrin_badge') }}</x-badge>
+                                            @elseif ((float) $row->price > 0)
+                                                <button type="button" wire:click="setVitrin('{{ $unit }}')" class="min-h-9 text-accent-700 hover:underline">{{ __('sellers.products.edit.pricing.set_vitrin') }}</button>
+                                            @else
+                                                <span class="cursor-not-allowed text-text-disabled" title="{{ __('sellers.products.edit.pricing.set_vitrin_disabled_caption') }}">{{ __('sellers.products.edit.pricing.set_vitrin') }}</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3 text-right">
+                                            @if ($unit !== 'pcs')
+                                                @if ($row->is_vitrin)
+                                                    <span class="cursor-not-allowed text-text-disabled" title="{{ __('sellers.products.edit.pricing.remove_disabled_caption') }}">{{ __('sellers.products.edit.pricing.remove') }}</span>
+                                                @else
+                                                    <button type="button" wire:click="confirmRemove('{{ $unit }}')" class="min-h-9 text-danger-600 hover:underline">{{ __('sellers.products.edit.pricing.remove') }}</button>
+                                                @endif
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @elseif ($addingUnit[$unit] ?? false)
+                                    <tr wire:key="price-row-{{ $unit }}-adding" class="bg-accent-50/40 align-top">
+                                        <th scope="row" class="px-4 py-3 text-left text-base font-semibold text-text-primary">{{ $unitName }}</th>
+                                        <td class="px-4 py-3">
+                                            <x-input id="new-qty-{{ $unit }}" type="number" min="1" step="1" wire:model="newRowForm.{{ $unit }}.qty_in_pcs" class="h-9 w-24 text-right" :error="$errors->has('newRowForm.'.$unit.'.qty_in_pcs')" aria-label="{{ __('sellers.products.edit.pricing.col_qty') }}: {{ $unitName }}" />
+                                            @error('newRowForm.'.$unit.'.qty_in_pcs')
+                                                <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                                            @enderror
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            <x-input id="new-price-{{ $unit }}" type="number" min="0" step="0.01" wire:model="newRowForm.{{ $unit }}.price" class="h-9 w-36 text-right" :error="$errors->has('newRowForm.'.$unit.'.price')" aria-label="{{ __('sellers.products.edit.pricing.col_price') }}: {{ $unitName }}"
                                                 x-bind:placeholder="(Number($wire.newRowForm['{{ $unit }}']?.qty_in_pcs) > 0 && Number($wire.priceForm.pcs?.price) > 0) ? Math.round(Number($wire.newRowForm['{{ $unit }}']?.qty_in_pcs) * Number($wire.priceForm.pcs.price) * 100) / 100 : ''" />
-                                            <span class="text-sm text-text-secondary">UZS</span>
-                                        </div>
-                                        @error('newRowForm.'.$unit.'.price')
-                                            <p class="mt-1 text-right text-xs text-danger-600">{{ $message }}</p>
-                                        @enderror
-                                    </div>
-                                </div>
-
-                                <div class="mt-3 flex items-center justify-end gap-2">
-                                    <x-button type="button" variant="ghost" size="sm" wire:click="cancelEnable('{{ $unit }}')">{{ __('sellers.products.edit.pricing.cancel') }}</x-button>
-                                    <x-button type="button" variant="primary" size="sm" wire:click="saveEnable('{{ $unit }}')">
-                                        {{ __('sellers.products.edit.pricing.save') }}
-                                    </x-button>
-                                </div>
-                            </div>
-                        @else
-                            <button
-                                type="button"
-                                wire:key="price-row-{{ $unit }}-ghost"
-                                wire:click="startEnable('{{ $unit }}')"
-                                class="flex min-h-[3.25rem] w-full items-center justify-center rounded-md border border-dashed border-border-strong text-sm text-text-secondary transition-colors hover:border-accent-300 hover:text-text-primary"
-                            >
-                                + {{ __('sellers.products.edit.pricing.enable_unit', ['unit' => __('sellers.products.unit.'.$unit)]) }}
-                            </button>
-                        @endif
-                    @endforeach
+                                            @error('newRowForm.'.$unit.'.price')
+                                                <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                                            @enderror
+                                        </td>
+                                        <td class="px-4 py-3 text-text-muted">—</td>
+                                        <td class="px-4 py-3">
+                                            <div class="flex items-center justify-end gap-2">
+                                                <x-button type="button" variant="ghost" size="sm" wire:click="cancelEnable('{{ $unit }}')">{{ __('sellers.products.edit.pricing.cancel') }}</x-button>
+                                                <x-button type="button" variant="primary" size="sm" wire:click="saveEnable('{{ $unit }}')">{{ __('sellers.products.edit.pricing.save') }}</x-button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @else
+                                    <tr wire:key="price-row-{{ $unit }}-ghost">
+                                        <th scope="row" class="px-4 py-3 text-left text-base font-normal text-text-muted">{{ $unitName }}</th>
+                                        <td class="px-4 py-3 text-text-muted">—</td>
+                                        <td class="px-4 py-3 text-text-muted">—</td>
+                                        <td class="px-4 py-3 text-text-muted">—</td>
+                                        <td class="px-4 py-3 text-right">
+                                            <button type="button" wire:click="startEnable('{{ $unit }}')" class="min-h-9 font-medium text-accent-700 hover:underline">+ {{ __('sellers.products.edit.pricing.enable_unit', ['unit' => $unitName]) }}</button>
+                                        </td>
+                                    </tr>
+                                @endif
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>

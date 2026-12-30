@@ -64,7 +64,7 @@
 
                                     <div class="min-w-0">
                                         <a href="{{ $productUrl }}" wire:navigate class="line-clamp-2 text-base leading-snug font-semibold text-text-primary hover:underline">{{ $line['displayName'] }}</a>
-                                        <x-storefront.price-line :price="$line['unitPrice']" :unit="$line['unit']" :moq="$product->moqInPcs()" />
+                                        <x-storefront.price-line :price="$line['unitPrice']" :unit="$line['unit']" :moq="$product->moqLabel()" />
                                     </div>
 
                                     <div class="col-start-2 flex items-center justify-between gap-2">

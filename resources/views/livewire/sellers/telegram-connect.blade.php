@@ -1,11 +1,16 @@
 <div class="mt-6" @if ($qr) wire:poll.4s @endif>
     @if ($available)
-        <x-section :title="__('sellers.connect.title')">
+        <x-section :title="$onDashboard ? __('sellers.connect.dashboard_title') : __('sellers.connect.title')">
             @if ($connected)
                 <x-badge variant="success" :dot="true">{{ $verified ? __('sellers.connect.done') : __('sellers.telegram.connected') }}</x-badge>
-                <p class="mt-2 text-sm text-text-secondary">{{ __('sellers.connect.done_hint') }}</p>
+                <p class="mt-2 text-sm text-text-secondary">{{ $onDashboard ? __('sellers.connect.dashboard_done_hint') : __('sellers.connect.done_hint') }}</p>
             @else
-                <p class="text-sm text-text-secondary">{{ __('sellers.connect.why') }}</p>
+                @if ($onDashboard)
+                    <x-badge variant="warning" :dot="true">{{ __('sellers.connect.dashboard_not_connected') }}</x-badge>
+                    <p class="mt-2 text-sm text-text-secondary">{{ __('sellers.connect.dashboard_why') }}</p>
+                @else
+                    <p class="text-sm text-text-secondary">{{ __('sellers.connect.why') }}</p>
+                @endif
 
                 @if ($editingMobile)
                     <form wire:submit="saveMobile" class="mt-4 max-w-lg" novalidate>

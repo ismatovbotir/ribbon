@@ -25,6 +25,7 @@ use LogicException;
     'name_extra',
     'slug',
     'moq_pcs',
+    'moq_unit',
     'status',
     'moderated_by',
     'moderated_at',
@@ -403,6 +404,52 @@ class Product extends Model
     public function moqInPcs(): int
     {
         return max(1, (int) $this->moq_pcs);
+    }
+
+    /**
+     * The minimum order as the seller stated it: [quantity, unit]. Falls back
+     * to pcs when that unit no longer exists or no longer divides evenly.
+     *
+     * @return array{0: int, 1: string}
+     */
+    public function moqInUnit(): array
+    {
+        $pcs = $this->moqInPcs();
+        $unit = (string) ($this->moq_unit ?: 'pcs');
+
+        if ($unit !== 'pcs') {
+            $perUnit = (int) ($this->prices->firstWhere('unit', $unit)?->qty_in_pcs ?? 0);
+
+            if ($perUnit > 0 && $pcs % $perUnit === 0) {
+                return [intdiv($pcs, $perUnit), $unit];
+            }
+        }
+
+        return [$pcs, 'pcs'];
+    }
+
+    /** "48 pc" or "2 box (48 pc)", for buyers. */
+    public function moqLabel(): string
+    {
+        [$quantity, $unit] = $this->moqInUnit();
+        $pcs = $this->moqInPcs().' '.__('storefront.unit.pcs');
+
+        return $unit === 'pcs' ? $pcs : $quantity.' '.__('storefront.unit.'.$unit).' ('.$pcs.')';
+    }
+
+    /**
+     * Sets the minimum order as a quantity of one of this product's units.
+     * An unknown unit counts as pcs.
+     */
+    public function setMoq(int $quantity, string $unit): void
+    {
+        $perUnit = $unit === 'pcs' ? 1 : (int) ($this->prices()->where('unit', $unit)->value('qty_in_pcs') ?? 0);
+
+        if ($perUnit < 1) {
+            [$unit, $perUnit] = ['pcs', 1];
+        }
+
+        $this->update(['moq_pcs' => max(1, $quantity) * $perUnit, 'moq_unit' => $unit]);
     }
 
     /**

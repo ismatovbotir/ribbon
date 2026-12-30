@@ -473,6 +473,8 @@
         {{-- The Ribbon consultant: on every public page. --}}
         <livewire:storefront.chat-widget />
 
+        <x-dev.role-switcher />
+
         @livewireScripts
     </body>
 </html>

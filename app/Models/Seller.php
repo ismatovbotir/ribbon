@@ -115,6 +115,14 @@ class Seller extends Model
             ->withTimestamps();
     }
 
+    /** The company's Owner (one per company). */
+    public function owner(): ?User
+    {
+        $ownerRoleId = Role::where('type', 'seller')->where('slug', 'owner')->value('id');
+
+        return $this->users()->wherePivot('role_id', $ownerRoleId)->first();
+    }
+
     /**
      * Create a `pending` company for a signed-up user and make them its
      * Owner. $data: name, address, country_id/region_id/city_id, vat_number,

@@ -1,7 +1,7 @@
 <div>
     <x-page-header :title="__('sellers.products.create.title')" :subtitle="__('sellers.products.create.subtitle')">
         <x-slot:actions>
-            <x-button tag="a" href="{{ route('seller.products.index', $categoryFixed ? ['category' => $categoryId] : []) }}" wire:navigate variant="ghost">
+            <x-button tag="a" href="{{ $this->selectedCategory?->sellerProductsUrl() ?? route('seller.products.index') }}" wire:navigate variant="ghost">
                 {{ __('sellers.products.create.cancel_button') }}
             </x-button>
         </x-slot:actions>
@@ -60,7 +60,7 @@
                         <p class="flex h-9 items-center rounded-sm border border-border bg-surface-sunken px-3 text-base text-text-secondary">
                             {{ $this->selectedCategory->name[app()->getLocale()] ?? $this->selectedCategory->name[config('ribbon.locales')[0]] }}
                         </p>
-                        <a href="{{ route('seller.products.create') }}" wire:navigate class="mt-1 inline-block text-xs font-medium text-accent-700 hover:underline">{{ __('sellers.products.create.category_change') }}</a>
+                        <a href="{{ route('seller.products.index') }}" wire:navigate class="mt-1 inline-block text-xs font-medium text-accent-700 hover:underline">{{ __('sellers.products.create.category_change') }}</a>
                     @else
                         <label for="field-categoryId" class="mb-1 block text-sm font-medium text-text-primary">
                             {{ __('sellers.products.create.category_label') }} <span class="text-danger-600">*</span>
@@ -141,59 +141,86 @@
             </div>
 
             <div class="p-5">
-                <label for="pcs-price" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.create.price_label') }} <span class="text-danger-600">*</span></label>
-                <div class="flex items-center gap-2">
-                    <x-input id="pcs-price" type="number" min="0.01" step="0.01" wire:model="pcsPrice" class="w-44 text-right" :error="$errors->has('pcsPrice')" aria-describedby="pcs-price-hint" />
-                    <span class="text-sm text-text-secondary">UZS</span>
-                </div>
-                <p id="pcs-price-hint" class="mt-1 text-xs text-text-muted">{{ __('sellers.products.create.price_caption') }}</p>
-                @error('pcsPrice')
-                    <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
-                @enderror
+                {{-- Units as a table: pcs first (always 1), then the rows the seller adds. --}}
+                <div class="overflow-x-auto rounded-sm border border-border">
+                    <table class="w-full min-w-[36rem] text-sm">
+                        <thead class="bg-surface-subtle text-left text-xs font-semibold text-text-secondary">
+                            <tr>
+                                <th scope="col" class="px-4 py-2.5">{{ __('sellers.products.edit.pricing.col_unit') }}</th>
+                                <th scope="col" class="px-4 py-2.5">{{ __('sellers.products.edit.pricing.col_qty') }}</th>
+                                <th scope="col" class="px-4 py-2.5">{{ __('sellers.products.edit.pricing.col_price') }}</th>
+                                <th scope="col" class="px-4 py-2.5"><span class="sr-only">{{ __('sellers.products.edit.pricing.col_actions') }}</span></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-border">
+                            <tr class="align-top">
+                                <th scope="row" class="px-4 py-3 text-left text-base font-semibold text-text-primary">{{ __('sellers.products.unit.pcs') }} <span class="text-danger-600">*</span></th>
+                                <td class="px-4 py-3 font-mono text-text-secondary">1</td>
+                                <td class="px-4 py-3">
+                                    <x-input id="pcs-price" type="number" min="0.01" step="0.01" wire:model="pcsPrice" class="h-9 w-40 text-right" :error="$errors->has('pcsPrice')" aria-label="{{ __('sellers.products.create.price_label') }}" />
+                                    @error('pcsPrice')
+                                        <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                                    @enderror
+                                </td>
+                                <td class="px-4 py-3"></td>
+                            </tr>
 
-                {{-- Optional box: pcs in the box, then its price (suggested: pcs price × quantity) --}}
-                <div class="mt-4 rounded-sm border border-border p-4" x-data="{ open: @js($boxQty !== null && $boxQty !== '' || $errors->has('boxQty') || $errors->has('boxPrice')) }">
-                    <button type="button" x-show="! open" x-on:click="open = true" class="text-sm font-medium text-accent-700 hover:underline">+ {{ __('sellers.products.create.box_add') }}</button>
-                    <div x-show="open" x-cloak>
-                        <div class="flex items-center justify-between gap-2">
-                            <p class="text-sm font-semibold text-text-primary">{{ __('sellers.products.unit.box') }}</p>
-                            <button type="button" x-on:click="open = false; $wire.boxQty = null; $wire.boxPrice = null" class="text-xs text-text-secondary underline hover:text-text-primary">{{ __('sellers.products.create.box_remove') }}</button>
-                        </div>
-                        <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div>
-                                <label for="box-qty" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.create.box_qty_label') }}</label>
-                                <div class="flex items-center gap-2">
-                                    <x-input id="box-qty" type="number" min="2" step="1" wire:model="boxQty" class="w-44 text-right" :error="$errors->has('boxQty')" />
-                                    <span class="text-sm text-text-secondary">{{ __('sellers.products.moq_unit') }}</span>
-                                </div>
-                                @error('boxQty')
-                                    <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
-                                @enderror
-                            </div>
-                            <div>
-                                <label for="box-price" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.create.box_price_label') }}</label>
-                                <div class="flex items-center gap-2">
-                                    <x-input id="box-price" type="number" min="0.01" step="0.01" wire:model="boxPrice" class="w-44 text-right" :error="$errors->has('boxPrice')" aria-describedby="box-price-hint"
-                                        x-bind:placeholder="(Number($wire.boxQty) > 0 && Number($wire.pcsPrice) > 0) ? Math.round(Number($wire.boxQty) * Number($wire.pcsPrice) * 100) / 100 : ''" />
-                                    <span class="text-sm text-text-secondary">UZS</span>
-                                </div>
-                                <p id="box-price-hint" class="mt-1 text-xs text-text-muted">{{ __('sellers.products.create.box_price_caption') }}</p>
-                                @error('boxPrice')
-                                    <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
-                                @enderror
-                            </div>
-                        </div>
-                    </div>
+                            @foreach ($unitRows as $index => $unitRow)
+                                <tr wire:key="unit-row-{{ $index }}-{{ $unitRow['unit'] }}" class="align-top">
+                                    <td class="px-4 py-3">
+                                        <x-select id="unit-row-{{ $index }}-unit" wire:model.live="unitRows.{{ $index }}.unit" class="h-9 w-32" :error="$errors->has('unitRows.'.$index.'.unit')" aria-label="{{ __('sellers.products.edit.pricing.col_unit') }}">
+                                            @foreach (['pack', 'box'] as $extraUnit)
+                                                <option value="{{ $extraUnit }}" @disabled($extraUnit !== $unitRow['unit'] && in_array($extraUnit, array_column($unitRows, 'unit'), true))>{{ __('sellers.products.unit.'.$extraUnit) }}</option>
+                                            @endforeach
+                                        </x-select>
+                                        @error('unitRows.'.$index.'.unit')
+                                            <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                                        @enderror
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <x-input id="unit-row-{{ $index }}-qty" type="number" min="2" step="1" wire:model="unitRows.{{ $index }}.qty" class="h-9 w-24 text-right" :error="$errors->has('unitRows.'.$index.'.qty')" aria-label="{{ __('sellers.products.edit.pricing.col_qty') }}" />
+                                        @error('unitRows.'.$index.'.qty')
+                                            <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                                        @enderror
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <x-input id="unit-row-{{ $index }}-price" type="number" min="0.01" step="0.01" wire:model="unitRows.{{ $index }}.price" class="h-9 w-40 text-right" :error="$errors->has('unitRows.'.$index.'.price')" aria-label="{{ __('sellers.products.edit.pricing.col_price') }}"
+                                            x-bind:placeholder="(Number($wire.unitRows[{{ $index }}]?.qty) > 0 && Number($wire.pcsPrice) > 0) ? Math.round(Number($wire.unitRows[{{ $index }}].qty) * Number($wire.pcsPrice) * 100) / 100 : ''" />
+                                        @error('unitRows.'.$index.'.price')
+                                            <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                                        @enderror
+                                    </td>
+                                    <td class="px-4 py-3 text-right">
+                                        <button type="button" wire:click="removeUnitRow({{ $index }})" class="min-h-9 text-danger-600 hover:underline">{{ __('sellers.products.edit.pricing.remove') }}</button>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
+
+                @if (count($unitRows) < 2)
+                    <button type="button" wire:click="addUnitRow" class="mt-3 min-h-9 text-sm font-medium text-accent-700 hover:underline">+ {{ __('sellers.products.create.unit_add') }}</button>
+                @endif
+                <p class="mt-2 text-xs text-text-muted">{{ __('sellers.products.create.unit_caption') }}</p>
 
                 <div class="mt-4">
                     <label for="moq-pcs" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.moq_label') }} <span class="text-danger-600">*</span></label>
                     <div class="flex items-center gap-2">
                         <x-input id="moq-pcs" type="number" min="1" step="1" wire:model="moqPcs" class="w-44 text-right" :error="$errors->has('moqPcs')" aria-describedby="moq-pcs-hint" />
-                        <span class="text-sm text-text-secondary">{{ __('sellers.products.moq_unit') }}</span>
+                        {{-- Only the units this product has: pcs and the rows added above. --}}
+                        <x-select id="moq-unit" wire:model="moqUnit" class="w-32" aria-label="{{ __('sellers.products.moq_unit_label') }}" :error="$errors->has('moqUnit')">
+                            <option value="pcs">{{ __('sellers.products.unit.pcs') }}</option>
+                            @foreach ($unitRows as $unitRow)
+                                <option value="{{ $unitRow['unit'] }}">{{ __('sellers.products.unit.'.$unitRow['unit']) }}</option>
+                            @endforeach
+                        </x-select>
                     </div>
                     <p id="moq-pcs-hint" class="mt-1 text-xs text-text-muted">{{ __('sellers.products.moq_caption') }}</p>
                     @error('moqPcs')
+                        <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                    @enderror
+                    @error('moqUnit')
                         <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
                     @enderror
                 </div>
@@ -274,7 +301,7 @@
         @endif
 
         <div class="flex items-center justify-between gap-2">
-            <x-button tag="a" href="{{ route('seller.products.index') }}" wire:navigate variant="ghost">
+            <x-button tag="a" href="{{ $this->selectedCategory?->sellerProductsUrl() ?? route('seller.products.index') }}" wire:navigate variant="ghost">
                 {{ __('sellers.products.create.cancel_button') }}
             </x-button>
             <div class="flex items-center gap-2">

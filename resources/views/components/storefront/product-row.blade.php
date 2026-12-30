@@ -99,7 +99,7 @@
                 <div class="mt-1 flex items-end justify-between gap-2">
                     <div class="min-w-0">
                         @if ($vitrinPrice)
-                            <x-storefront.price-line :price="$vitrinPrice->price" :unit="$vitrinPrice->unit" :moq="$product->moqInPcs()" class="flex-col gap-0 sm:text-xs xl:text-sm" />
+                            <x-storefront.price-line :price="$vitrinPrice->price" :unit="$vitrinPrice->unit" :moq="$product->moqLabel()" class="flex-col gap-0 sm:text-xs xl:text-sm" />
                         @endif
                     </div>
                     <x-storefront.quick-add :product-id="$product->id" :name="$displayName" />
@@ -153,7 +153,7 @@
             <div class="mt-2 flex items-end justify-between gap-2 lg:contents">
                 <div class="min-w-0 lg:col-start-4">
                     @if ($vitrinPrice)
-                        <x-storefront.price-line :price="$vitrinPrice->price" :unit="$vitrinPrice->unit" :moq="$product->moqInPcs()" />
+                        <x-storefront.price-line :price="$vitrinPrice->price" :unit="$vitrinPrice->unit" :moq="$product->moqLabel()" />
                     @endif
                 </div>
                 <x-storefront.quick-add :product-id="$product->id" :name="$displayName" class="lg:col-start-5" />

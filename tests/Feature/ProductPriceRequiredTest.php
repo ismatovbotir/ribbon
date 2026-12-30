@@ -106,16 +106,24 @@ class ProductPriceRequiredTest extends TestCase
     public function test_a_box_can_be_added_while_creating_and_an_empty_box_price_is_the_multiple(): void
     {
         // A box price without the quantity makes no sense.
-        $this->createForm()->set('pcsPrice', '1500')->set('boxPrice', '30000')->call('save')->assertHasErrors(['boxQty']);
+        $this->createForm()->set('pcsPrice', '1500')->set('unitRows', [['unit' => 'box', 'qty' => null, 'price' => '30000']])->call('save')->assertHasErrors(['unitRows.0.qty']);
         $this->assertSame(0, Product::count());
 
-        $this->createForm()->set('pcsPrice', '1500')->set('boxQty', '24')->call('save')->assertHasNoErrors();
+        $this->createForm()->set('pcsPrice', '1500')->set('unitRows', [['unit' => 'box', 'qty' => '24', 'price' => null]])->call('save')->assertHasNoErrors();
         $product = Product::sole();
         $box = $product->prices()->where('unit', 'box')->sole();
         $this->assertSame(24, (int) $box->qty_in_pcs);
         $this->assertEquals(36000, $box->price);
         $this->assertFalse($box->is_vitrin);
         $this->assertTrue($product->prices()->where('unit', 'pcs')->sole()->is_vitrin);
+
+        // Two rows for the same unit, or a unit outside pack and box, are refused.
+        $this->createForm()->set('pcsPrice', '1500')
+            ->set('unitRows', [['unit' => 'box', 'qty' => '10', 'price' => null], ['unit' => 'box', 'qty' => '20', 'price' => null]])
+            ->call('save')->assertHasErrors(['unitRows.0.unit']);
+        $this->createForm()->set('pcsPrice', '1500')->set('unitRows', [['unit' => 'pallet', 'qty' => '10', 'price' => null]])
+            ->call('save')->assertHasErrors(['unitRows.0.unit']);
+        $this->assertSame(1, Product::count());
 
         // The edit page does the same when a unit is added with the price left empty.
         Livewire::actingAs($this->seller->users()->firstOrFail())->test(Edit::class, ['product' => $product])
@@ -128,9 +136,35 @@ class ProductPriceRequiredTest extends TestCase
 
     public function test_a_box_price_typed_by_the_seller_is_kept(): void
     {
-        $this->createForm()->set('pcsPrice', '1500')->set('boxQty', '24')->set('boxPrice', '33000')->call('save')->assertHasNoErrors();
+        $this->createForm()->set('pcsPrice', '1500')->call('addUnitRow')->set('unitRows.0.unit', 'box')->set('unitRows.0.qty', '24')->set('unitRows.0.price', '33000')->call('save')->assertHasNoErrors();
 
         $this->assertEquals(33000, Product::sole()->prices()->where('unit', 'box')->sole()->price);
+    }
+
+    public function test_the_minimum_order_is_stated_in_one_of_the_products_own_units(): void
+    {
+        // A box that doesn't exist can't be the unit.
+        $this->createForm()->set('pcsPrice', '1500')->set('moqPcs', 2)->set('moqUnit', 'box')->call('save')->assertHasErrors(['moqUnit']);
+
+        $this->createForm()->set('pcsPrice', '1500')->set('unitRows', [['unit' => 'box', 'qty' => '24', 'price' => null]])->set('moqPcs', 2)->set('moqUnit', 'box')->call('save')->assertHasNoErrors();
+        $product = Product::sole();
+        $this->assertSame(48, $product->moqInPcs());
+        $this->assertSame([2, 'box'], $product->moqInUnit());
+        $this->assertStringContainsString('48', $product->moqLabel());
+
+        $edit = Livewire::actingAs($this->seller->users()->firstOrFail())->test(Edit::class, ['product' => $product])
+            ->assertSet('moqPcs', 2)->assertSet('moqUnit', 'box');
+
+        // The box now holds 20: still 2 boxes.
+        $edit->set('priceForm.box.qty_in_pcs', 20);
+        $this->assertSame(40, $product->fresh()->moqInPcs());
+
+        // A unit the product doesn't have is refused.
+        $edit->set('moqUnit', 'pack')->call('saveDetails')->assertHasErrors(['moqUnit']);
+
+        // Removing the box keeps the amount, in pcs.
+        $edit->call('confirmRemove', 'box')->call('removeUnit')->assertSet('moqUnit', 'pcs')->assertSet('moqPcs', 40);
+        $this->assertSame([40, 'pcs'], $product->fresh()->moqInUnit());
     }
 
     public static function invalidPrices(): array

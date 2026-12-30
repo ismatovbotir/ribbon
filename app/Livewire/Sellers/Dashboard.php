@@ -52,6 +52,11 @@ class Dashboard extends Component
             // authenticated user's own seller.
             'subscription' => app(SubscriptionService::class)->statusFor($this->seller()),
             'reminderDays' => Setting::current()->reminderDays(),
+            // Telegram bot: matched with the Owner's number only. The Owner
+            // gets the connect card; an Employee only sees the status.
+            'isOwner' => Auth::user()->isOwnerOf($this->seller()),
+            'botAvailable' => Setting::current()->isTelegramBotConnected(),
+            'ownerTelegram' => $this->seller()->owner()?->telegramLink,
         ])->layout('layouts.seller', [
             'title' => __('sellers.dashboard.title'),
         ]);

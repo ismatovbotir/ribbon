@@ -146,6 +146,35 @@ class SellerTelegramNumberTest extends TestCase
         Livewire::actingAs($this->admin())->test(AdminSellerShow::class, ['seller' => $this->seller])->assertSee(__('admin.sellers.mobile_confirmed'));
     }
 
+    public function test_the_dashboard_shows_the_bot_status_and_only_the_owner_can_connect(): void
+    {
+        $this->seller->forceFill(['status' => 'approved'])->save();
+        $employee = $this->seller->addEmployee(['name' => 'Emp', 'email' => 'emp@example.test', 'password' => 'password']);
+
+        // Owner, not connected: the offer to add and start the bot.
+        $this->actingAs($this->owner)->get(route('seller.dashboard'))->assertOk()
+            ->assertSee('data-telegram-status="not-connected"', false)
+            ->assertSee(__('sellers.connect.dashboard_not_connected'))
+            ->assertSee(__('sellers.telegram.connect'));
+
+        // Employee: status only, and the card's actions are refused.
+        $this->actingAs($employee)->get(route('seller.dashboard'))->assertOk()
+            ->assertSee(__('sellers.connect.dashboard_owner_only'))
+            ->assertDontSee(__('sellers.telegram.connect'));
+        $employee->update(['mobile' => '998907777777']);
+        Livewire::actingAs($employee->fresh())->test(TelegramConnect::class)->call('connect')->assertForbidden();
+
+        // After the owner shares the matching number, both see it connected.
+        $this->start();
+        $this->webhook(['contact' => ['phone_number' => '+998901234567', 'user_id' => 555]]);
+
+        foreach ([$this->owner, $employee] as $user) {
+            $this->actingAs($user->fresh())->get(route('seller.dashboard'))->assertOk()
+                ->assertSee('data-telegram-status="connected"', false)
+                ->assertDontSee(__('sellers.connect.dashboard_not_connected'));
+        }
+    }
+
     public function test_the_decision_is_sent_to_the_connected_seller(): void
     {
         $this->start();

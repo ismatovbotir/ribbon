@@ -49,13 +49,32 @@
         </div>
     </div>
 
+    {{-- Telegram bot status. The Owner connects it here; an Employee sees whether it is connected. --}}
+    @if ($botAvailable)
+        <div class="mb-6" data-telegram-status="{{ $ownerTelegram ? 'connected' : 'not-connected' }}">
+            @if ($isOwner)
+                <div class="-mt-6"><livewire:sellers.telegram-connect context="dashboard" /></div>
+            @else
+                <x-section :title="__('sellers.connect.dashboard_title')">
+                    @if ($ownerTelegram)
+                        <x-badge variant="success" :dot="true">{{ __('sellers.telegram.connected') }}</x-badge>
+                        <p class="mt-2 text-sm text-text-secondary">{{ __('sellers.connect.dashboard_done_hint') }}</p>
+                    @else
+                        <x-badge variant="warning" :dot="true">{{ __('sellers.connect.dashboard_not_connected') }}</x-badge>
+                        <p class="mt-2 text-sm text-text-secondary">{{ __('sellers.connect.dashboard_owner_only') }}</p>
+                    @endif
+                </x-section>
+            @endif
+        </div>
+    @endif
+
     @if ($productsCount === 0)
         <div class="rounded-md border border-dashed border-border-strong bg-surface-subtle p-10 text-center">
             <x-icon name="catalog" class="mx-auto size-8 text-text-muted" />
             <p class="mt-3 text-sm font-medium text-text-primary">{{ __('sellers.dashboard.no_products_title') }}</p>
             <p class="mx-auto mt-1 max-w-sm text-sm text-text-secondary">{{ __('sellers.dashboard.no_products_body') }}</p>
             <div class="mt-4">
-                <x-button tag="a" href="{{ route('seller.products.create') }}" wire:navigate variant="primary">
+                <x-button tag="a" href="{{ route('seller.products.index') }}" wire:navigate variant="primary">
                     {{ __('sellers.dashboard.add_product_cta') }}
                 </x-button>
             </div>
@@ -67,11 +86,8 @@
                 <p class="mt-1.5 text-lg font-semibold text-text-primary">{{ __('sellers.dashboard.products_summary', ['count' => $productsCount]) }}</p>
             </div>
             <div class="flex gap-2 [&>*]:flex-1 md:[&>*]:flex-none">
-                <x-button tag="a" href="{{ route('seller.products.index') }}" wire:navigate variant="secondary">
+                <x-button tag="a" href="{{ route('seller.products.index') }}" wire:navigate variant="primary">
                     {{ __('sellers.dashboard.view_products_cta') }}
-                </x-button>
-                <x-button tag="a" href="{{ route('seller.products.create') }}" wire:navigate variant="primary">
-                    {{ __('sellers.dashboard.add_product_cta') }}
                 </x-button>
             </div>
         </div>

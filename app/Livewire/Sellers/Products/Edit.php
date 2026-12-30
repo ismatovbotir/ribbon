@@ -108,6 +108,9 @@ class Edit extends Component
     /** Minimum order quantity in pcs. */
     public $moqPcs = 1;
 
+    /** Unit of the minimum order: one of this product's own units. */
+    public string $moqUnit = 'pcs';
+
     public function mount(Product $product): void
     {
         $seller = $this->authorizeSeller();
@@ -122,7 +125,7 @@ class Edit extends Component
         $this->accCode = $product->acc_code;
         $this->classCode = $product->class_code;
         $this->packageCode = $product->package_code;
-        $this->moqPcs = $product->moqInPcs();
+        [$this->moqPcs, $this->moqUnit] = $product->moqInUnit();
 
         $this->fillParameterValuesForm();
         $this->fillPriceForm();
@@ -173,7 +176,7 @@ class Edit extends Component
     #[Computed]
     public function brands()
     {
-        return Brand::forSelect();
+        return Brand::forCategory($this->product->category_id, $this->product->brand_id);
     }
 
     /**
@@ -218,15 +221,17 @@ class Edit extends Component
         $this->authorizeOwnProduct($this->product);
 
         $this->validate([
-            'brandId' => ['required', 'exists:brands,id'],
+            'brandId' => ['required', Rule::in(Brand::forCategory($this->product->category_id, $this->product->brand_id)->modelKeys())],
             'nameExtra' => ['nullable', 'string', 'max:255'],
             'moqPcs' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'moqUnit' => ['required', Rule::in($this->product->prices()->pluck('unit')->push('pcs')->all())],
         ]);
 
         $composed = $this->composeNameAndSlug();
 
+        $this->product->setMoq((int) $this->moqPcs, $this->moqUnit);
+
         $this->product->update([
-            'moq_pcs' => (int) $this->moqPcs,
             'brand_id' => $this->brandId,
             'name_extra' => $this->nameExtra,
             'name' => $composed['name'],
@@ -445,8 +450,15 @@ class Edit extends Component
             $key => $field === 'price' ? ['required', 'numeric', 'min:0.01'] : ['required', 'integer', 'min:1'],
         ]);
 
+        // The minimum order keeps its count when the size of its unit changes.
+        [$moqQuantity, $moqUnit] = $this->product->moqInUnit();
+
         $row->{$field} = $this->priceForm[$unit][$field];
         $row->save();
+
+        if ($field === 'qty_in_pcs' && $moqUnit === $unit) {
+            $this->product->setMoq($moqQuantity, $unit);
+        }
 
         $this->product->unsetRelation('prices');
     }
@@ -569,6 +581,12 @@ class Edit extends Component
 
         $row = $this->product->prices()->where('unit', $this->removingUnit)->first();
         $row?->delete();
+
+        // A minimum order stated in the removed unit stays the same amount, in pcs.
+        if ($this->product->moq_unit === $this->removingUnit) {
+            $this->product->update(['moq_unit' => 'pcs']);
+            [$this->moqPcs, $this->moqUnit] = [$this->product->moqInPcs(), 'pcs'];
+        }
 
         unset($this->priceForm[$this->removingUnit]);
 
@@ -713,7 +731,7 @@ class Edit extends Component
             ->layout('layouts.seller', [
                 'title' => $title,
                 'breadcrumb' => [
-                    ['label' => __('sellers.nav.products'), 'url' => route('seller.products.index')],
+                    ['label' => __('sellers.nav.products'), 'url' => $this->product->category->sellerProductsUrl()],
                     ['label' => $title],
                 ],
             ]);

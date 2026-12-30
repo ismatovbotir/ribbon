@@ -48,8 +48,9 @@ class CatalogSeeder extends Seeder
         }
 
         ParameterInputSeeder::apply();
+        TextileLabelCategorySeeder::apply();
 
-        $this->command?->info('Catalog structure seeded: '.count($this->catalog()).' categories.');
+        $this->command?->info('Catalog structure seeded: '.(count($this->catalog()) + 1).' categories.');
     }
 
     /**
@@ -113,10 +114,13 @@ class CatalogSeeder extends Seeder
                     [['Height', 'Высота', 'Balandligi'], 'number', true, true, 'mm'],
                     [['Labels per roll', 'Этикеток в рулоне', 'Rulondagi yorliqlar'], 'number', true, true, 'pcs'],
                     [['Gap', 'Зазор', 'Oraliq'], 'number', true, false, 'mm'],
+                    [['Black mark', 'Чёрная метка', 'Qora belgi'], 'select_single', false, true, [
+                        ['With black mark', 'С чёрной меткой', 'Qora belgili'], ['No black mark', 'Без чёрной метки', 'Qora belgisiz'],
+                    ]],
                     [['Core', 'Втулка', 'Vtulka'], 'select_single', true, true, ['25 mm', '40 mm', '76 mm']],
                     [['Material', 'Материал', 'Material'], 'select_single', true, true, [
                         ['Coated paper (semi-gloss)', 'Полуглянцевая бумага', 'Yarim yaltiroq qog\'oz'], 'Vellum', 'PP', 'PET',
-                        ['Textile / satin', 'Текстиль / сатин', 'Tekstil / atlas'], ['Polyimide', 'Полиимид', 'Poliimid'],
+                        ['Polyimide', 'Полиимид', 'Poliimid'],
                     ], CategoryParameter::CODE_LABEL_MATERIAL],
                     [['Adhesive', 'Клей', 'Yelim'], 'select_single', true, true, [
                         ['Permanent', 'Постоянный', 'Doimiy'], ['Removable', 'Съёмный', 'Olinadigan'],

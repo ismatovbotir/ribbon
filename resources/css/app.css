@@ -906,3 +906,18 @@ trix-editor figcaption {
     text-align: center;
     margin-top: 0.25rem;
 }
+
+/* Number fields without the up/down arrows, everywhere (owner decision,
+   2026-12-30): a slip of the mouse wheel or arrow must not change a price. */
+@layer base {
+    input[type='number'] {
+        -moz-appearance: textfield;
+        appearance: textfield;
+    }
+
+    input[type='number']::-webkit-outer-spin-button,
+    input[type='number']::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+}

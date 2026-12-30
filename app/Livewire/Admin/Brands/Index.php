@@ -4,6 +4,7 @@ namespace App\Livewire\Admin\Brands;
 
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Brand;
+use App\Models\Category;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -35,6 +36,11 @@ class Index extends Component
     public bool $showCreateForm = false;
 
     public string $name = '';
+
+    /** Categories the new brand is offered in (none = every category). */
+    public array $categoryIds = [];
+
+    public array $editingCategoryIds = [];
 
     /**
      * Staged logo for the create form — jpg/png only, max 1MB (see
@@ -115,14 +121,17 @@ class Index extends Component
         $this->validate([
             'name' => ['required', 'string', 'max:120', 'unique:brands,name'],
             'logoUpload' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:1024'],
+            'categoryIds' => ['array'],
+            'categoryIds.*' => ['integer', 'exists:categories,id'],
         ]);
 
         $logoPath = $this->logoUpload ? $this->logoUpload->store('logos', 'public') : null;
 
-        Brand::create([
+        $brand = Brand::create([
             'name' => $this->name,
             'logo_path' => $logoPath,
         ]);
+        $brand->categories()->sync($this->categoryIds);
 
         $this->resetCreateForm();
         $this->showCreateForm = false;
@@ -146,6 +155,7 @@ class Index extends Component
     protected function resetCreateForm(): void
     {
         $this->name = '';
+        $this->categoryIds = [];
         $this->logoUpload = null;
         $this->resetErrorBag();
         $this->resetValidation();
@@ -163,6 +173,7 @@ class Index extends Component
 
         $this->editingBrandId = $brand->id;
         $this->editingName = $brand->name;
+        $this->editingCategoryIds = $brand->categories()->pluck('categories.id')->map(fn ($id) => (string) $id)->all();
         $this->editingLogoUpload = null;
         $this->editingExistingLogoPath = $brand->logo_path;
         $this->resetErrorBag();
@@ -174,6 +185,7 @@ class Index extends Component
 
         $this->editingBrandId = null;
         $this->editingName = '';
+        $this->editingCategoryIds = [];
         $this->editingLogoUpload = null;
         $this->editingExistingLogoPath = null;
         $this->resetErrorBag();
@@ -204,6 +216,8 @@ class Index extends Component
         $this->validate([
             'editingName' => ['required', 'string', 'max:120', Rule::unique('brands', 'name')->ignore($this->editingBrandId)],
             'editingLogoUpload' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:1024'],
+            'editingCategoryIds' => ['array'],
+            'editingCategoryIds.*' => ['integer', 'exists:categories,id'],
         ]);
 
         $logoPath = $this->editingLogoUpload
@@ -215,6 +229,9 @@ class Index extends Component
             'name' => $this->editingName,
             'logo_path' => $logoPath,
         ]);
+
+        // "No Brand" fits every category, always.
+        $brand->categories()->sync($brand->name === Brand::NO_BRAND ? [] : $this->editingCategoryIds);
 
         $this->cancelEdit();
 
@@ -293,6 +310,7 @@ class Index extends Component
 
         $brands = Brand::query()
             ->withCount('products')
+            ->with('categories:id,name')
             ->when($this->search !== '', function ($query) {
                 $query->where('name', 'like', "%{$this->search}%");
             })
@@ -301,6 +319,7 @@ class Index extends Component
 
         return view('livewire.admin.brands.index', [
             'brands' => $brands,
+            'categories' => Category::orderBy('sort_order')->get(['id', 'name']),
         ])->layout('layouts.admin', [
             'title' => __('admin.ui.brands'),
             'breadcrumb' => [

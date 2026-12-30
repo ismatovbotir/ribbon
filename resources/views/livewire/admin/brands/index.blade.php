@@ -29,6 +29,22 @@
                     <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
                 @enderror
 
+                <fieldset class="mt-4">
+                    <legend class="mb-1 block text-sm font-medium text-text-primary">{{ __('admin.ui.brand_categories') }}</legend>
+                    <div class="flex flex-wrap gap-x-4 gap-y-2 rounded-sm border border-border p-3">
+                        @foreach ($categories as $category)
+                            <label class="flex min-h-8 items-center gap-2 text-sm text-text-primary">
+                                <input type="checkbox" value="{{ $category->id }}" wire:model="categoryIds" class="size-4 rounded-xs border-border-strong accent-accent-600">
+                                {{ $category->name[app()->getLocale()] ?? $category->name[config('ribbon.locales')[0]] ?? '' }}
+                            </label>
+                        @endforeach
+                    </div>
+                    <p class="mt-1 text-xs text-text-muted">{{ __('admin.ui.brand_categories_hint') }}</p>
+                    @error('categoryIds.*')
+                        <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                    @enderror
+                </fieldset>
+
                 <div class="mt-4">
                     <label for="field-logoUpload" class="mb-1 block text-sm font-medium text-text-primary">{{ __('admin.ui.logo') }}</label>
 
@@ -111,6 +127,23 @@
                                             <x-button type="submit" variant="primary" size="sm" wire:loading.attr="disabled" wire:target="updateBrand, editingLogoUpload">{{ __('admin.ui.save') }}</x-button>
                                             <x-button type="button" variant="ghost" size="sm" wire:click="cancelEdit">{{ __('admin.ui.cancel') }}</x-button>
                                         </div>
+                                        @if ($brand->name !== \App\Models\Brand::NO_BRAND)
+                <fieldset class="mt-4">
+                    <legend class="mb-1 block text-sm font-medium text-text-primary">{{ __('admin.ui.brand_categories') }}</legend>
+                    <div class="flex flex-wrap gap-x-4 gap-y-2 rounded-sm border border-border p-3">
+                        @foreach ($categories as $category)
+                            <label class="flex min-h-8 items-center gap-2 text-sm text-text-primary">
+                                <input type="checkbox" value="{{ $category->id }}" wire:model="editingCategoryIds" class="size-4 rounded-xs border-border-strong accent-accent-600">
+                                {{ $category->name[app()->getLocale()] ?? $category->name[config('ribbon.locales')[0]] ?? '' }}
+                            </label>
+                        @endforeach
+                    </div>
+                    <p class="mt-1 text-xs text-text-muted">{{ __('admin.ui.brand_categories_hint') }}</p>
+                    @error('editingCategoryIds.*')
+                        <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                    @enderror
+                </fieldset>
+                                        @endif
 
                                         <div class="flex items-center gap-3">
                                             @if ($editingLogoUpload)
@@ -148,6 +181,11 @@
                                     {{ $brand->name }}
                                     @if ($brand->name === 'No Brand')
                                         <span class="ml-1.5 text-xs font-normal text-text-muted">{{ __('admin.ui.default_can_t_be_deleted') }}</span>
+                                    @endif
+                                    @if ($brand->name !== 'No Brand')
+                                        <p class="mt-0.5 text-xs font-normal text-text-muted">
+                                            {{ $brand->categories->isEmpty() ? __('admin.ui.brand_all_categories') : $brand->categories->map(fn ($category) => $category->name[app()->getLocale()] ?? $category->name[config('ribbon.locales')[0]] ?? '')->implode(', ') }}
+                                        </p>
                                     @endif
                                 </td>
                                 <td class="px-4 py-2 text-right font-mono tabular-nums">{{ $brand->products_count }}</td>

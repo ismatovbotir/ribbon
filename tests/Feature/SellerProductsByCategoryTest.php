@@ -111,49 +111,98 @@ class SellerProductsByCategoryTest extends TestCase
 
     // ---- index ----
 
-    public function test_lists_all_categories_and_locks_paid_ones_for_unpaid_seller(): void
+    public function test_a_paid_category_is_locked_for_an_unpaid_seller_and_a_free_one_is_open(): void
     {
         $seller = $this->seller();
         $this->actAs($seller);
 
-        $html = Livewire::test(ProductsIndex::class)
-            ->assertSee('Ribbons')
+        $paid = Livewire::test(ProductsIndex::class, ['open' => $this->paid->id])
             ->assertSee('Printers')
             ->assertSee(__('sellers.products.index.locked_badge'))
             ->html();
+        $this->assertStringNotContainsString('seller/products/create?category='.$this->paid->id, $paid);
 
-        $this->assertStringContainsString('seller/products/create?category='.$this->free->id, $html);
-        $this->assertStringNotContainsString('seller/products/create?category='.$this->paid->id, $html);
+        $free = Livewire::test(ProductsIndex::class, ['open' => $this->free->id])->assertSee('Ribbons')->html();
+        $this->assertStringContainsString('seller/products/create?category='.$this->free->id, $free);
     }
 
     public function test_paying_seller_gets_add_in_every_category(): void
     {
         $this->actAs($this->seller(today()->addMonth()->toDateString()));
 
-        $html = Livewire::test(ProductsIndex::class)
+        $html = Livewire::test(ProductsIndex::class, ['open' => $this->paid->id])
             ->assertDontSee(__('sellers.products.index.locked_badge'))
             ->html();
 
         $this->assertStringContainsString('seller/products/create?category='.$this->paid->id, $html);
     }
 
-    public function test_opens_first_category_with_products_and_toggles(): void
+    public function test_without_a_category_all_products_are_listed_with_search_and_sort_and_no_create(): void
     {
         $seller = $this->seller(today()->addMonth()->toDateString());
         $printer = $this->product($seller, $this->paid);
+        $ribbon = $this->product($seller, $this->free);
+        $foreign = $this->product($this->seller(), $this->free);
         $this->actAs($seller);
 
-        Livewire::test(ProductsIndex::class)
-            ->assertSee($printer->name)
-            ->call('toggle', $this->free->id)
-            ->assertSet('open', $this->free->id)
-            ->assertDontSee($printer->name)
-            ->assertSee(__('sellers.products.index.category_empty'))
-            ->call('toggle', $this->free->id)
-            ->assertSet('open', 0);
+        // No category, 0 or an unknown one: all of this seller's products, and nothing to create from here.
+        foreach ([null, 0, 999999] as $asked) {
+            $html = Livewire::test(ProductsIndex::class, ['open' => $asked])
+                ->assertSee(__('sellers.products.index.all_title'))
+                ->assertSee($printer->name)
+                ->assertSee($ribbon->name)
+                ->assertDontSee($foreign->name)
+                ->html();
+            $this->assertStringNotContainsString('seller/products/create', $html);
+            $this->assertStringContainsString(route('seller.products.edit', $printer), $html);
+        }
 
-        // Last opened category is remembered for the next visit.
-        $this->assertSame($this->free->id, session('seller.products.open_category'));
+        Livewire::test(ProductsIndex::class)
+            ->set('search', $ribbon->name)
+            ->assertSee(route('seller.products.edit', $ribbon), false)
+            ->assertDontSee(route('seller.products.edit', $printer), false)
+            ->set('search', '')
+            ->call('sortBy', 'name')->assertSet('sortField', 'name')->assertSet('sortDirection', 'asc')
+            ->assertSeeInOrder([$printer->name, $ribbon->name])
+            ->call('sortBy', 'name')->assertSet('sortDirection', 'desc')
+            ->assertSeeInOrder([$ribbon->name, $printer->name])
+            // A column outside the list is ignored.
+            ->call('sortBy', 'seller_id')->assertSet('sortField', 'name');
+
+        Livewire::test(ProductsIndex::class, ['open' => $this->free->id])
+            ->assertDontSee($printer->name)
+            ->assertSee($ribbon->name);
+    }
+
+    public function test_the_side_menu_lists_categories_and_a_product_is_created_only_from_one(): void
+    {
+        $seller = $this->seller();
+        $mine = $this->product($seller, $this->free);
+        $this->actAs($seller);
+
+        // The menu links each category; the page then shows only that category with its Create button.
+        $this->get($this->free->sellerProductsUrl())
+            ->assertOk()
+            ->assertSee($this->paid->sellerProductsUrl(), false)
+            ->assertSee(route('seller.products.create', ['category' => $this->free->id]), false)
+            ->assertSee($mine->name);
+
+        // No Create button for a category the seller can't list in.
+        $this->get($this->paid->sellerProductsUrl())
+            ->assertOk()
+            ->assertDontSee(route('seller.products.create', ['category' => $this->paid->id]), false);
+
+        // The address is /seller/products/{slug}; the id and old ?category= links still arrive there.
+        $this->assertStringEndsWith('/seller/products/'.$this->free->slug[app()->getLocale()], $this->free->sellerProductsUrl());
+        $this->get('/seller/products/'.$this->free->id)->assertOk()->assertSee($mine->name);
+        $this->get('/seller/products?category='.$this->free->id)->assertRedirect($this->free->sellerProductsUrl());
+        $this->get('/seller/products/no-such-category')->assertNotFound();
+        // A product's own address still opens the product.
+        $this->get(route('seller.products.edit', $mine))->assertOk();
+
+        // The bare create address goes back to the lists; from a category it opens.
+        $this->get(route('seller.products.create'))->assertRedirect(route('seller.products.index'));
+        $this->get(route('seller.products.create', ['category' => $this->free->id]))->assertOk();
     }
 
     public function test_locked_category_still_shows_existing_products(): void

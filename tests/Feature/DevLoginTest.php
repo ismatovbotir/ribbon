@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\Auth\Login;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -71,5 +72,39 @@ class DevLoginTest extends TestCase
         User::factory()->create(['email' => 'seller1@demo.ribbon.uz']);
 
         Livewire::test(Login::class)->call('devLogin', 'seller1@demo.ribbon.uz')->assertRedirect(route('seller.company'));
+    }
+
+    public function test_the_role_switcher_shows_and_works_only_in_local_development(): void
+    {
+        User::factory()->create(['email' => 'seller1@demo.ribbon.uz']);
+
+        // Off by default: no widget, and the route does not exist for anyone.
+        $this->get('/login')->assertOk()->assertDontSee('/dev/switch');
+        $this->switchTo('seller1@demo.ribbon.uz')->assertNotFound();
+        $this->assertGuest();
+
+        $this->enable('production');
+        $this->switchTo('seller1@demo.ribbon.uz')->assertNotFound();
+
+        $this->enable();
+        $this->get('/login')->assertOk()->assertSee('/dev/switch')->assertSee(__('auth.login.dev_buyer'));
+
+        // Only the fixed demo accounts.
+        User::factory()->create(['email' => 'real.customer@example.com']);
+        $this->switchTo('real.customer@example.com')->assertNotFound();
+        $this->assertGuest();
+
+        $this->switchTo('seller1@demo.ribbon.uz')->assertRedirect();
+        $this->assertSame('seller1@demo.ribbon.uz', auth()->user()->email);
+
+        // Empty = the anonymous buyer.
+        $this->switchTo('')->assertRedirect('/');
+        $this->assertGuest();
+    }
+
+    /** Posts like the widget's form does, CSRF token included (the env is not "testing" here). */
+    private function switchTo(string $email): TestResponse
+    {
+        return $this->withSession(['_token' => 'dev-token'])->post('/dev/switch', ['_token' => 'dev-token', 'email' => $email]);
     }
 }

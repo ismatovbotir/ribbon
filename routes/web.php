@@ -1,5 +1,7 @@
 <?php
 
+use App\Exceptions\AdminAccessDeniedException;
+use App\Exceptions\SellerAccessDeniedException;
 use App\Http\Controllers\TelegramWebhookController;
 use App\Livewire\Admin\Analytics\Show as AdminAnalyticsShow;
 use App\Livewire\Admin\Articles\Form as AdminArticlesForm;
@@ -55,6 +57,7 @@ use App\Livewire\Storefront\OfferRequest\Show as StorefrontOfferRequestShow;
 use App\Livewire\Storefront\Pages\Show as StorefrontPagesShow;
 use App\Livewire\Storefront\Products\Show as StorefrontProductsShow;
 use App\Livewire\Storefront\Search as StorefrontSearch;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
@@ -181,6 +184,50 @@ Route::post('/logout', function () {
     return redirect()->route('login');
 })->name('logout');
 
+// Local development only: the floating role switcher (x-dev.role-switcher)
+// posts here. Same guard as the dev quick login on /login: APP_ENV=local and
+// DEV_LOGIN=true, and only the fixed list of demo accounts. An empty email
+// means "anonymous buyer" (log out).
+Route::post('/dev/switch', function () {
+    abort_unless(Login::devLoginEnabled(), 404);
+
+    $email = (string) request()->input('email', '');
+    abort_unless($email === '' || array_key_exists($email, Login::DEV_ACCOUNTS), 404);
+
+    Auth::logout();
+    request()->session()->invalidate();
+    request()->session()->regenerateToken();
+
+    if ($email === '') {
+        return redirect('/');
+    }
+
+    $user = User::where('email', $email)->first();
+
+    if (! $user) {
+        return redirect()->route('login')->withErrors(['email' => __('auth.login.dev_missing', ['email' => $email])]);
+    }
+
+    Auth::login($user);
+    request()->session()->regenerate();
+
+    try {
+        $user->adminRoleOrFail();
+
+        return redirect()->route('admin.categories.index');
+    } catch (AdminAccessDeniedException) {
+        // Not staff: a seller account.
+    }
+
+    try {
+        $user->sellerOrFail();
+
+        return redirect()->route('seller.dashboard');
+    } catch (SellerAccessDeniedException) {
+        return redirect()->route('seller.company');
+    }
+})->name('dev.switch');
+
 // Seller dashboard — the real seller-panel shell (layouts.seller), gated
 // behind `seller.auth` (see EnsureSellerIsAuthenticated).
 Route::prefix('seller')->name('seller.')->group(function () {
@@ -199,7 +246,10 @@ Route::prefix('seller')->name('seller.')->group(function () {
     Route::prefix('products')->name('products.')->middleware('seller.auth')->group(function () {
         Route::get('/', SellerProductsIndex::class)->name('index');
         Route::get('/create', SellerProductsCreate::class)->name('create');
-        Route::get('/{product}', SellerProductsEdit::class)->name('edit');
+        // A product id is a ULID; anything else here is a category's slug
+        // (or id): that category's list, e.g. /seller/products/termotransfer-yorliqlar.
+        Route::get('/{product}', SellerProductsEdit::class)->whereUlid('product')->name('edit');
+        Route::get('/{category}', SellerProductsIndex::class)->name('category');
     });
 
     // Product performance stats (views, search appearances, traffic

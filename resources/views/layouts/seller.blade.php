@@ -48,6 +48,8 @@
             {{ $slot }}
         </x-panel.shell>
 
+        <x-dev.role-switcher />
+
         @livewireScripts
     </body>
 </html>

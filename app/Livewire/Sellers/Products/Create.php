@@ -29,6 +29,9 @@ class Create extends Component
     /** Steps of the form: details, specifications, price, images, then the address the system made. */
     public const STEPS = 5;
 
+    /** Units a seller may add besides the mandatory pcs. */
+    private const EXTRA_UNITS = ['pack', 'box'];
+
     /**
      * The step on screen. Only decides what is shown: save() validates every
      * step itself, so a client that changes this number gains nothing.
@@ -58,13 +61,19 @@ class Create extends Component
     /** Required pcs price in UZS. Pack and box prices are added on the edit page. */
     public ?string $pcsPrice = null;
 
-    /** Optional box: how many pcs it holds and its price (empty price = pcs price × quantity). */
-    public ?string $boxQty = null;
-
-    public ?string $boxPrice = null;
+    /**
+     * Extra units added on the price step, one row each: pack and/or box,
+     * with the pcs it holds and its price (empty price = pcs price × quantity).
+     *
+     * @var array<int, array{unit: string, qty: mixed, price: mixed}>
+     */
+    public array $unitRows = [];
 
     /** Minimum order quantity in pcs. */
     public $moqPcs = 1;
+
+    /** Unit of the minimum order: pcs, or the box added on the price step. */
+    public string $moqUnit = 'pcs';
 
     /**
      * Keyed by category_parameter_id. text/number values are scalars,
@@ -106,6 +115,12 @@ class Create extends Component
         $requested = request()->integer('category');
 
         if (! $requested) {
+            // A product is created from its category's list (side menu):
+            // the bare address goes back to the product lists.
+            if (request()->routeIs('seller.products.create')) {
+                $this->redirectRoute('seller.products.index', navigate: true);
+            }
+
             return;
         }
 
@@ -154,7 +169,7 @@ class Create extends Component
     #[Computed]
     public function brands()
     {
-        return Brand::forSelect();
+        return Brand::forCategory($this->categoryId ?: null);
     }
 
     #[Computed]
@@ -220,12 +235,45 @@ class Create extends Component
         }
     }
 
+    /** Adds a row for the first unit not used yet (pack, then box). */
+    public function addUnitRow(): void
+    {
+        $this->authorizeSeller();
+
+        $free = array_values(array_diff(self::EXTRA_UNITS, array_column($this->unitRows, 'unit')));
+
+        if ($free) {
+            $this->unitRows[] = ['unit' => $free[0], 'qty' => null, 'price' => null];
+        }
+    }
+
+    public function removeUnitRow(int $index): void
+    {
+        $this->authorizeSeller();
+
+        $removed = $this->unitRows[$index]['unit'] ?? null;
+        unset($this->unitRows[$index]);
+        $this->unitRows = array_values($this->unitRows);
+        $this->resetErrorBag();
+
+        if ($removed !== null && $this->moqUnit === $removed) {
+            $this->moqUnit = 'pcs';
+        }
+    }
+
     public function updatedCategoryId(): void
     {
         $this->authorizeSeller();
 
         $this->parameterValues = [];
         $this->resetErrorBag();
+
+        // The brand list follows the category: a brand that isn't offered there falls back to "No brand".
+        unset($this->brands);
+
+        if (! $this->brands->contains('id', $this->brandId)) {
+            $this->brandId = Brand::noBrandId();
+        }
 
         // A new product starts with the defaults the admin set per parameter
         // (new products only: the edit page never applies them).
@@ -339,15 +387,19 @@ class Create extends Component
                         }
                     },
                 ],
-                'brandId' => ['required', 'exists:brands,id'],
+                // Only a brand offered in the chosen category.
+                'brandId' => ['required', Rule::in(Brand::forCategory($this->categoryId ?: null)->modelKeys())],
                 'nameExtra' => ['nullable', 'string', 'max:255'],
             ],
             2 => $this->selectedCategory ? $this->parameterRules($this->selectedCategory) : [],
             3 => [
                 'pcsPrice' => ['required', 'numeric', 'min:0.01'],
-                'boxQty' => ['nullable', 'required_with:boxPrice', 'integer', 'min:2', 'max:1000000'],
-                'boxPrice' => ['nullable', 'numeric', 'min:0.01'],
+                'unitRows' => ['array', 'max:2'],
+                'unitRows.*.unit' => ['required', Rule::in(self::EXTRA_UNITS), 'distinct'],
+                'unitRows.*.qty' => ['required', 'integer', 'min:2', 'max:1000000'],
+                'unitRows.*.price' => ['nullable', 'numeric', 'min:0.01'],
                 'moqPcs' => ['required', 'integer', 'min:1', 'max:1000000'],
+                'moqUnit' => ['required', Rule::in(['pcs', ...array_column($this->unitRows, 'unit')])],
             ],
             default => [],
         };
@@ -422,18 +474,19 @@ class Create extends Component
                 'name' => $composed['name'],
                 'name_extra' => $this->nameExtra,
                 'slug' => $composed['slug'],
-                'moq_pcs' => (int) $this->moqPcs,
+                'moq_pcs' => (int) $this->moqPcs * max(1, (int) (collect($this->unitRows)->firstWhere('unit', $this->moqUnit)['qty'] ?? 1)),
+                'moq_unit' => $this->moqUnit,
             ]);
 
             $product->prices()->where('unit', 'pcs')->firstOrFail()->update(['price' => $this->pcsPrice]);
 
-            // The box the seller added on the price step. A box price left
-            // empty is the suggested one: pcs price × pcs in the box.
-            if ((int) $this->boxQty > 0) {
+            // The units the seller added on the price step. A price left
+            // empty is the suggested one: pcs price × pcs in the unit.
+            foreach ($this->unitRows as $row) {
                 $product->prices()->create([
-                    'unit' => 'box',
-                    'qty_in_pcs' => (int) $this->boxQty,
-                    'price' => is_numeric($this->boxPrice) ? $this->boxPrice : round((float) $this->pcsPrice * (int) $this->boxQty, 2),
+                    'unit' => $row['unit'],
+                    'qty_in_pcs' => (int) $row['qty'],
+                    'price' => is_numeric($row['price'] ?? null) ? $row['price'] : round((float) $this->pcsPrice * (int) $row['qty'], 2),
                     'is_vitrin' => false,
                 ]);
             }
@@ -502,7 +555,7 @@ class Create extends Component
             ->layout('layouts.seller', [
                 'title' => __('sellers.products.create.title'),
                 'breadcrumb' => [
-                    ['label' => __('sellers.nav.products'), 'url' => route('seller.products.index')],
+                    ['label' => __('sellers.nav.products'), 'url' => $this->selectedCategory?->sellerProductsUrl() ?? route('seller.products.index')],
                     ['label' => __('sellers.products.create.title')],
                 ],
             ]);

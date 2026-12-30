@@ -174,7 +174,7 @@
                     <div class="border-b border-border bg-surface-band px-4 py-3 md:px-5">
                         <p class="text-xs font-semibold text-text-secondary">{{ __('storefront.product_detail.price_per_unit_strip') }}</p>
                         <p class="font-mono text-base font-normal text-text-secondary tabular-nums">{{ number_format((float) $selectedPrice->price, 0, '', "\u{00A0}") }} UZS <span class="text-text-muted">/ {{ __('storefront.unit.'.$selectedPrice->unit) }}</span></p>
-                        <p class="mt-0.5 font-mono text-sm text-text-secondary tabular-nums">{{ __('storefront.moq') }} {{ $moq }} {{ __('storefront.unit.pcs') }}</p>
+                        <p class="mt-0.5 font-mono text-sm text-text-secondary tabular-nums">{{ __('storefront.moq') }} {{ $product->moqLabel() }}</p>
                     </div>
                 @endif
 

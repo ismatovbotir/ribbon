@@ -14,11 +14,14 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * The seller's own products, grouped by category: every active category (in
- * admin sort order) as a collapsible section. Only the open one loads its
- * products. Paid categories are "locked" for a lapsed seller: no Add button,
- * and Create refuses them via SubscriptionService::canListIn(). Existing
- * products there stay visible and editable (CLAUDE.md).
+ * The seller's own products. Without a category it is "All products": one
+ * list across categories with search and sorting, and no Create button. With
+ * a category (the side menu links each one) it lists that category, with its
+ * Create button: a product is always created from its category.
+ *
+ * Paid categories are "locked" for a lapsed seller: no Create button, and
+ * Create refuses them via SubscriptionService::canListIn(). Existing products
+ * there stay visible and editable (CLAUDE.md).
  *
  * Everything is scoped via Seller::products(), so another seller's catalog
  * is never reachable from here (see also Edit::mount()'s 404 guard).
@@ -28,35 +31,58 @@ class Index extends Component
     use AuthorizesSeller;
     use WithPagination;
 
-    private const SESSION_KEY = 'seller.products.open_category';
+    private const SORTABLE = ['name', 'status', 'created_at'];
 
     /**
-     * Open category id. null = not chosen yet (fall back to the last one
-     * used, then the first category with products). 0 = all collapsed.
+     * The category being listed, from the address (/seller/products/{slug});
+     * empty or unknown = all products.
      */
-    #[Url(as: 'category', history: true)]
     public ?int $open = null;
+
+    public function mount(?string $category = null): void
+    {
+        if ($category !== null) {
+            $found = Category::findBySlugOrId($category);
+            abort_if($found === null, 404);
+
+            $this->open = $found->id;
+
+            return;
+        }
+
+        // Old links (?category=3) go to the category's own address.
+        if (request()->routeIs('seller.products.index') && ($old = Category::find(request()->integer('category')))) {
+            $this->redirect($old->sellerProductsUrl(), navigate: true);
+        }
+    }
+
+    #[Url(as: 'q', history: true)]
+    public string $search = '';
+
+    #[Url(as: 'sort', history: true)]
+    public string $sortField = 'created_at';
+
+    #[Url(as: 'dir', history: true)]
+    public string $sortDirection = 'desc';
 
     public function seller(): Seller
     {
         return Auth::user()->sellerOrFail();
     }
 
-    public function mount(): void
+    public function updatedSearch(): void
     {
-        if ($this->open === null && is_int($last = session(self::SESSION_KEY))) {
-            $this->open = $last;
-        }
+        $this->resetPage();
     }
 
-    public function toggle(int $categoryId): void
+    public function sortBy(string $field): void
     {
-        $this->open = $this->open === $categoryId ? 0 : $categoryId;
-
-        if ($this->open !== 0) {
-            session([self::SESSION_KEY => $this->open]);
+        if (! in_array($field, self::SORTABLE, true)) {
+            return;
         }
 
+        $this->sortDirection = $this->sortField === $field && $this->sortDirection === 'asc' ? 'desc' : 'asc';
+        $this->sortField = $field;
         $this->resetPage();
     }
 
@@ -76,32 +102,38 @@ class Index extends Component
 
         $canList = $categories->mapWithKeys(fn (Category $c) => [$c->id => $subscriptions->canListIn($seller, $c)]);
 
-        $openId = $this->resolveOpen($categories, $counts);
+        // Keeps the address in step with what is shown.
+        $category = $this->open ? $categories->firstWhere('id', $this->open) : null;
 
-        $products = null;
-        $hiddenIds = collect();
+        // Sort and search values come from the address: only known ones are used.
+        $sortField = in_array($this->sortField, self::SORTABLE, true) ? $this->sortField : 'created_at';
+        $sortDirection = $this->sortDirection === 'asc' ? 'asc' : 'desc';
+        $search = trim($this->search);
 
-        if ($openId) {
-            $products = $seller->products()
-                ->where('category_id', $openId)
-                ->with('brand')
-                // Only the vitrin row is needed for the list column.
-                ->with(['prices' => fn ($query) => $query->where('is_vitrin', true)])
-                ->latest()
-                ->paginate(20);
+        $products = $seller->products()
+            ->when($category, fn ($query) => $query->where('category_id', $category->id))
+            ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
+                ->where('name', 'like', "%{$search}%")
+                ->orWhere('erp_code', 'like', "%{$search}%")))
+            ->with(['brand', 'category'])
+            // Only the vitrin row is needed for the list column.
+            ->with(['prices' => fn ($query) => $query->where('is_vitrin', true)])
+            ->orderBy($sortField, $sortDirection)
+            ->orderByDesc('id')
+            ->paginate(20);
 
-            $hiddenIds = Product::query()
-                ->whereIn('id', $products->getCollection()->modelKeys())
-                ->hiddenBySubscription()
-                ->pluck('id')
-                ->flip();
-        }
+        $hiddenIds = Product::query()
+            ->whereIn('id', $products->getCollection()->modelKeys())
+            ->hiddenBySubscription()
+            ->pluck('id')
+            ->flip();
 
         return view('livewire.sellers.products.index', [
-            'categories' => $categories,
+            'category' => $category,
+            'sortField' => $sortField,
+            'sortDirection' => $sortDirection,
             'counts' => $counts,
             'canList' => $canList,
-            'openId' => $openId,
             'products' => $products,
             'hiddenIds' => $hiddenIds,
             'locale' => app()->getLocale(),
@@ -145,25 +177,5 @@ class Index extends Component
             'rejected' => (int) $row->rejected,
             'hidden' => (int) ($hidden[$row->category_id] ?? 0),
         ]]);
-    }
-
-    /**
-     * The section to show open: an explicit choice (URL or last used) if it
-     * is still listed, otherwise the first category with products, otherwise
-     * the first category. 0 keeps everything collapsed.
-     */
-    private function resolveOpen(Collection $categories, Collection $counts): ?int
-    {
-        if ($this->open === 0) {
-            return null;
-        }
-
-        if ($this->open !== null && $categories->contains('id', $this->open)) {
-            return $this->open;
-        }
-
-        $first = $categories->first(fn (Category $c) => $counts->has($c->id)) ?? $categories->first();
-
-        return $first?->id;
     }
 }

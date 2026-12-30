@@ -102,6 +102,26 @@ class Category extends Model
         });
     }
 
+    /** The seller panel's list of this category: /seller/products/{slug}. */
+    public function sellerProductsUrl(): string
+    {
+        $slug = $this->slug[app()->getLocale()] ?? $this->slug[config('ribbon.locales')[0]] ?? null;
+
+        return route('seller.products.category', ['category' => $slug ?: $this->id]);
+    }
+
+    /** Found by its slug in any language, or by its id. */
+    public static function findBySlugOrId(string $value): ?self
+    {
+        $query = static::query();
+
+        foreach (config('ribbon.locales') as $locale) {
+            $query->orWhere("slug->{$locale}", $value);
+        }
+
+        return $query->first() ?? (ctype_digit($value) ? static::find((int) $value) : null);
+    }
+
     /** The parameters sellers fill and buyers see. */
     public function parameters(): HasMany
     {
