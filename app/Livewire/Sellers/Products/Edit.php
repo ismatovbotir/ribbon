@@ -311,7 +311,7 @@ class Edit extends Component
 
             $rules[$key] = match ($parameter->type) {
                 'text' => [$requiredRule, 'string', 'max:255'],
-                'number' => array_values(array_filter([$requiredRule, 'numeric', $parameter->min_value !== null ? 'min:'.($parameter->min_value + 0) : null])),
+                'number' => array_values(array_filter([$requiredRule, 'numeric', $parameter->min_value !== null ? 'min:'.($parameter->min_value + 0) : null, $parameter->max_value !== null ? 'max:'.($parameter->max_value + 0) : null])),
                 'select_single' => [
                     $requiredRule,
                     Rule::exists('category_parameter_options', 'id')->where('category_parameter_id', $parameter->id),

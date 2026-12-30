@@ -96,6 +96,31 @@ class ParameterInputSettingsTest extends TestCase
             ->assertSee('peer sr-only', false);
     }
 
+    public function test_the_gap_between_labels_in_a_row_starts_at_zero_and_stops_at_five(): void
+    {
+        $this->seed(CatalogSeeder::class);
+        $seller = $this->sellerOwner();
+        $category = Category::where('name->en', 'TT labels')->firstOrFail();
+        $rowGap = $this->parameter('TT labels', 'Gap between labels in a row');
+
+        $this->assertSame([0.0, 0.0, 5.0, 'mm', false], [$rowGap->default_number, $rowGap->min_value, $rowGap->max_value, $rowGap->unit, $rowGap->is_required]);
+        $this->assertSame(
+            $this->parameter('TT labels', 'Labels across')->sort_order + 1,
+            $rowGap->sort_order,
+        );
+
+        $component = Livewire::actingAs($seller)->test(Create::class)
+            ->set('categoryId', $category->id)
+            ->assertSet("parameterValues.{$rowGap->id}", '0')
+            ->set('step', 2)
+            ->set("parameterValues.{$rowGap->id}", '6')
+            ->call('nextStep')
+            ->assertHasErrors(["parameterValues.{$rowGap->id}"]);
+
+        $component->set("parameterValues.{$rowGap->id}", '-1')->call('nextStep')->assertHasErrors(["parameterValues.{$rowGap->id}"]);
+        $component->set("parameterValues.{$rowGap->id}", '5')->call('nextStep')->assertHasNoErrors(["parameterValues.{$rowGap->id}"]);
+    }
+
     public function test_a_number_below_the_minimum_is_refused_and_a_hidden_field_is_not_required_or_stored(): void
     {
         $this->seed(CatalogSeeder::class);

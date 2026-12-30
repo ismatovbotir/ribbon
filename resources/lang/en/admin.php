@@ -541,6 +541,7 @@ return [
     'ui.param_input_dropdown' => 'Dropdown list',
     'ui.param_input_buttons' => 'Buttons',
     'ui.param_default_number' => 'Default value',
+    'ui.param_max_value' => "Maximum value",
     'ui.param_min_value' => 'Minimum value',
     'ui.param_placeholder' => 'Example in the empty field',
     'ui.param_placeholder_example' => 'e.g. Zebra ZT411, ZT421',

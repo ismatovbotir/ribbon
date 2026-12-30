@@ -111,6 +111,14 @@ class Category extends Model
         return route('seller.products.category', ['category' => $slug ?: $this->id]);
     }
 
+    /** Where a seller adds a product to this category: /seller/products/{slug}/create. */
+    public function sellerCreateUrl(): string
+    {
+        $slug = $this->slug[app()->getLocale()] ?? $this->slug[config('ribbon.locales')[0]] ?? null;
+
+        return route('seller.products.category.create', ['category' => $slug ?: $this->id]);
+    }
+
     /** Found by its slug in any language, or by its id. */
     public static function findBySlugOrId(string $value): ?self
     {

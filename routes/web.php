@@ -256,6 +256,8 @@ Route::prefix('seller')->name('seller.')->group(function () {
         // (or id): that category's list, e.g. /seller/products/termotransfer-yorliqlar.
         Route::get('/{product}', SellerProductsEdit::class)->whereUlid('product')->name('edit');
         Route::get('/{category}', SellerProductsIndex::class)->name('category');
+        // A product is created from its category: /seller/products/{slug}/create.
+        Route::get('/{category}/create', SellerProductsCreate::class)->name('category.create');
     });
 
     // Product performance stats (views, search appearances, traffic

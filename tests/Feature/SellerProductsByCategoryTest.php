@@ -121,10 +121,10 @@ class SellerProductsByCategoryTest extends TestCase
             ->assertSee('Printers')
             ->assertSee(__('sellers.products.index.locked_badge'))
             ->html();
-        $this->assertStringNotContainsString('seller/products/create?category='.$this->paid->id, $paid);
+        $this->assertStringNotContainsString($this->paid->sellerCreateUrl(), $paid);
 
         $free = Livewire::test(ProductsIndex::class, ['open' => $this->free->id])->assertSee('Ribbons')->html();
-        $this->assertStringContainsString('seller/products/create?category='.$this->free->id, $free);
+        $this->assertStringContainsString($this->free->sellerCreateUrl(), $free);
     }
 
     public function test_paying_seller_gets_add_in_every_category(): void
@@ -135,7 +135,7 @@ class SellerProductsByCategoryTest extends TestCase
             ->assertDontSee(__('sellers.products.index.locked_badge'))
             ->html();
 
-        $this->assertStringContainsString('seller/products/create?category='.$this->paid->id, $html);
+        $this->assertStringContainsString($this->paid->sellerCreateUrl(), $html);
     }
 
     public function test_without_a_category_all_products_are_listed_with_search_and_sort_and_no_create(): void
@@ -154,7 +154,7 @@ class SellerProductsByCategoryTest extends TestCase
                 ->assertSee($ribbon->name)
                 ->assertDontSee($foreign->name)
                 ->html();
-            $this->assertStringNotContainsString('seller/products/create', $html);
+            $this->assertStringNotContainsString('/create', $html);
             $this->assertStringContainsString(route('seller.products.edit', $printer), $html);
         }
 
@@ -185,13 +185,13 @@ class SellerProductsByCategoryTest extends TestCase
         $this->get($this->free->sellerProductsUrl())
             ->assertOk()
             ->assertSee($this->paid->sellerProductsUrl(), false)
-            ->assertSee(route('seller.products.create', ['category' => $this->free->id]), false)
+            ->assertSee($this->free->sellerCreateUrl(), false)
             ->assertSee($mine->name);
 
         // No Create button for a category the seller can't list in.
         $this->get($this->paid->sellerProductsUrl())
             ->assertOk()
-            ->assertDontSee(route('seller.products.create', ['category' => $this->paid->id]), false);
+            ->assertDontSee($this->paid->sellerCreateUrl(), false);
 
         // The address is /seller/products/{slug}; the id and old ?category= links still arrive there.
         $this->assertStringEndsWith('/seller/products/'.$this->free->slug[app()->getLocale()], $this->free->sellerProductsUrl());
@@ -203,7 +203,12 @@ class SellerProductsByCategoryTest extends TestCase
 
         // The bare create address goes back to the lists; from a category it opens.
         $this->get(route('seller.products.create'))->assertRedirect(route('seller.products.index'));
-        $this->get(route('seller.products.create', ['category' => $this->free->id]))->assertOk();
+        $this->assertStringEndsWith('/seller/products/'.$this->free->slug[app()->getLocale()].'/create', $this->free->sellerCreateUrl());
+        $this->get($this->free->sellerCreateUrl())->assertOk();
+        $this->get('/seller/products/'.$this->free->id.'/create')->assertOk();
+        $this->get('/seller/products/no-such-category/create')->assertNotFound();
+        // The old address still arrives at the new one.
+        $this->get(route('seller.products.create', ['category' => $this->free->id]))->assertRedirect($this->free->sellerCreateUrl());
     }
 
     public function test_locked_category_still_shows_existing_products(): void
@@ -237,8 +242,7 @@ class SellerProductsByCategoryTest extends TestCase
     {
         $this->actAs($this->seller());
 
-        Livewire::withQueryParams(['category' => $this->free->id])
-            ->test(ProductsCreate::class)
+        Livewire::test(ProductsCreate::class, ['category' => $this->free->slug['uz']])
             ->assertSet('categoryId', $this->free->id)
             ->assertSet('categoryFixed', true)
             ->assertSee(__('sellers.products.create.category_change'));
@@ -248,8 +252,7 @@ class SellerProductsByCategoryTest extends TestCase
     {
         $this->actAs($this->seller(today()->addMonth()->toDateString()));
 
-        Livewire::withQueryParams(['category' => $this->free->id])
-            ->test(ProductsCreate::class)
+        Livewire::test(ProductsCreate::class, ['category' => $this->free->slug['uz']])
             ->set('categoryId', $this->paid->id)
             ->assertForbidden();
     }
@@ -258,8 +261,7 @@ class SellerProductsByCategoryTest extends TestCase
     {
         $this->actAs($this->seller());
 
-        Livewire::withQueryParams(['category' => $this->paid->id])
-            ->test(ProductsCreate::class)
+        Livewire::test(ProductsCreate::class, ['category' => $this->paid->slug['uz']])
             ->assertSet('categoryFixed', false)
             ->assertSet('categoryId', null)
             ->assertHasErrors(['categoryId']);

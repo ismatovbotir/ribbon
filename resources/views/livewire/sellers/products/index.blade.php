@@ -7,7 +7,7 @@
             'total' => $counts->sum('total'), 'pending' => $counts->sum('pending'), 'rejected' => $counts->sum('rejected'), 'hidden' => $counts->sum('hidden'),
         ];
         $locked = $category && ! $canList[$category->id];
-        $addUrl = $category ? route('seller.products.create', ['category' => $category->id]) : null;
+        $addUrl = $category ? $category->sellerCreateUrl() : null;
     @endphp
 
     <x-page-header :title="$category ? $nameOf($category) : __('sellers.products.index.all_title')" :subtitle="$category ? __('sellers.products.index.category_subtitle') : __('sellers.products.index.all_subtitle')">

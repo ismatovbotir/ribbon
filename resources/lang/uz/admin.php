@@ -541,6 +541,7 @@ return [
     'ui.param_input_dropdown' => "Ochiladigan ro'yxat",
     'ui.param_input_buttons' => 'Tugmalar',
     'ui.param_default_number' => 'Standart qiymat',
+    'ui.param_max_value' => "Eng katta qiymat",
     'ui.param_min_value' => 'Eng kichik qiymat',
     'ui.param_placeholder' => "Bo'sh maydondagi namuna",
     'ui.param_placeholder_example' => 'masalan: Zebra ZT411, ZT421',

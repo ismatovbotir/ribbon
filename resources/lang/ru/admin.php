@@ -541,6 +541,7 @@ return [
     'ui.param_input_dropdown' => 'Выпадающий список',
     'ui.param_input_buttons' => 'Кнопки',
     'ui.param_default_number' => 'Значение по умолчанию',
+    'ui.param_max_value' => "Максимальное значение",
     'ui.param_min_value' => 'Минимальное значение',
     'ui.param_placeholder' => 'Пример в пустом поле',
     'ui.param_placeholder_example' => 'напр. Zebra ZT411, ZT421',

@@ -132,6 +132,7 @@ class CatalogSeeder extends Seeder
                         ['Transparent', 'Прозрачный', 'Shaffof'], ['Other', 'Другой', 'Boshqa'],
                     ]],
                     [['Labels across', 'Этикеток в ряду', 'Qatordagi yorliqlar'], 'select_single', false, true, ['1', '2', '3', '4']],
+                    [['Gap between labels in a row', 'Зазор между этикетками в ряду', 'Qatordagi yorliqlar orasidagi oraliq'], 'number', false, false, 'mm'],
                     [['Roll outer diameter', 'Внешний диаметр рулона', 'Rulon tashqi diametri'], 'number', false, true, 'mm'],
                     [['Print', 'Печать', 'Bosma'], 'select_single', false, true, [['Blank', 'Чистые', "Bo'sh"], ['Pre-printed', 'С печатью', 'Bosilgan']]],
                     [['Recommended ribbon type', 'Рекомендуемый тип риббона', 'Tavsiya etilgan ribbon turi'], 'select_multiple', false, true, ['Wax', 'Wax-resin', 'Resin']],

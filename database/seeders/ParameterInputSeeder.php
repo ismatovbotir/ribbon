@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  * missing is skipped.
  *
  * Per parameter: 'input' buttons|dropdown, 'default' option name(s) or a
- * number, 'min', 'required', 'active', 'placeholder', 'swatches', 'show_when'.
+ * number, 'min', 'max', 'required', 'active', 'placeholder', 'swatches', 'show_when'.
  */
 class ParameterInputSeeder extends Seeder
 {
@@ -68,6 +68,7 @@ class ParameterInputSeeder extends Seeder
                     'White' => '#FFFFFF', 'Yellow' => '#F2D64B', 'Blue' => '#7FA8D9',
                 ]],
                 'Labels across' => ['input' => 'buttons', 'default' => '1'],
+                'Gap between labels in a row' => ['default' => 0, 'min' => 0, 'max' => 5],
                 'Roll outer diameter' => ['active' => false],
                 'Print' => ['active' => false],
             ],
@@ -138,6 +139,7 @@ class ParameterInputSeeder extends Seeder
         if ($parameter->type === 'number') {
             $parameter->default_number = is_numeric($setting['default'] ?? null) ? $setting['default'] : $parameter->default_number;
             $parameter->min_value = $setting['min'] ?? $parameter->min_value;
+            $parameter->max_value = $setting['max'] ?? $parameter->max_value;
         }
 
         if ($parameter->type === 'text' && isset($setting['placeholder'])) {

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['category_id', 'code', 'name', 'type', 'unit', 'is_required', 'is_filterable', 'sort_order', 'input_style', 'default_number', 'min_value', 'placeholder', 'is_active', 'show_when_option_id'])]
+#[Fillable(['category_id', 'code', 'name', 'type', 'unit', 'is_required', 'is_filterable', 'sort_order', 'input_style', 'default_number', 'min_value', 'max_value', 'placeholder', 'is_active', 'show_when_option_id'])]
 class CategoryParameter extends Model
 {
     public const CODE_RIBBON_WIDTH = 'ribbon_width';
@@ -99,6 +99,7 @@ class CategoryParameter extends Model
             'placeholder' => 'array',
             'default_number' => 'float',
             'min_value' => 'float',
+            'max_value' => 'float',
             'is_filterable' => 'boolean',
             'sort_order' => 'integer',
         ];

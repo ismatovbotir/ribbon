@@ -78,7 +78,7 @@ class Index extends Component
         $this->authorizeSeller();
         abort_unless($this->isOwner(), 403);
 
-        $this->telegramLinkUrl = $telegram->sellerBotUrl();
+        $this->telegramLinkUrl = $telegram->linkUrlFor(Auth::user());
     }
 
     public function disconnectTelegram(SellerTelegramService $telegram): void

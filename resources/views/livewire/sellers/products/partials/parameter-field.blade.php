@@ -55,11 +55,16 @@
     @elseif ($parameter->type === 'number')
         <x-input id="{{ $fieldId }}" type="number" step="any" wire:model.blur="{{ $model }}" :error="$errors->has($errorKey)"
             :min="$parameter->min_value !== null ? $parameter->min_value + 0 : null"
+            :max="$parameter->max_value !== null ? $parameter->max_value + 0 : null"
             :x-bind:placeholder="$ribbonWidthId ? '$wire.parameterValues['.$ribbonWidthId.'] || \'\'' : null"
             :x-bind:min="$ribbonWidthId ? '$wire.parameterValues['.$ribbonWidthId.'] || null' : null"
             :aria-describedby="$hint ? $fieldId.'-hint' : null" />
         @if ($hint)
             <p id="{{ $fieldId }}-hint" class="mt-1 text-xs text-text-muted">{{ $hint }}</p>
+        @elseif ($parameter->min_value !== null && $parameter->max_value !== null)
+            <p class="mt-1 text-xs text-text-muted">{{ __('sellers.products.range_value_hint', ['min' => $parameter->min_value + 0, 'max' => $parameter->max_value + 0, 'unit' => $parameter->unit]) }}</p>
+        @elseif ($parameter->max_value !== null)
+            <p class="mt-1 text-xs text-text-muted">{{ __('sellers.products.max_value_hint', ['max' => $parameter->max_value + 0, 'unit' => $parameter->unit]) }}</p>
         @elseif ($parameter->min_value !== null)
             <p class="mt-1 text-xs text-text-muted">{{ __('sellers.products.min_value_hint', ['min' => $parameter->min_value + 0, 'unit' => $parameter->unit]) }}</p>
         @endif

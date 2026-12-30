@@ -107,26 +107,23 @@ class Create extends Component
         return Auth::user()->sellerOrFail();
     }
 
-    public function mount(SubscriptionService $subscriptions): void
+    public function mount(SubscriptionService $subscriptions, ?string $category = null): void
     {
         // "No Brand" is selected until the seller picks one.
         $this->brandId = Brand::noBrandId();
 
-        $requested = request()->integer('category');
-
-        if (! $requested) {
-            // A product is created from its category's list (side menu):
-            // the bare address goes back to the product lists.
+        // The category comes from the address: /seller/products/{slug}/create.
+        if ($category !== null) {
+            $category = Category::findBySlugOrId($category);
+            abort_if($category === null || ! $category->is_active, 404);
+        } else {
+            // Old links (/seller/products/create?category=3) go to the
+            // category's own address; the bare one goes back to the lists.
             if (request()->routeIs('seller.products.create')) {
-                $this->redirectRoute('seller.products.index', navigate: true);
+                $old = Category::where('is_active', true)->find(request()->integer('category'));
+                $this->redirect($old ? $old->sellerCreateUrl() : route('seller.products.index'), navigate: true);
             }
 
-            return;
-        }
-
-        $category = Category::where('is_active', true)->find($requested);
-
-        if (! $category) {
             return;
         }
 
@@ -342,7 +339,7 @@ class Create extends Component
 
             $rules[$key] = match ($parameter->type) {
                 'text' => [$requiredRule, 'string', 'max:255'],
-                'number' => array_values(array_filter([$requiredRule, 'numeric', $parameter->min_value !== null ? 'min:'.($parameter->min_value + 0) : null])),
+                'number' => array_values(array_filter([$requiredRule, 'numeric', $parameter->min_value !== null ? 'min:'.($parameter->min_value + 0) : null, $parameter->max_value !== null ? 'max:'.($parameter->max_value + 0) : null])),
                 'select_single' => [
                     $requiredRule,
                     Rule::exists('category_parameter_options', 'id')->where('category_parameter_id', $parameter->id),

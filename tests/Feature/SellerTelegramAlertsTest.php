@@ -246,8 +246,8 @@ class SellerTelegramAlertsTest extends TestCase
 
         Livewire::actingAs($owner)->test(Profile::class)
             ->call('connectTelegram')
-            ->assertSee(__('sellers.telegram.open'))
-            ->assertSee('?start=seller');
+            ->assertSee(__('sellers.telegram.open'));
+        $this->assertSame($owner->id, TelegramLinkToken::sole()->user_id);
 
         // A link an employee made before this rule can still be removed by them.
         $this->link($employee, '901');

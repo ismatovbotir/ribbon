@@ -238,12 +238,15 @@
                         </x-field>
                     </div>
 
-                    <div x-show="$wire.paramType === 'number'" x-collapse class="mb-4 grid grid-cols-2 gap-4">
+                    <div x-show="$wire.paramType === 'number'" x-collapse class="mb-4 grid grid-cols-3 gap-4">
                         <x-field :label="__('admin.ui.param_default_number')" for="paramDefaultNumber" :error="$errors->first('paramDefaultNumber')">
                             <x-input id="paramDefaultNumber" type="number" step="any" wire:model.blur="paramDefaultNumber" class="font-mono" />
                         </x-field>
                         <x-field :label="__('admin.ui.param_min_value')" for="paramMinValue" :error="$errors->first('paramMinValue')">
                             <x-input id="paramMinValue" type="number" step="any" wire:model.blur="paramMinValue" class="font-mono" />
+                        </x-field>
+                        <x-field :label="__('admin.ui.param_max_value')" for="paramMaxValue" :error="$errors->first('paramMaxValue')">
+                            <x-input id="paramMaxValue" type="number" step="any" wire:model.blur="paramMaxValue" class="font-mono" />
                         </x-field>
                     </div>
 

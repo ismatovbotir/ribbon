@@ -75,41 +75,26 @@ class SellerTelegramService
         TelegramLink::where('user_id', $user->id)->delete();
     }
 
-    /** The word in the bot link that starts the seller connection: t.me/<bot>?start=seller. */
-    public const START_WORD = 'seller';
-
-    /** The plain link an Owner opens to connect: nothing secret in it. */
-    public function sellerBotUrl(): ?string
-    {
-        $username = Setting::current()->telegram_bot_username;
-
-        return $username ? "https://t.me/{$username}?start=".self::START_WORD : null;
-    }
-
-    /**
-     * Handles "/start <word>" from a private chat.
-     *
-     * "seller": the bot asks for the phone number; handleContact() then
-     * finds the Owner who has that number. Anything else is an older
-     * single-use link, which still connects its own user.
-     */
+    /** Handles "/start <token>" from a private chat. The token is never stored. */
     public function handleStart(string $token, int|string $chatId, ?string $username): void
     {
-        if ($token === self::START_WORD) {
-            Cache::put($this->pendingKey($chatId), self::START_WORD, now()->addMinutes(self::TOKEN_MINUTES));
-            $this->send($chatId, __('sellers.telegram.share_number_seller'), [
-                'keyboard' => [[['text' => __('sellers.telegram.share_button'), 'request_contact' => true]]],
-                'resize_keyboard' => true,
-                'one_time_keyboard' => true,
-            ]);
-
-            return;
-        }
-
         $user = $this->consumeToken($token);
 
         if (! $user) {
             $this->send($chatId, __('sellers.telegram.link_invalid'));
+
+            return;
+        }
+
+        // With a mobile on the account, the chat is connected only after it
+        // shares that same number. Accounts without one connect right away.
+        if ($user->mobile) {
+            Cache::put($this->pendingKey($chatId), $user->id, now()->addMinutes(self::TOKEN_MINUTES));
+            $this->send($chatId, __('sellers.telegram.share_number', ['name' => e($user->name)], $user->locale), [
+                'keyboard' => [[['text' => __('sellers.telegram.share_button', [], $user->locale), 'request_contact' => true]]],
+                'resize_keyboard' => true,
+                'one_time_keyboard' => true,
+            ]);
 
             return;
         }
@@ -119,11 +104,8 @@ class SellerTelegramService
     }
 
     /**
-     * The number shared after "/start seller". Telegram marks a contact as
-     * the sender's own, so the number is theirs; the Owner of an approved
-     * company with that mobile is connected to this chat. Returns false
-     * when no seller connection is waiting in this chat (the contact then
-     * belongs to the buyer bot).
+     * A contact shared by someone who has just opened their connect link.
+     * Returns false when no connection is waiting in this chat.
      *
      * @param  array<string, mixed>  $message
      */
@@ -136,7 +118,9 @@ class SellerTelegramService
             return false;
         }
 
-        if (Cache::get($this->pendingKey($chatId)) !== self::START_WORD) {
+        $user = ($userId = Cache::get($this->pendingKey($chatId))) ? User::find($userId) : null;
+
+        if (! $user?->mobile) {
             return false;
         }
 
@@ -145,19 +129,13 @@ class SellerTelegramService
         // Telegram sets user_id to the sender only for their own number, so a
         // forwarded or address-book contact is refused.
         if (! $fromId || ($contact['user_id'] ?? null) !== $fromId) {
-            $this->send($chatId, __('sellers.telegram.not_own_number'));
+            $this->send($chatId, __('sellers.telegram.not_own_number', [], $user->locale));
 
             return true;
         }
 
-        $mobile = PhoneNumber::normalize((string) ($contact['phone_number'] ?? ''));
-
-        $user = $mobile === ''
-            ? null
-            : User::where('mobile', $mobile)->get()->first(fn (User $candidate) => $this->canLink($candidate));
-
-        if (! $user) {
-            $this->send($chatId, __('sellers.telegram.number_unknown'));
+        if (PhoneNumber::normalize((string) ($contact['phone_number'] ?? '')) !== $user->mobile) {
+            $this->send($chatId, __('sellers.telegram.number_mismatch', [], $user->locale));
 
             return true;
         }

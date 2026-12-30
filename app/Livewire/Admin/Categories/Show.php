@@ -91,6 +91,8 @@ class Show extends Component
 
     public ?string $paramMinValue = null;
 
+    public ?string $paramMaxValue = null;
+
     /** text: an example shown in the empty field, per locale. */
     public array $paramPlaceholder = [];
 
@@ -355,6 +357,7 @@ class Show extends Component
         $this->paramInputStyle = $parameter->input_style ?: CategoryParameter::INPUT_DROPDOWN;
         $this->paramDefaultNumber = $parameter->default_number !== null ? (string) ($parameter->default_number + 0) : null;
         $this->paramMinValue = $parameter->min_value !== null ? (string) ($parameter->min_value + 0) : null;
+        $this->paramMaxValue = $parameter->max_value !== null ? (string) ($parameter->max_value + 0) : null;
         $this->paramPlaceholder = $this->fillLocales($parameter->placeholder ?? []);
         $this->options = $parameter->options
             ->sortBy('sort_order')
@@ -393,6 +396,7 @@ class Show extends Component
         $this->paramInputStyle = CategoryParameter::INPUT_DROPDOWN;
         $this->paramDefaultNumber = null;
         $this->paramMinValue = null;
+        $this->paramMaxValue = null;
         $this->paramPlaceholder = array_fill_keys(config('ribbon.locales'), '');
         $this->options = [];
     }
@@ -500,11 +504,21 @@ class Show extends Component
             'paramInputStyle' => [Rule::in([CategoryParameter::INPUT_DROPDOWN, CategoryParameter::INPUT_BUTTONS])],
             'paramDefaultNumber' => ['nullable', 'numeric'],
             'paramMinValue' => ['nullable', 'numeric'],
+            'paramMaxValue' => ['nullable', 'numeric'],
             'paramPlaceholder.*' => ['nullable', 'string', 'max:120'],
         ];
 
         if ($this->paramType === 'number' && is_numeric($this->paramMinValue) && is_numeric($this->paramDefaultNumber)) {
             $rules['paramDefaultNumber'][] = 'gte:paramMinValue';
+        }
+
+        if ($this->paramType === 'number' && is_numeric($this->paramMaxValue)) {
+            if (is_numeric($this->paramDefaultNumber)) {
+                $rules['paramDefaultNumber'][] = 'lte:paramMaxValue';
+            }
+            if (is_numeric($this->paramMinValue)) {
+                $rules['paramMaxValue'][] = 'gte:paramMinValue';
+            }
         }
 
         foreach ($locales as $locale) {
@@ -554,6 +568,7 @@ class Show extends Component
             $parameter->input_style = $parameter->type === 'select_single' ? $this->paramInputStyle : null;
             $parameter->default_number = $parameter->type === 'number' && is_numeric($this->paramDefaultNumber) ? $this->paramDefaultNumber : null;
             $parameter->min_value = $parameter->type === 'number' && is_numeric($this->paramMinValue) ? $this->paramMinValue : null;
+            $parameter->max_value = $parameter->type === 'number' && is_numeric($this->paramMaxValue) ? $this->paramMaxValue : null;
             $placeholder = array_filter(array_map(fn ($text) => trim((string) $text), $this->paramPlaceholder), fn ($text) => $text !== '');
             $parameter->placeholder = $parameter->type === 'text' && $placeholder ? $placeholder : null;
             $parameter->save();
