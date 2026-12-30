@@ -5,7 +5,8 @@
     `x-show="locale === 'uz'" role="tabpanel"` (etc.).
     $incomplete: locale codes that are missing a value (square marker + text line).
 --}}
-@props(['locales' => null, 'incomplete' => [], 'initial' => null])
+{{-- $aiFields: the form's translatable properties the "fill other languages" AI button may fill (Super Admin only; see FillsLanguagesWithAi). --}}
+@props(['locales' => null, 'incomplete' => [], 'initial' => null, 'aiFields' => null])
 
 @php($locales = $locales ?? config('ribbon.locales'))
 
@@ -36,6 +37,19 @@
     </div>
     @if ($incomplete)
         <p class="mb-3 text-xs font-medium text-danger-700">{{ __('admin.ui.locale_incomplete', ['locales' => strtoupper(implode(', ', $incomplete))]) }}</p>
+    @endif
+    @if ($aiFields && \Illuminate\Support\Facades\Gate::allows('super-admin'))
+        <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <button type="button" x-on:click="$wire.aiFillLanguages(locale, @js(array_values($aiFields)))" wire:loading.attr="disabled" wire:target="aiFillLanguages"
+                    class="inline-flex min-h-8 items-center gap-1.5 rounded-sm border border-border-strong bg-surface px-2.5 text-xs font-semibold text-accent-700 hover:bg-accent-50 disabled:opacity-60">
+                <span aria-hidden="true">✦</span>
+                <span wire:loading.remove wire:target="aiFillLanguages">{{ __('admin.ai.fill') }}</span>
+                <span wire:loading wire:target="aiFillLanguages">{{ __('admin.ai.filling') }}</span>
+            </button>
+            @error('ai')
+                <span class="text-xs text-danger-600" role="alert">{{ $message }}</span>
+            @enderror
+        </div>
     @endif
 
     {{ $slot }}

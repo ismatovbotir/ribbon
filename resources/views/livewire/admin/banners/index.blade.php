@@ -56,12 +56,17 @@
                         <tr wire:key="banner-{{ $banner->id }}" class="h-row-comfortable text-sm text-text-primary hover:bg-surface-hover">
                             <td class="px-4 py-2">
                                 <div class="h-10 w-16 overflow-hidden rounded-sm border border-border bg-surface-sunken">
-                                    <img
-                                        src="{{ Illuminate\Support\Facades\Storage::disk('public')->url($banner->image_path) }}"
-                                        alt="{{ $banner->title[app()->getLocale()] ?? 'Banner' }}"
-                                        class="h-full w-full object-cover"
-                                        loading="lazy"
-                                    >
+                                    @if ($banner->image_path)
+                                        <img
+                                            src="{{ Illuminate\Support\Facades\Storage::disk('public')->url($banner->image_path) }}"
+                                            alt="{{ $banner->title[app()->getLocale()] ?? 'Banner' }}"
+                                            class="h-full w-full object-cover"
+                                            loading="lazy"
+                                        >
+                                    @else
+                                        {{-- Drawn by the site from text: no picture file. --}}
+                                        <div class="flex h-full w-full items-center justify-center bg-cobalt-700 font-mono text-[10px] font-semibold text-white">Aa</div>
+                                    @endif
                                 </div>
                             </td>
                             <td class="px-4 py-2 font-medium">

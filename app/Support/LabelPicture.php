@@ -116,6 +116,7 @@ class LabelPicture
     {
         return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" class="'.e($class).'" aria-hidden="true" focusable="false">'
             .$this->scene([8, 5, 88, 74])['svg']
+            .($this->rfid() ? $this->rfidSign(3, 3, 0.5) : '')
             .'<text x="48" y="89" text-anchor="middle" font-size="8.5" fill="'.self::TEXT.'" '.self::FONT.'>'.e($this->sizeText()).'</text>'
             .'</svg>';
     }
@@ -181,7 +182,55 @@ class LabelPicture
             $svg .= $text(464, 28 + $i * 18, $note, 'end', 12);
         }
 
+        if ($this->rfid()) {
+            $svg .= $this->rfidSign(396, 430, 1.0);
+        }
+
         return $svg.'</svg>';
+    }
+
+    private function rfid(): bool
+    {
+        return ($this->spec($this->textile ? CategoryParameter::CODE_TEXTILE_RFID : CategoryParameter::CODE_LABEL_RFID)['en'] ?? null) === 'yes';
+    }
+
+    /** The RFID sign: radio waves and the word, in a rounded frame. 68 × 30 at scale 1. */
+    private function rfidSign(float $x, float $y, float $scale): string
+    {
+        return '<g data-rfid transform="translate('.round($x, 1).' '.round($y, 1).') scale('.$scale.')">'
+            .'<rect x=".5" y=".5" width="67" height="29" rx="5" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>'
+            .'<circle cx="11" cy="20" r="2.2" fill="#1D4ED8"/>'
+            .'<path d="M11 14a6 6 0 0 1 6 6M11 9.5a10.5 10.5 0 0 1 10.5 10.5M11 5a15 15 0 0 1 15 15" fill="none" stroke="#1D4ED8" stroke-width="1.8" stroke-linecap="round"/>'
+            .'<text x="47" y="20" text-anchor="middle" font-size="12" font-weight="700" fill="#1D4ED8" '.self::FONT.'>RFID</text>'
+            .'</g>';
+    }
+
+    /**
+     * The inlay inside one label: a chip between two antenna arms, in
+     * millimetres, centred in the label.
+     */
+    private function inlay(float $x, float $y, float $width, float $height): string
+    {
+        $w = min($width * 0.62, 46.0);
+        $h = min($height * 0.3, $w * 0.3);
+        [$cx, $cy] = [$x + $width / 2, $y + $height / 2];
+        $n = fn (float $v): string => (string) round($v, 2);
+        $chip = max(0.8, $h * 0.3);
+        $arm = '';
+
+        // Each arm: out from the chip, then a meander of three turns.
+        foreach ([-1, 1] as $side) {
+            $from = $cx + $side * $chip / 2;
+            $step = ($w / 2 - $chip / 2) / 4;
+            $arm .= 'M'.$n($from).' '.$n($cy).'h'.$n($side * $step);
+
+            foreach ([-1, 1, -1] as $turn) {
+                $arm .= 'v'.$n($turn * $h / 2).'h'.$n($side * $step).'v'.$n(-$turn * $h / 2);
+            }
+        }
+
+        return '<path d="'.$arm.'" fill="none" stroke="#B7791F" stroke-width="1" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'
+            .'<rect x="'.$n($cx - $chip / 2).'" y="'.$n($cy - $chip / 2).'" width="'.$n($chip).'" height="'.$n($chip).'" fill="#3F3F46"/>';
     }
 
     /**
@@ -221,7 +270,7 @@ class LabelPicture
         $dy = ($box[1] + $box[3]) / 2 - $stripBottom * $scale / 2;
 
         $n = fn (float $v): string => (string) round($v, 2);
-        $id = 'lp'.substr(md5(implode('|', [$width, $labelHeight, $gap, $across, $rowGap, $r, $fill, (int) $this->blackMark(), $scale])), 0, 8);
+        $id = 'lp'.substr(md5(implode('|', [$width, $labelHeight, $gap, $across, $rowGap, $r, $fill, (int) $this->blackMark(), (int) $this->rfid(), $scale])), 0, 8);
         $thin = 'vector-effect="non-scaling-stroke"';
         $ellipse = fn (float $x, float $radius, string $attributes): string => '<ellipse cx="'.$n($x).'" cy="'.$n($axis).'" rx="'.$n($radius * $k).'" ry="'.$n($radius).'" '.$attributes.'/>';
 
@@ -264,7 +313,8 @@ class LabelPicture
                 }
 
                 for ($column = 0; $column < $across; $column++) {
-                    $svg .= '<rect data-label x="'.$n($labelLeft + $column * ($labelWidth + $rowGap)).'" y="'.$n($y).'" width="'.$n($labelWidth).'" height="'.$n($labelHeight).'" rx="'.$n($corner).'" fill="#FFFFFF" stroke="rgba(21,24,27,.28)" stroke-width=".8" '.$thin.'/>';
+                    $svg .= '<rect data-label x="'.$n($labelLeft + $column * ($labelWidth + $rowGap)).'" y="'.$n($y).'" width="'.$n($labelWidth).'" height="'.$n($labelHeight).'" rx="'.$n($corner).'" fill="#FFFFFF" stroke="rgba(21,24,27,.28)" stroke-width=".8" '.$thin.'/>'
+                        .($this->rfid() ? $this->inlay($labelLeft + $column * ($labelWidth + $rowGap), $y, $labelWidth, $labelHeight) : '');
                 }
 
                 if ($this->blackMark()) {

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AiBotVisit;
 use App\Models\BotUnanswered;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -21,7 +22,7 @@ Schedule::command('subscriptions:remind')->dailyAt('09:00');
 Schedule::command('chat-messages:send')->everyMinute()->withoutOverlapping();
 
 // Clears old bot Unanswered questions (see BotUnanswered::prunable).
-Schedule::command('model:prune', ['--model' => [BotUnanswered::class]])->dailyAt('03:30');
+Schedule::command('model:prune', ['--model' => [BotUnanswered::class, AiBotVisit::class]])->dailyAt('03:30');
 
 // Speed on shared hosting (see WarmSite): compiled caches are built when
 // missing and the home page is requested so PHP stays awake; every evening

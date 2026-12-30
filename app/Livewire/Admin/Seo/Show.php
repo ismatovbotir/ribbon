@@ -3,8 +3,10 @@
 namespace App\Livewire\Admin\Seo;
 
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Models\AiBotVisit;
 use App\Models\Setting;
 use App\Services\SitemapGeneratorService;
+use App\Support\AiBots;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -103,7 +105,26 @@ class Show extends Component
     {
         $setting = Setting::current();
 
+        // AI bots, last 30 days: reads per bot and the pages they read most.
+        $since = now()->subDays(30)->toDateString();
+        $botRows = AiBotVisit::where('day', '>=', $since)
+            ->selectRaw('bot, sum(hits) as hits, count(distinct path) as pages, max(last_at) as last_at')
+            ->groupBy('bot')->orderByDesc('hits')->get()
+            ->map(fn (AiBotVisit $row) => [
+                'bot' => $row->bot,
+                'owner' => AiBots::BOTS[$row->bot][0] ?? '',
+                'purpose' => AiBots::BOTS[$row->bot][1] ?? 'search',
+                'hits' => (int) $row->hits,
+                'pages' => (int) $row->pages,
+                'last_at' => $row->last_at,
+            ]);
+        $botPages = AiBotVisit::where('day', '>=', $since)->whereNotIn('path', ['/robots.txt', '/llms.txt', '/sitemap.xml'])
+            ->selectRaw('path, sum(hits) as hits, count(distinct bot) as bots')
+            ->groupBy('path')->orderByDesc('hits')->limit(10)->get();
+
         return view('livewire.admin.seo.show', [
+            'botRows' => $botRows,
+            'botPages' => $botPages,
             'fallbackDescription' => $setting->default_meta_description,
             'sitemapGeneratedAt' => $setting->sitemap_generated_at,
             'tools' => [

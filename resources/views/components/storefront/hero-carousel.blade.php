@@ -14,14 +14,18 @@
     @php $banner = $banners->first(); $bannerTitle = $banner->title[$locale] ?? ($banner->title[$defaultLocale] ?? ''); @endphp
     <div class="{{ $frame }}">
         <x-storefront.banner-frame :href="$banner->link_url" class="block">
-            <picture>
-                @if ($banner->mobile_image_path)
-                    <source media="(max-width: 767px)" srcset="{{ $disk->url($banner->mobile_image_path) }}" width="1080" height="608">
+            @if ($banner->isDesigned())
+                <x-storefront.designed-banner :banner="$banner" :locale="$locale" shape="hero" />
+            @else
+                <picture>
+                    @if ($banner->mobile_image_path)
+                        <source media="(max-width: 767px)" srcset="{{ $disk->url($banner->mobile_image_path) }}" width="1080" height="608">
+                    @endif
+                    <img src="{{ $disk->url($banner->image_path) }}" alt="{{ $bannerTitle }}" width="2464" height="616" class="{{ $banner->mobile_image_path ? $aspect : $wide }} w-full object-cover" loading="eager" fetchpriority="high">
+                </picture>
+                @if ($bannerTitle !== '')
+                    <p class="sr-only">{{ $bannerTitle }}</p>
                 @endif
-                <img src="{{ $disk->url($banner->image_path) }}" alt="{{ $bannerTitle }}" width="2464" height="616" class="{{ $banner->mobile_image_path ? $aspect : $wide }} w-full object-cover" loading="eager" fetchpriority="high">
-            </picture>
-            @if ($bannerTitle !== '')
-                <p class="sr-only">{{ $bannerTitle }}</p>
             @endif
         </x-storefront.banner-frame>
     </div>
@@ -60,14 +64,18 @@
                     @php $bannerTitle = $banner->title[$locale] ?? ($banner->title[$defaultLocale] ?? ''); @endphp
                     <div class="w-full shrink-0" :aria-hidden="current !== {{ $loop->index }} ? 'true' : 'false'">
                         <x-storefront.banner-frame :href="$banner->link_url" class="block" x-bind:tabindex="current === {{ $loop->index }} ? 0 : -1">
-                            <picture>
-                                @if ($banner->mobile_image_path)
-                                    <source media="(max-width: 767px)" srcset="{{ $disk->url($banner->mobile_image_path) }}" width="1080" height="608">
+                            @if ($banner->isDesigned())
+                                <x-storefront.designed-banner :banner="$banner" :locale="$locale" shape="hero" />
+                            @else
+                                <picture>
+                                    @if ($banner->mobile_image_path)
+                                        <source media="(max-width: 767px)" srcset="{{ $disk->url($banner->mobile_image_path) }}" width="1080" height="608">
+                                    @endif
+                                    <img src="{{ $disk->url($banner->image_path) }}" alt="{{ $bannerTitle }}" width="2464" height="616" class="{{ $banner->mobile_image_path ? $aspect : $wide }} w-full object-cover" loading="{{ $loop->first ? 'eager' : 'lazy' }}" fetchpriority="{{ $loop->first ? 'high' : 'auto' }}">
+                                </picture>
+                                @if ($bannerTitle !== '')
+                                    <p class="sr-only">{{ $bannerTitle }}</p>
                                 @endif
-                                <img src="{{ $disk->url($banner->image_path) }}" alt="{{ $bannerTitle }}" width="2464" height="616" class="{{ $banner->mobile_image_path ? $aspect : $wide }} w-full object-cover" loading="{{ $loop->first ? 'eager' : 'lazy' }}" fetchpriority="{{ $loop->first ? 'high' : 'auto' }}">
-                            </picture>
-                            @if ($bannerTitle !== '')
-                                <p class="sr-only">{{ $bannerTitle }}</p>
                             @endif
                         </x-storefront.banner-frame>
                     </div>

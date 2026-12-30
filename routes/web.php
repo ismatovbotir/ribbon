@@ -6,6 +6,7 @@ use App\Http\Controllers\TelegramWebhookController;
 use App\Livewire\Admin\Analytics\Show as AdminAnalyticsShow;
 use App\Livewire\Admin\Articles\Form as AdminArticlesForm;
 use App\Livewire\Admin\Articles\Index as AdminArticlesIndex;
+use App\Livewire\Admin\Assistant\Index;
 use App\Livewire\Admin\Banners\Form as AdminBannersForm;
 use App\Livewire\Admin\Banners\Index as AdminBannersIndex;
 use App\Livewire\Admin\Bot\Form as AdminBotForm;
@@ -60,6 +61,8 @@ use App\Livewire\Storefront\Products\Show as StorefrontProductsShow;
 use App\Livewire\Storefront\Search as StorefrontSearch;
 use App\Livewire\Storefront\Sellers\Show;
 use App\Models\User;
+use App\Services\LlmsTxtService;
+use App\Support\AiBots;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
@@ -84,6 +87,12 @@ Route::get('/sitemap.xml', function () {
 
     return response(File::get($path), 200, ['Content-Type' => 'application/xml']);
 })->name('sitemap.xml');
+
+// robots.txt and llms.txt are built per request (there is no file in public/),
+// so the sitemap address follows APP_URL and llms.txt always lists what is
+// live now. Both name the AI crawlers as welcome: see App\Support\AiBots.
+Route::get('/robots.txt', fn () => response(AiBots::robotsTxt(), 200, ['Content-Type' => 'text/plain; charset=UTF-8']))->name('robots.txt');
+Route::get('/llms.txt', fn (LlmsTxtService $llms) => response($llms->render(), 200, ['Content-Type' => 'text/markdown; charset=UTF-8', 'Cache-Control' => 'public, max-age=3600']))->name('llms.txt');
 
 // Buyer storefront — public, unauthenticated (buyers never register/log in,
 // see CLAUDE.md), no auth middleware. `{categorySlug}` is a plain string,
@@ -367,6 +376,9 @@ Route::prefix('admin')->name('admin.')->middleware('admin.auth')->group(function
     // Claude writing assistant. `content.manage` is re-checked in the component;
     // the switch, limit and posting to the channel are Super Admin only.
     Route::get('/writer', AdminWriterIndex::class)->name('writer.index');
+
+    // Free chat with AI: Super Admin only (middleware here, re-checked in every action).
+    Route::get('/assistant', Index::class)->middleware('super_admin')->name('assistant.index');
 
     // CMS pages. `pages.manage` gates the whole area inside each
     // component; legal-column pages (Privacy, Terms) are additionally

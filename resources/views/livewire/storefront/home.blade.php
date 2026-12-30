@@ -85,14 +85,18 @@
                 @foreach ($secondaryBanners as $banner)
                     @php $bannerTitle = $banner->title[$locale] ?? ($banner->title[$defaultLocale] ?? ''); @endphp
                     <x-storefront.banner-frame :href="$banner->link_url" class="block overflow-hidden rounded-lg border border-border bg-surface-subtle hover:border-accent-700">
-                        <img
-                            src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($banner->image_path) }}"
-                            alt="{{ $bannerTitle }}"
-                            class="aspect-[16/9] w-full object-cover"
-                            loading="lazy"
-                        >
-                        @if ($bannerTitle !== '')
-                            <p class="border-t border-border bg-surface-band px-3 py-2 text-center text-sm font-semibold text-text-primary">{{ $bannerTitle }}</p>
+                        @if ($banner->isDesigned())
+                            <x-storefront.designed-banner :banner="$banner" :locale="$locale" shape="card" />
+                        @else
+                            <img
+                                src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($banner->image_path) }}"
+                                alt="{{ $bannerTitle }}"
+                                class="aspect-[16/9] w-full object-cover"
+                                loading="lazy"
+                            >
+                            @if ($bannerTitle !== '')
+                                <p class="border-t border-border bg-surface-band px-3 py-2 text-center text-sm font-semibold text-text-primary">{{ $bannerTitle }}</p>
+                            @endif
                         @endif
                     </x-storefront.banner-frame>
                 @endforeach

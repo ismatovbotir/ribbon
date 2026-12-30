@@ -15,7 +15,7 @@
     @if ($showCreateForm)
         <x-modal kind="form" :title="__('admin.ui.new_category')" close="toggleCreateForm">
             <form id="create-category" wire:submit="createCategory" class="space-y-4">
-                <x-locale-tabs :incomplete="$this->incompleteLocales">
+                <x-locale-tabs :incomplete="$this->incompleteLocales" :ai-fields="['name']">
                     @foreach (config('ribbon.locales') as $locale)
                         <div x-show="locale === '{{ $locale }}'" x-cloak role="tabpanel" id="panel-{{ $locale }}" aria-labelledby="tab-{{ $locale }}">
                             <x-field :label="__('admin.ui.name')" for="name-{{ $locale }}" :required="true" :error="$errors->first('name.'.$locale)">

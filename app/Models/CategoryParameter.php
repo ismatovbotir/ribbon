@@ -108,10 +108,15 @@ class CategoryParameter extends Model
 
     public const CODE_TEXTILE_COLOUR = 'textile_colour';
 
+    public const CODE_LABEL_RFID = 'label_rfid';
+
+    public const CODE_TEXTILE_RFID = 'textile_rfid';
+
     public const LABEL_PICTURE_CODES = [
         self::CODE_LABEL_WIDTH, self::CODE_LABEL_HEIGHT, self::CODE_LABEL_PER_ROLL, self::CODE_LABEL_GAP, self::CODE_LABEL_BLACK_MARK,
         self::CODE_LABEL_CORE, self::CODE_LABEL_MATERIAL, self::CODE_LABEL_LINER, self::CODE_LABEL_ACROSS, self::CODE_LABEL_ROW_GAP,
         self::CODE_TEXTILE_MATERIAL, self::CODE_TEXTILE_WIDTH, self::CODE_TEXTILE_LENGTH, self::CODE_TEXTILE_CORE, self::CODE_TEXTILE_COLOUR,
+        self::CODE_LABEL_RFID, self::CODE_TEXTILE_RFID,
     ];
 
     use FlushesNavMenu;

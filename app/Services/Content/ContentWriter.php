@@ -9,6 +9,7 @@ use Anthropic\Core\Exceptions\PermissionDeniedException;
 use Anthropic\Core\Exceptions\RateLimitException;
 use App\Exceptions\ContentTaskFailed;
 use App\Models\Article;
+use App\Models\Banner;
 use App\Models\Category;
 use App\Models\ContentTask;
 use App\Models\Page;
@@ -136,6 +137,7 @@ TXT;
                 'draft' => $this->draft($task),
                 'improve' => $this->improve($task),
                 'telegram' => $this->telegram($task),
+                'banner' => $this->banner($task),
             };
 
             $task->update(['status' => 'ready', 'result' => $result]);
@@ -259,6 +261,50 @@ TXT;
      * @param  array<string, mixed>  $schema
      * @return array<string, mixed>
      */
+    /**
+     * Texts for a banner the site draws itself: headline, subline and button
+     * label in every language, plus one of the fixed themes. Made from the
+     * admin's note and the public facts of the chosen category, product or
+     * article. No buyer or seller contact data is ever part of the material.
+     *
+     * @return array{headline: array<string, string>, subline: array<string, string>, cta: array<string, string>, theme: string}
+     */
+    private function banner(ContentTask $task): array
+    {
+        $locales = config('ribbon.locales');
+        $string = ['type' => 'string'];
+        $properties = ['theme' => ['type' => 'string', 'enum' => Banner::THEMES]];
+
+        foreach (['headline', 'subline', 'cta'] as $field) {
+            foreach ($locales as $locale) {
+                $properties["{$field}_{$locale}"] = $string;
+            }
+        }
+
+        $limits = Banner::DESIGN_LIMITS;
+        $data = $this->ask(
+            $task,
+            'Write the texts of one promotional banner for the storefront, in '.implode(', ', array_map($this->language(...), $locales)).'. '
+            ."Fields per language: headline (at most {$limits['headline']} characters, the one thing the buyer should notice), "
+            ."subline (at most {$limits['subline']} characters, one supporting fact, may be empty) and cta (at most {$limits['cta']} characters, a button label such as \"View catalog\"). "
+            .'Each language is written naturally for that language, not translated word for word; in Uzbek write "ribbon/ribbonlar", never "lenta". '
+            .'Use only facts from the material: no invented discounts, prices, dates, stock or partner claims. Do not lead with price. No exclamation marks in a row, no emoji, no HTML. '
+            .'Choose theme: "new_year" for New Year, "navruz" for Navruz, "holiday" for any other holiday or celebration, "new_arrival" for new products or a new category, otherwise "plain".',
+            array_filter(['note' => $task->input['note'] ?? '', 'subject' => $task->input['subject'] ?? null]),
+            ['type' => 'object', 'properties' => $properties, 'required' => array_keys($properties), 'additionalProperties' => false],
+        );
+
+        $result = ['theme' => in_array($data['theme'], Banner::THEMES, true) ? $data['theme'] : 'plain'];
+
+        foreach (['headline', 'subline', 'cta'] as $field) {
+            foreach ($locales as $locale) {
+                $result[$field][$locale] = mb_substr(trim(strip_tags((string) ($data["{$field}_{$locale}"] ?? ''))), 0, $limits[$field]);
+            }
+        }
+
+        return $result;
+    }
+
     private function ask(ContentTask $task, string $instructions, array $material, array $schema): array
     {
         $config = config('ribbon.content_ai');

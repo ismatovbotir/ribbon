@@ -50,20 +50,35 @@
         @if ($specNames !== '')
             <p>{{ __('storefront.catalog.intro_specs', ['specs' => $specNames]) }}</p>
         @endif
+        {{-- Plain facts an answer engine can quote: who sells here, which brands, how to order. Unfiltered view only, so the numbers describe the whole category. --}}
+        @if (! $hasActiveFilters && $sellerCount > 0)
+            @php $introBrands = collect($brandFacets)->where('count', '>', 0)->sortByDesc('count')->take(6)->pluck('name')->implode(', '); @endphp
+            <p>
+                {{ __('storefront.catalog.intro_sellers', ['count' => $sellerCount]) }}
+                @if ($introBrands !== '')
+                    {{ __('storefront.catalog.intro_brands', ['brands' => $introBrands]) }}
+                @endif
+                {{ __('storefront.catalog.intro_order') }}
+            </p>
+        @endif
     </div>
 
     {{-- category_top banner: targeted to this category, or a generic fallback. --}}
     @if ($categoryTopBanner)
         @php $bannerTitle = $categoryTopBanner->title[$locale] ?? ($categoryTopBanner->title[$defaultLocale] ?? ''); @endphp
         <x-storefront.banner-frame :href="$categoryTopBanner->link_url" class="mt-4 block overflow-hidden rounded-lg border border-border bg-surface-subtle hover:border-accent-700">
-            <img
-                src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($categoryTopBanner->image_path) }}"
-                alt="{{ $bannerTitle }}"
-                class="aspect-[21/6] w-full object-cover md:aspect-[4/1]"
-                loading="eager"
-            >
-            @if ($bannerTitle !== '')
-                <p class="border-t border-border bg-surface-band px-3 py-2 text-sm font-semibold text-text-primary">{{ $bannerTitle }}</p>
+            @if ($categoryTopBanner->isDesigned())
+                <x-storefront.designed-banner :banner="$categoryTopBanner" :locale="$locale" shape="hero" />
+            @else
+                <img
+                    src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($categoryTopBanner->image_path) }}"
+                    alt="{{ $bannerTitle }}"
+                    class="aspect-[21/6] w-full object-cover md:aspect-[4/1]"
+                    loading="eager"
+                >
+                @if ($bannerTitle !== '')
+                    <p class="border-t border-border bg-surface-band px-3 py-2 text-sm font-semibold text-text-primary">{{ $bannerTitle }}</p>
+                @endif
             @endif
         </x-storefront.banner-frame>
     @endif

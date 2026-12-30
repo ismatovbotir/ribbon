@@ -7,6 +7,7 @@ use App\Models\Article;
 use App\Models\Banner;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Services\ProductAnalyticsService;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
@@ -110,9 +111,9 @@ class Home extends Component
         // exists — no dedicated site logo/default-share-image asset exists
         // yet (see seo-engineer follow-up notes), so this is left null
         // (tags omitted) rather than pointing at a placeholder.
-        $ogImage = $heroBanners->isNotEmpty()
-            ? Storage::disk('public')->url($heroBanners->first()->image_path)
-            : null;
+        // A banner drawn from text has no picture file to share.
+        $heroPicture = $heroBanners->first(fn (Banner $banner) => filled($banner->image_path));
+        $ogImage = $heroPicture ? Storage::disk('public')->url($heroPicture->image_path) : null;
 
         $structuredData = [
             [
@@ -135,8 +136,12 @@ class Home extends Component
             [
                 '@context' => 'https://schema.org',
                 '@type' => 'Organization',
+                '@id' => url('/').'#organization',
                 'name' => __('storefront.nav.brand'),
                 'url' => url('/'),
+                'areaServed' => ['UZ', 'KZ', 'KG', 'TJ', 'TM'],
+                'knowsLanguage' => config('ribbon.locales'),
+                ...(filled($channel = Setting::current()->telegram_channel_url) ? ['sameAs' => [$channel]] : []),
                 // Square PNG of the roll symbol: search engines want a raster logo, not the SVG favicon.
                 'logo' => url('/logo.png'),
                 'description' => __('storefront.footer.tagline'),

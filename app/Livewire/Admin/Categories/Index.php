@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin\Categories;
 
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Livewire\Concerns\FillsLanguagesWithAi;
 use App\Models\Category;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -15,6 +16,10 @@ use Livewire\WithPagination;
 class Index extends Component
 {
     use AuthorizesAdmin;
+    use FillsLanguagesWithAi;
+
+    /** Translatable plain-text fields the "fill other languages" AI button may fill. */
+    public const AI_TEXT_FIELDS = ['name'];
 
     protected function adminAccess(): ?string
     {

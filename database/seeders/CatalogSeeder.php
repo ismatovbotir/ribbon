@@ -49,8 +49,8 @@ class CatalogSeeder extends Seeder
 
         ParameterInputSeeder::apply();
         TextileLabelCategorySeeder::apply();
-        LabelPictureCodeSeeder::apply();
         LabelRfidSeeder::apply();
+        LabelPictureCodeSeeder::apply();
         PrinterCategoryMergeSeeder::apply();
 
         $this->command?->info('Catalog structure seeded: '.count($this->catalog()).' categories.');

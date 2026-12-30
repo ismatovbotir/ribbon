@@ -34,7 +34,7 @@
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('admin.bot.reply') }} · {{ __('admin.bot.keywords') }}</h2>
             </div>
             <div class="px-5 py-5">
-                <x-locale-tabs :incomplete="$this->incompleteLocales" :initial="$this->fromQuestion?->locale">
+                <x-locale-tabs :incomplete="$this->incompleteLocales" :initial="$this->fromQuestion?->locale" :ai-fields="['keywords', 'reply']">
                     @foreach ($locales as $locale)
                         <div x-show="locale === '{{ $locale }}'" x-cloak class="space-y-4">
                             <div>

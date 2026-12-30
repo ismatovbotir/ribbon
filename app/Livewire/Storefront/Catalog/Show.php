@@ -582,7 +582,7 @@ class Show extends Component
         // placeholder when neither is available.
         $ogImage = null;
 
-        if ($categoryTopBanner) {
+        if ($categoryTopBanner?->image_path) {
             $ogImage = Storage::disk('public')->url($categoryTopBanner->image_path);
         } elseif ($products->isNotEmpty()) {
             $firstCover = $products->getCollection()->first()->images->first();
@@ -635,6 +635,8 @@ class Show extends Component
             'filterableParameters' => $filterableParameters,
             'facetCounts' => $facetCounts,
             'brandFacets' => $this->brandFacets(),
+            // For the plain-language intro: how many companies sell in this category right now.
+            'sellerCount' => Product::query()->visibleOnStorefront()->where('category_id', $this->category->id)->distinct()->count('seller_id'),
             'categoryHasAnyProducts' => $categoryHasAnyProducts,
             'hasActiveFilters' => $hasActiveFilters,
             'categoryTopBanner' => $categoryTopBanner,
@@ -740,8 +742,8 @@ class Show extends Component
                 // follow-up if real stock tracking is ever added.
                 'availability' => 'https://schema.org/InStock',
                 'itemCondition' => 'https://schema.org/NewCondition',
-                'seller' => $product->seller ? ['@type' => 'Organization', 'name' => $product->seller->name] : null,
-            ], fn ($value) => $value !== null);
+                'seller' => $product->seller ? array_filter(['@type' => 'Organization', 'name' => $product->seller->name, 'url' => $product->seller->publicUrl()]) : null,
+            ] + $vitrinPrice->schemaTerms($product->moqInPcs()), fn ($value) => $value !== null);
         }
 
         return [

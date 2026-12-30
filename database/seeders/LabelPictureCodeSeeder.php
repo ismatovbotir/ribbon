@@ -17,9 +17,11 @@ class LabelPictureCodeSeeder extends Seeder
         'TT labels' => [
             'Height' => 'label_height', 'Labels per roll' => 'label_per_roll', 'Gap' => 'label_gap', 'Black mark' => 'label_black_mark',
             'Core' => 'label_core', 'Liner colour' => 'label_liner', 'Labels across' => 'label_across', 'Gap between labels in a row' => 'label_row_gap',
+            'RFID' => 'label_rfid',
         ],
         'Textile labels' => [
             'Material' => 'textile_material', 'Width' => 'textile_width', 'Length' => 'textile_length', 'Core' => 'textile_core', 'Colour' => 'textile_colour',
+            'RFID' => 'textile_rfid',
         ],
     ];
 

@@ -111,5 +111,61 @@
                 </x-button>
             </div>
         </div>
+
+        {{-- AI bots: what they may read and what they did read. --}}
+        <div class="rounded-md border border-border-strong bg-surface-raised">
+            <div class="border-b border-border bg-surface-subtle px-5 py-3">
+                <h2 class="text-lg font-semibold text-text-primary">{{ __('admin.aibots.title') }}</h2>
+            </div>
+            <div class="px-5 py-5">
+                <p class="text-sm text-text-secondary">{{ __('admin.aibots.intro') }}</p>
+                <p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                    <a href="{{ route('robots.txt') }}" target="_blank" rel="noopener" class="text-accent-600 hover:underline">robots.txt</a>
+                    <a href="{{ route('llms.txt') }}" target="_blank" rel="noopener" class="text-accent-600 hover:underline">llms.txt</a>
+                </p>
+
+                @if ($botRows->isEmpty())
+                    <p class="mt-4 text-sm text-text-muted">{{ __('admin.aibots.empty') }}</p>
+                @else
+                    <div class="mt-4 overflow-x-auto">
+                        <table class="w-full min-w-[36rem] text-left text-sm">
+                            <caption class="sr-only">{{ __('admin.aibots.title') }}</caption>
+                            <thead class="border-b border-border text-xs text-text-secondary">
+                                <tr>
+                                    <th scope="col" class="py-2 pr-4 font-medium">{{ __('admin.aibots.bot') }}</th>
+                                    <th scope="col" class="py-2 pr-4 font-medium">{{ __('admin.aibots.purpose') }}</th>
+                                    <th scope="col" class="py-2 pr-4 text-right font-medium">{{ __('admin.aibots.hits') }}</th>
+                                    <th scope="col" class="py-2 pr-4 text-right font-medium">{{ __('admin.aibots.pages') }}</th>
+                                    <th scope="col" class="py-2 font-medium">{{ __('admin.aibots.last') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-border">
+                                @foreach ($botRows as $row)
+                                    <tr>
+                                        <td class="py-2 pr-4"><span class="font-mono text-text-primary">{{ $row['bot'] }}</span> <span class="text-text-secondary">{{ $row['owner'] }}</span></td>
+                                        <td class="py-2 pr-4 text-text-secondary">{{ __('admin.aibots.purpose_'.$row['purpose']) }}</td>
+                                        <td class="py-2 pr-4 text-right font-mono tabular-nums">{{ $row['hits'] }}</td>
+                                        <td class="py-2 pr-4 text-right font-mono tabular-nums">{{ $row['pages'] }}</td>
+                                        <td class="py-2 text-text-secondary">{{ \Illuminate\Support\Carbon::parse($row['last_at'])->diffForHumans() }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if ($botPages->isNotEmpty())
+                        <h3 class="mt-5 text-sm font-semibold text-text-primary">{{ __('admin.aibots.top_pages') }}</h3>
+                        <ol class="mt-2 space-y-1 text-sm">
+                            @foreach ($botPages as $page)
+                                <li class="flex items-baseline justify-between gap-4">
+                                    <span class="min-w-0 truncate font-mono text-text-primary">{{ $page->path }}</span>
+                                    <span class="shrink-0 font-mono text-text-secondary tabular-nums">{{ $page->hits }}</span>
+                                </li>
+                            @endforeach
+                        </ol>
+                    @endif
+                @endif
+            </div>
+        </div>
     </div>
 </div>

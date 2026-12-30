@@ -24,6 +24,9 @@
 @can('admin-permission', 'content.manage')
     <x-panel.nav-item :href="route('admin.writer.index')" :active="request()->routeIs('admin.writer.*')" :label="__('admin.writer.title')" icon="edit" />
 @endcan
+@can('super-admin')
+    <x-panel.nav-item :href="route('admin.assistant.index')" :active="request()->routeIs('admin.assistant.*')" :label="__('admin.ai.chat_title')" icon="chat" />
+@endcan
 @can('admin-permission', 'bot.manage')
     <x-panel.nav-item :href="route('admin.bot.index')" :active="request()->routeIs('admin.bot.*')" :label="__('admin.bot.nav')" icon="chat" />
 @endcan

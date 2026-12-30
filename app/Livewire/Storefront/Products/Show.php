@@ -419,8 +419,8 @@ class Show extends Component
             'itemCondition' => 'https://schema.org/NewCondition',
             // Seller name only - never the seller's phone/contact (revealed
             // on click by design, anti-scraping).
-            'seller' => ['@type' => 'Organization', 'name' => $this->product->seller->name],
-        ]) : null;
+            'seller' => array_filter(['@type' => 'Organization', 'name' => $this->product->seller->name, 'url' => $this->product->seller->publicUrl()]),
+        ] + $vitrinPrice->schemaTerms($this->product->moqInPcs())) : null;
 
         $langSuffix = $locale !== $defaultLocale ? '?lang='.$locale : '';
 

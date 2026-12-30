@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin\Geography\Cities;
 
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Livewire\Concerns\FillsLanguagesWithAi;
 use App\Models\City;
 use App\Models\Country;
 use App\Models\Region;
@@ -25,6 +26,10 @@ use Livewire\WithPagination;
 class Index extends Component
 {
     use AuthorizesAdmin;
+    use FillsLanguagesWithAi;
+
+    /** Translatable plain-text fields the "fill other languages" AI button may fill. */
+    public const AI_TEXT_FIELDS = ['name', 'editingName'];
 
     protected function adminAccess(): ?string
     {

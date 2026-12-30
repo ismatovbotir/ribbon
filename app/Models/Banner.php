@@ -7,9 +7,40 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['title', 'image_path', 'mobile_image_path', 'link_url', 'placement', 'category_id', 'sort_order', 'is_active', 'starts_at', 'ends_at', 'created_by'])]
+#[Fillable(['title', 'image_path', 'mobile_image_path', 'link_url', 'placement', 'category_id', 'sort_order', 'is_active', 'starts_at', 'ends_at', 'created_by', 'design'])]
 class Banner extends Model
 {
+    /**
+     * Themes of a banner the site draws itself. Each is a fixed motif drawn
+     * in the banner's corner; nothing is generated or uploaded.
+     */
+    public const THEMES = ['plain', 'new_arrival', 'holiday', 'new_year', 'navruz'];
+
+    /** Longest texts of a drawn banner, in characters. */
+    public const DESIGN_LIMITS = ['headline' => 60, 'subline' => 110, 'cta' => 24];
+
+    /** Drawn by the site from text (no uploaded picture). */
+    public function isDesigned(): bool
+    {
+        // The headline is kept per language: one filled language is enough.
+        return collect((array) ($this->design['headline'] ?? []))->contains(fn ($text) => filled($text));
+    }
+
+    /** One text of the design ('headline', 'subline', 'cta') in a language, with the default language as fallback. */
+    public function designText(string $field, string $locale): string
+    {
+        $values = (array) ($this->design[$field] ?? []);
+
+        return (string) ($values[$locale] ?? $values[config('ribbon.locales')[0]] ?? '');
+    }
+
+    public function designTheme(): string
+    {
+        $theme = (string) ($this->design['theme'] ?? 'plain');
+
+        return in_array($theme, self::THEMES, true) ? $theme : 'plain';
+    }
+
     protected static function booted(): void
     {
         static::deleted(function (Banner $banner) {
@@ -28,6 +59,8 @@ class Banner extends Model
             // JSON keyed by locale (config('ribbon.locales')); required in
             // all 3 locales, validated at the form-request layer.
             'title' => 'array',
+            // Headline, subline and button text per language plus a theme: see designText().
+            'design' => 'array',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
             'starts_at' => 'datetime',

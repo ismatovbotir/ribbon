@@ -98,8 +98,21 @@ class SellerPublicPageTest extends TestCase
             ->assertDontSee('300123456');
 
         // Product rows link back to this page.
-        $this->get(route('storefront.catalog.show', ['categorySlug' => 'ribbons-uz']))->assertOk()->assertSee('/sellers/label-pro-llc');
-        $this->assertNotNull($ribbon);
+        $this->get(route('storefront.catalog.show', ['categorySlug' => 'ribbons-uz']))->assertOk()->assertSee('/sellers/label-pro-llc')
+            // Plain facts for answer engines: how many companies sell here.
+            ->assertSee(__('storefront.catalog.intro_sellers', ['count' => 1]))
+            ->assertSee(__('storefront.catalog.intro_order'));
+
+        // The price data says what the price buys: a box of 12, at least 24 pieces.
+        $ribbon->prices()->update(['is_vitrin' => false]);
+        $ribbon->prices()->create(['unit' => 'box', 'qty_in_pcs' => 12, 'price' => 11000, 'is_vitrin' => true]);
+        $ribbon->update(['moq_pcs' => 24]);
+
+        $html = $this->get(route('storefront.products.show', ['productSlug' => 'sp1-uz']))->assertOk()->getContent();
+        $this->assertStringContainsString('"unitText":"box"', $html);
+        $this->assertMatchesRegularExpression('/"referenceQuantity":\{[^}]*"value":12/', $html);
+        $this->assertMatchesRegularExpression('/"eligibleQuantity":\{[^}]*"minValue":24/', $html);
+        $this->assertMatchesRegularExpression('/"seller":\{[^}]*label-pro-llc/', $html);
     }
 
     public function test_only_an_approved_company_has_a_page(): void

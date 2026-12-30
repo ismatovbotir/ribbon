@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin\Bot;
 
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Livewire\Concerns\FillsLanguagesWithAi;
 use App\Models\Article;
 use App\Models\BotAnswer;
 use App\Models\BotUnanswered;
@@ -25,6 +26,10 @@ use Livewire\Component;
 class Form extends Component
 {
     use AuthorizesAdmin;
+    use FillsLanguagesWithAi;
+
+    /** Translatable plain-text fields the "fill other languages" AI button may fill. */
+    public const AI_TEXT_FIELDS = ['keywords', 'reply'];
 
     protected function adminAccess(): ?string
     {

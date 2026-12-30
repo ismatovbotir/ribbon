@@ -109,6 +109,24 @@ class LabelPictureTest extends TestCase
         $this->assertStringNotContainsString('data-label', $picture->detail('x'));
     }
 
+    public function test_an_rfid_label_carries_the_rfid_sign_and_others_do_not(): void
+    {
+        $size = [CategoryParameter::CODE_LABEL_WIDTH => 100, CategoryParameter::CODE_LABEL_HEIGHT => 50];
+
+        $rfid = ProductPicture::for($this->product('TT labels', $size + [CategoryParameter::CODE_LABEL_RFID => 'Yes']));
+        $this->assertStringContainsString('data-rfid', $rfid->thumb());
+        $this->assertStringContainsString('data-rfid', $rfid->detail('x'));
+        $this->assertStringContainsString('>RFID</text>', $rfid->detail('x'));
+
+        foreach ([$size + [CategoryParameter::CODE_LABEL_RFID => 'No'], $size] as $values) {
+            $plain = ProductPicture::for($this->product('TT labels', $values));
+            $this->assertStringNotContainsString('data-rfid', $plain->thumb().$plain->detail('x'));
+        }
+
+        $textile = ProductPicture::for($this->product('Textile labels', [CategoryParameter::CODE_TEXTILE_WIDTH => 40, CategoryParameter::CODE_TEXTILE_RFID => 'Yes']));
+        $this->assertStringContainsString('data-rfid', $textile->detail('x'));
+    }
+
     public function test_no_drawing_with_a_photo_without_the_size_or_in_other_categories(): void
     {
         $this->assertNull(ProductPicture::for($this->product('TT labels', [CategoryParameter::CODE_LABEL_WIDTH => 100])));

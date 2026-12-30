@@ -24,7 +24,7 @@
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('admin.ui.new_city') }}</h2>
             </div>
             <form wire:submit="createCity" class="px-5 py-5">
-                <x-locale-tabs :incomplete="$this->incompleteLocales">
+                <x-locale-tabs :incomplete="$this->incompleteLocales" :ai-fields="['name']">
                     @foreach (config('ribbon.locales') as $locale)
                         <div x-show="locale === '{{ $locale }}'" x-cloak>
                             <label for="field-name-{{ $locale }}" class="mb-1 block text-sm font-medium text-text-primary">
@@ -80,7 +80,7 @@
                             @if ($editingCityId === $city->id)
                                 <td class="px-4 py-3" colspan="3">
                                     <form wire:submit="updateCity" class="max-w-lg">
-                                        <x-locale-tabs :incomplete="$this->incompleteEditingLocales">
+                                        <x-locale-tabs :incomplete="$this->incompleteEditingLocales" :ai-fields="['editingName']">
                                             @foreach (config('ribbon.locales') as $locale)
                                                 <div x-show="locale === '{{ $locale }}'" x-cloak>
                                                     <x-input type="text" wire:model.blur="editingName.{{ $locale }}" :aria-label="__('admin.ui.name')" :error="$errors->has('editingName.'.$locale)" autofocus />

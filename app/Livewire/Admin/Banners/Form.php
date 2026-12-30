@@ -3,13 +3,22 @@
 namespace App\Livewire\Admin\Banners;
 
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Livewire\Concerns\FillsLanguagesWithAi;
+use App\Models\Article;
 use App\Models\Banner;
 use App\Models\Category;
+use App\Models\ContentTask;
+use App\Models\Product;
 use App\Rules\SafeLinkUrl;
+use App\Services\Content\ContentWriter;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -24,6 +33,10 @@ use Livewire\WithFileUploads;
 class Form extends Component
 {
     use AuthorizesAdmin;
+    use FillsLanguagesWithAi;
+
+    /** Translatable plain-text fields the "fill other languages" AI button may fill. */
+    public const AI_TEXT_FIELDS = ['title', 'headline', 'subline', 'cta'];
 
     protected function adminAccess(): ?string
     {
@@ -83,6 +96,40 @@ class Form extends Component
 
     public ?string $endsAt = null;
 
+    // ---- Drawn banner: the site draws it from these texts, no picture ----
+
+    /** 'image' (uploaded picture) or 'design' (drawn from text). */
+    public string $look = 'image';
+
+    /** @var array<string, string> */
+    public array $headline = [];
+
+    /** @var array<string, string> */
+    public array $subline = [];
+
+    /** @var array<string, string> */
+    public array $cta = [];
+
+    public string $theme = 'plain';
+
+    // ---- AI (Super Admin only): writes the drawn banner's texts ----
+
+    public string $aiNote = '';
+
+    /** '', 'category', 'product' or 'article'. */
+    public string $aiSubject = '';
+
+    public ?int $aiCategoryId = null;
+
+    public string $aiProductSearch = '';
+
+    public ?string $aiProductId = null;
+
+    public ?int $aiArticleId = null;
+
+    #[Locked]
+    public ?int $aiTaskId = null;
+
     public function mount(?Banner $banner = null): void
     {
         $this->authorizeAdmin('content.manage');
@@ -101,10 +148,16 @@ class Form extends Component
             $this->startsAt = $this->banner->starts_at?->format('Y-m-d\TH:i');
             $this->endsAt = $this->banner->ends_at?->format('Y-m-d\TH:i');
 
+            foreach (['headline', 'subline', 'cta'] as $field) {
+                $this->{$field} = $this->fillLocales((array) ($this->banner->design[$field] ?? []));
+            }
+            $this->theme = $this->banner->designTheme();
+            $this->look = $this->banner->isDesigned() ? 'design' : 'image';
+
             return;
         }
 
-        $this->title = array_fill_keys(config('ribbon.locales'), '');
+        $this->title = $this->headline = $this->subline = $this->cta = array_fill_keys(config('ribbon.locales'), '');
         $this->placement = array_key_first(self::PLACEMENTS);
         $this->sortOrder = (int) (Banner::max('sort_order') ?? -1) + 1;
         $this->isActive = true;
@@ -142,6 +195,144 @@ class Form extends Component
         return Category::where('is_active', true)->orderBy('sort_order')->get();
     }
 
+    /** Products for the AI subject picker: what buyers can see, by name. */
+    #[Computed]
+    public function aiProducts(): Collection
+    {
+        $search = trim($this->aiProductSearch);
+
+        if (mb_strlen($search) < 2 || ! Gate::allows('super-admin')) {
+            return collect();
+        }
+
+        return Product::query()->visibleOnStorefront()->where('name', 'like', "%{$search}%")->with('category')->orderBy('name')->limit(8)->get();
+    }
+
+    #[Computed]
+    public function aiArticles(): Collection
+    {
+        return Article::whereNotNull('published_at')->where('published_at', '<=', now())->latest('published_at')->limit(50)->get();
+    }
+
+    #[Computed]
+    public function aiTask(): ?ContentTask
+    {
+        return $this->aiTaskId ? ContentTask::where('kind', 'banner')->where('user_id', Auth::id())->find($this->aiTaskId) : null;
+    }
+
+    /**
+     * Public facts about the chosen subject, and the storefront address the
+     * banner should lead to. Nothing private: names, the category's
+     * parameter values and an article's own summary.
+     *
+     * @return array{0: array<string, mixed>|null, 1: string|null}
+     */
+    private function aiSubjectMaterial(): array
+    {
+        $locale = config('ribbon.locales')[0];
+
+        if ($this->aiSubject === 'category' && ($category = Category::where('is_active', true)->find($this->aiCategoryId))) {
+            return [
+                ['kind' => 'category', 'name' => $category->name, 'products_on_site' => Product::query()->visibleOnStorefront()->where('category_id', $category->id)->count()],
+                '/catalog/'.($category->slug[$locale] ?? ''),
+            ];
+        }
+
+        if ($this->aiSubject === 'product' && ($product = Product::query()->visibleOnStorefront()->with(['category', 'brand', 'parameterValues.categoryParameter', 'parameterValues.options.categoryParameterOption'])->find($this->aiProductId))) {
+            $specs = [];
+
+            foreach ($product->parameterValues as $value) {
+                $text = $value->value_number !== null
+                    ? ($value->value_number + 0).' '.$value->categoryParameter?->unit
+                    : ($value->value_text ?: $value->options->map(fn ($option) => $option->categoryParameterOption?->value['en'])->filter()->implode(', '));
+
+                if (filled($text) && $value->categoryParameter) {
+                    $specs[$value->categoryParameter->name['en'] ?? ''] = trim((string) $text);
+                }
+            }
+
+            return [
+                ['kind' => 'product', 'name' => $product->name, 'category' => $product->category?->name, 'brand' => $product->brand?->name, 'specifications' => $specs],
+                '/products/'.($product->slug[$locale] ?? ''),
+            ];
+        }
+
+        if ($this->aiSubject === 'article' && ($article = $this->aiArticles->firstWhere('id', $this->aiArticleId))) {
+            return [
+                ['kind' => 'article', 'title' => $article->title, 'summary' => $article->excerpt],
+                parse_url($article->publicUrl($locale), PHP_URL_PATH),
+            ];
+        }
+
+        return [null, null];
+    }
+
+    /** Asks AI for the drawn banner's texts. Super Admin only; the answer arrives within a minute or two. */
+    public function askAi(ContentWriter $writer): void
+    {
+        $this->authorizeSuperAdmin();
+
+        $this->validate([
+            'aiNote' => ['nullable', 'string', 'max:1000'],
+            'aiSubject' => ['nullable', Rule::in(['', 'category', 'product', 'article'])],
+        ], attributes: ['aiNote' => __('admin.banner_ai.note')]);
+
+        [$subject, $link] = $this->aiSubjectMaterial();
+
+        if (trim($this->aiNote) === '' && $subject === null) {
+            $this->addError('aiNote', __('admin.banner_ai.need_input'));
+
+            return;
+        }
+
+        try {
+            $this->aiTaskId = $writer->queue('banner', Auth::user(), ['target' => 'banner', 'note' => trim($this->aiNote), 'subject' => $subject, 'link' => $link])->id;
+        } catch (ValidationException $e) {
+            $this->addError('aiNote', $e->validator->errors()->first());
+        }
+    }
+
+    /**
+     * Called while the page waits: when the texts are ready they fill the
+     * form. Nothing is saved, and the banner is left switched off so it is
+     * looked at before it goes live.
+     */
+    public function checkAi(): void
+    {
+        $this->authorizeSuperAdmin();
+
+        $task = $this->aiTask;
+
+        if (! $task || $task->status !== 'ready') {
+            return;
+        }
+
+        $locales = config('ribbon.locales');
+
+        foreach (['headline', 'subline', 'cta'] as $field) {
+            $this->{$field} = $this->fillLocales(array_map(strval(...), (array) ($task->result[$field] ?? [])));
+        }
+
+        $this->theme = in_array($task->result['theme'] ?? null, Banner::THEMES, true) ? $task->result['theme'] : 'plain';
+        $this->look = 'design';
+        $this->isActive = false;
+
+        // The banner's name in the admin list and for screen readers: the headline, unless one was typed.
+        foreach ($locales as $locale) {
+            if (blank($this->title[$locale] ?? null)) {
+                $this->title[$locale] = $this->headline[$locale];
+            }
+        }
+
+        if (blank($this->linkUrl) && filled($task->input['link'] ?? null)) {
+            $this->linkUrl = $task->input['link'];
+        }
+
+        $this->aiTaskId = null;
+        unset($this->aiTask);
+        session()->flash('ai_status', __('admin.banner_ai.filled'));
+    }
+
     public function removeImage(): void
     {
         $this->authorizeAdmin('content.manage');
@@ -164,8 +355,13 @@ class Form extends Component
 
         $locales = config('ribbon.locales');
 
+        $designed = $this->look === 'design';
+
         $rules = [
-            'imageUpload' => [$this->existingImagePath ? 'nullable' : 'required', 'image', 'max:4096'],
+            'look' => [Rule::in(['image', 'design'])],
+            'theme' => [Rule::in(Banner::THEMES)],
+            // A drawn banner has no picture; an uploaded one must have it.
+            'imageUpload' => [$designed || $this->existingImagePath ? 'nullable' : 'required', 'image', 'max:4096'],
             'mobileImageUpload' => ['nullable', 'image', 'max:4096'],
             'linkUrl' => ['nullable', 'string', 'max:2048', new SafeLinkUrl],
             'placement' => ['required', Rule::in(array_keys(self::PLACEMENTS))],
@@ -178,6 +374,21 @@ class Form extends Component
 
         foreach ($locales as $locale) {
             $rules["title.{$locale}"] = ['required', 'string', 'max:160'];
+
+            if ($designed) {
+                $rules["headline.{$locale}"] = ['required', 'string', 'max:'.Banner::DESIGN_LIMITS['headline']];
+                $rules["subline.{$locale}"] = ['nullable', 'string', 'max:'.Banner::DESIGN_LIMITS['subline']];
+                $rules["cta.{$locale}"] = ['nullable', 'string', 'max:'.Banner::DESIGN_LIMITS['cta']];
+            }
+        }
+
+        // A drawn banner is named after its headline when no title was typed.
+        if ($designed) {
+            foreach ($locales as $locale) {
+                if (blank($this->title[$locale] ?? null)) {
+                    $this->title[$locale] = (string) ($this->headline[$locale] ?? '');
+                }
+            }
         }
 
         $this->validate($rules);
@@ -188,18 +399,19 @@ class Form extends Component
         // was removed and nothing new was chosen) the `required`-when-empty
         // rule above already blocked the submit, so this is just wiring the
         // final value, not a second validation pass.
-        $imagePath = $this->imageUpload
+        $imagePath = $designed ? null : ($this->imageUpload
             ? $this->imageUpload->store('banners', 'public')
-            : $this->existingImagePath;
+            : $this->existingImagePath);
 
-        $mobileImagePath = $this->mobileImageUpload
+        $mobileImagePath = $designed ? null : ($this->mobileImageUpload
             ? $this->mobileImageUpload->store('banners', 'public')
-            : $this->existingMobileImagePath;
+            : $this->existingMobileImagePath);
 
         $data = [
             'title' => $this->title,
             'image_path' => $imagePath,
             'mobile_image_path' => $mobileImagePath,
+            'design' => $designed ? ['headline' => $this->headline, 'subline' => $this->subline, 'cta' => $this->cta, 'theme' => $this->theme] : null,
             'link_url' => $this->linkUrl,
             'placement' => $this->placement,
             'category_id' => $this->categoryId,
@@ -227,7 +439,10 @@ class Form extends Component
 
     public function render()
     {
-        return view('livewire.admin.banners.form')->layout('layouts.admin', [
+        return view('livewire.admin.banners.form', [
+            'isSuper' => Gate::allows('super-admin'),
+            'aiBlocked' => Gate::allows('super-admin') ? app(ContentWriter::class)->blockedBy() : null,
+        ])->layout('layouts.admin', [
             'title' => $this->banner ? __('admin.ui.edit_banner') : __('admin.ui.new_banner'),
             'breadcrumb' => [
                 ['label' => __('admin.ui.banners'), 'url' => route('admin.banners.index')],

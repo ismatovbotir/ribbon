@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin\Categories;
 
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Livewire\Concerns\FillsLanguagesWithAi;
 use App\Models\Article;
 use App\Models\Category;
 use App\Models\CategoryParameter;
@@ -21,6 +22,10 @@ use Livewire\WithFileUploads;
 class Show extends Component
 {
     use AuthorizesAdmin;
+    use FillsLanguagesWithAi;
+
+    /** Translatable plain-text fields the "fill other languages" AI button may fill. */
+    public const AI_TEXT_FIELDS = ['catName', 'paramName', 'paramPlaceholder'];
 
     protected function adminAccess(): ?string
     {

@@ -72,6 +72,9 @@ return [
     // ---- Category / catalog page ----
     'catalog.intro_with_count' => ":category: tasdiqlangan Ribbon sotuvchilarining hozirda :count ta mahsulot e'loni, har biri texnik xususiyatlari va narxi bilan joylangan.",
     'catalog.intro_no_count' => ':category — Ribbon platformasidagi tasdiqlangan sotuvchilarning mahsulotlari, texnik xususiyatlari va narxi bilan.',
+    'catalog.intro_sellers' => "Bu kategoriyadagi tasdiqlangan sotuvchilar: :count ta.",
+    'catalog.intro_brands' => "Brendlar: :brands.",
+    'catalog.intro_order' => "Onlayn to'lov yo'q: tijorat taklifi so'rovini yuboring, sotuvchi sizga to'g'ridan-to'g'ri javob beradi.",
     'catalog.intro_specs' => "Bu kategoriyadagi mahsulotlarni quyidagilar bo'yicha filtrlash mumkin: :specs.",
     'catalog.breadcrumb_home' => 'Bosh sahifa',
     'catalog.results_count' => ':count ta natija',

@@ -4,6 +4,7 @@ use App\Http\Middleware\CaptureAttribution;
 use App\Http\Middleware\EnsureAdminIsAuthenticated;
 use App\Http\Middleware\EnsureSellerIsAuthenticated;
 use App\Http\Middleware\EnsureUserIsSuperAdmin;
+use App\Http\Middleware\RecordAiBotVisit;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Support\StaleCaches;
@@ -30,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->appendToGroup('web', SetLocale::class);
         $middleware->appendToGroup('web', CaptureAttribution::class);
+        $middleware->appendToGroup('web', RecordAiBotVisit::class);
 
         // Per-route-group aliases (not global) — applied only to seller
         // dashboard / admin panel routes going forward. See

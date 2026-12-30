@@ -32,7 +32,7 @@
         </header>
 
         <form id="category-details" wire:submit="saveCategoryDetails" x-show="open" class="space-y-4 p-4 md:p-5">
-            <x-locale-tabs :incomplete="$this->incompleteCategoryLocales">
+            <x-locale-tabs :incomplete="$this->incompleteCategoryLocales" :ai-fields="['catName']">
                 @foreach (config('ribbon.locales') as $locale)
                     <div x-show="locale === '{{ $locale }}'" x-cloak role="tabpanel" id="panel-{{ $locale }}" aria-labelledby="tab-{{ $locale }}">
                         <x-field :label="__('admin.ui.name')" for="catName-{{ $locale }}" :required="true" :error="$errors->first('catName.'.$locale)">
@@ -196,7 +196,7 @@
     @if ($showDrawer)
         <x-drawer :title="$editingParameterId ? __('admin.ui.edit_parameter', ['name' => $paramName[app()->getLocale()] ?? '']) : __('admin.ui.new_parameter')" close="closeDrawer">
             <form id="parameter-form" wire:submit="saveParameter" class="space-y-4">
-                <x-locale-tabs :incomplete="$this->incompleteParameterLocales">
+                <x-locale-tabs :incomplete="$this->incompleteParameterLocales" :ai-fields="['paramName', 'paramPlaceholder']">
                     @foreach (config('ribbon.locales') as $locale)
                         <div x-show="locale === '{{ $locale }}'" x-cloak role="tabpanel" id="panel-{{ $locale }}" aria-labelledby="tab-{{ $locale }}" class="mb-4">
                             <x-field :label="__('admin.ui.name')" for="paramName-{{ $locale }}" :required="true" :error="$errors->first('paramName.'.$locale)">

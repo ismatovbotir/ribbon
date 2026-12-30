@@ -26,6 +26,27 @@ class ProductPrice extends Model
         ];
     }
 
+    /**
+     * schema.org fields that say what this price buys: the unit, how many
+     * pieces it holds and the smallest order. Without them a box price reads
+     * as a price per piece to a search engine or an AI assistant.
+     *
+     * @return array<string, mixed>
+     */
+    public function schemaTerms(int $moqInPcs): array
+    {
+        return [
+            'priceSpecification' => [
+                '@type' => 'UnitPriceSpecification',
+                'price' => (string) $this->price,
+                'priceCurrency' => 'UZS',
+                'unitText' => $this->unit,
+                'referenceQuantity' => ['@type' => 'QuantitativeValue', 'value' => max(1, (int) $this->qty_in_pcs), 'unitCode' => 'C62', 'unitText' => 'pcs'],
+            ],
+            'eligibleQuantity' => ['@type' => 'QuantitativeValue', 'minValue' => max(1, $moqInPcs), 'unitCode' => 'C62', 'unitText' => 'pcs'],
+        ];
+    }
+
     #[Boot]
     protected static function bootProductPrice(): void
     {

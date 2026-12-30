@@ -77,6 +77,9 @@ return [
     // ---- Category / catalog page ----
     'catalog.intro_with_count' => ':category: :count product listing currently available from verified Ribbon sellers, published with specifications and pricing.|:category: :count product listings currently available from verified Ribbon sellers, each published with specifications and pricing.',
     'catalog.intro_no_count' => ':category products on Ribbon, listed by verified sellers with specifications and pricing.',
+    'catalog.intro_sellers' => "Verified sellers in this category: :count.",
+    'catalog.intro_brands' => "Brands: :brands.",
+    'catalog.intro_order' => "There is no online checkout: send a request for a commercial offer and the seller answers you directly.",
     'catalog.intro_specs' => 'Products in this category can be filtered by: :specs.',
     'catalog.breadcrumb_home' => 'Home',
     'catalog.results_count' => ':count results',
