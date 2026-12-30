@@ -77,12 +77,13 @@ class Edit extends Component
      * @var array<string, array{qty_in_pcs: int|null, price: string|null}>
      */
     public array $newRowForm = [
+        'roll' => ['qty_in_pcs' => null, 'price' => null],
         'pack' => ['qty_in_pcs' => null, 'price' => null],
         'box' => ['qty_in_pcs' => null, 'price' => null],
     ];
 
     /** @var array<string, bool> */
-    public array $addingUnit = ['pack' => false, 'box' => false];
+    public array $addingUnit = ['roll' => false, 'pack' => false, 'box' => false];
 
     public ?string $removingUnit = null;
 
@@ -431,7 +432,7 @@ class Edit extends Component
     {
         $this->authorizeOwnProduct($this->product);
 
-        if (preg_match('/^priceForm\.(pcs|pack|box)\.(qty_in_pcs|price)$/', (string) $name, $matches)) {
+        if (preg_match('/^priceForm\.(pcs|roll|pack|box)\.(qty_in_pcs|price)$/', (string) $name, $matches)) {
             $this->savePriceField($matches[1], $matches[2]);
         }
     }
@@ -483,7 +484,7 @@ class Edit extends Component
     {
         $this->authorizeOwnProduct($this->product);
 
-        if (! in_array($unit, ['pack', 'box'], true)) {
+        if (! in_array($unit, $this->product->category->extraUnits(), true)) {
             return;
         }
 
@@ -510,7 +511,7 @@ class Edit extends Component
     {
         $this->authorizeOwnProduct($this->product);
 
-        if (! in_array($unit, ['pack', 'box'], true)) {
+        if (! in_array($unit, $this->product->category->extraUnits(), true)) {
             return;
         }
 

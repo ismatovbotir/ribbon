@@ -113,6 +113,7 @@ return [
 
     // ---- Units ----
     'unit.pcs' => 'шт',
+    'unit.roll' => "рул",
     'unit.pack' => 'уп',
     'unit.box' => 'кор',
 

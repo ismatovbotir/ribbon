@@ -154,7 +154,7 @@
                         </thead>
                         <tbody class="divide-y divide-border">
                             <tr class="align-top">
-                                <th scope="row" class="px-4 py-3 text-left text-base font-semibold text-text-primary">{{ __('sellers.products.unit.pcs') }} <span class="text-danger-600">*</span></th>
+                                <th scope="row" class="px-4 py-3 text-left text-base font-semibold text-text-primary">{{ $this->selectedCategory?->pcsUnitName() ?? __('sellers.products.unit.pcs') }} <span class="text-danger-600">*</span></th>
                                 <td class="px-4 py-3 font-mono text-text-secondary">1</td>
                                 <td class="px-4 py-3">
                                     <x-input id="pcs-price" type="number" min="0.01" step="0.01" wire:model="pcsPrice" class="h-9 w-40 text-right" :error="$errors->has('pcsPrice')" aria-label="{{ __('sellers.products.create.price_label') }}" />
@@ -169,7 +169,7 @@
                                 <tr wire:key="unit-row-{{ $index }}-{{ $unitRow['unit'] }}" class="align-top">
                                     <td class="px-4 py-3">
                                         <x-select id="unit-row-{{ $index }}-unit" wire:model.live="unitRows.{{ $index }}.unit" class="h-9 w-32" :error="$errors->has('unitRows.'.$index.'.unit')" aria-label="{{ __('sellers.products.edit.pricing.col_unit') }}">
-                                            @foreach (['pack', 'box'] as $extraUnit)
+                                            @foreach ($this->selectedCategory?->extraUnits() ?? ['pack', 'box'] as $extraUnit)
                                                 <option value="{{ $extraUnit }}" @disabled($extraUnit !== $unitRow['unit'] && in_array($extraUnit, array_column($unitRows, 'unit'), true))>{{ __('sellers.products.unit.'.$extraUnit) }}</option>
                                             @endforeach
                                         </x-select>
@@ -210,7 +210,7 @@
                         <x-input id="moq-pcs" type="number" min="1" step="1" wire:model="moqPcs" class="w-44 text-right" :error="$errors->has('moqPcs')" aria-describedby="moq-pcs-hint" />
                         {{-- Only the units this product has: pcs and the rows added above. --}}
                         <x-select id="moq-unit" wire:model="moqUnit" class="w-32" aria-label="{{ __('sellers.products.moq_unit_label') }}" :error="$errors->has('moqUnit')">
-                            <option value="pcs">{{ __('sellers.products.unit.pcs') }}</option>
+                            <option value="pcs">{{ $this->selectedCategory?->pcsUnitName() ?? __('sellers.products.unit.pcs') }}</option>
                             @foreach ($unitRows as $unitRow)
                                 <option value="{{ $unitRow['unit'] }}">{{ __('sellers.products.unit.'.$unitRow['unit']) }}</option>
                             @endforeach

@@ -113,6 +113,7 @@ return [
 
     // ---- Units ----
     'unit.pcs' => 'dona',
+    'unit.roll' => "rulon",
     'unit.pack' => 'pachka',
     'unit.box' => 'quti',
 

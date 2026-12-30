@@ -21,7 +21,7 @@ class Show extends Component
      * portable FIELD()/ORDER BY CASE shortcut worth reaching for here, so
      * the 3-row collection is just re-sorted in PHP after eager-loading.
      */
-    private const UNIT_ORDER = ['pcs', 'pack', 'box'];
+    private const UNIT_ORDER = ['pcs', 'roll', 'pack', 'box'];
 
     public Product $product;
 

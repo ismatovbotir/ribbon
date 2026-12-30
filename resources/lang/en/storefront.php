@@ -118,6 +118,7 @@ return [
 
     // ---- Units (mirrors sellers.products.unit.* for buyer-facing copy) ----
     'unit.pcs' => 'pc',
+    'unit.roll' => "roll",
     'unit.pack' => 'pack',
     'unit.box' => 'box',
 

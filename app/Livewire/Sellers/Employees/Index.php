@@ -6,6 +6,7 @@ use App\Livewire\Concerns\AuthorizesSeller;
 use App\Models\Role;
 use App\Models\Seller;
 use App\Models\User;
+use App\Rules\PhoneNumber;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -36,12 +37,26 @@ class Index extends Component
 
     public string $passwordConfirmation = '';
 
+    /** Optional: the employee's mobile (their Telegram number). */
+    public string $mobile = '';
+
     /**
      * Options ordered uz/en/ru — same shared source
      * (config('ribbon.user_locales')) as the registration form's Language
      * field, via <x-language-select>.
      */
     public string $locale = 'uz';
+
+    // ---- Employee window: view and edit one employee ----
+
+    #[Locked]
+    public ?int $editingUserId = null;
+
+    public string $editName = '';
+
+    public string $editMobile = '';
+
+    public string $editLocale = 'uz';
 
     // ---- Remove confirmation modal ----
 
@@ -105,6 +120,7 @@ class Index extends Component
             'password' => ['required', 'string', 'min:8', 'same:passwordConfirmation'],
             'passwordConfirmation' => ['required', 'string'],
             'locale' => ['required', 'string', Rule::in(config('ribbon.user_locales'))],
+            'mobile' => ['nullable', 'string', 'max:30', new PhoneNumber],
         ];
     }
 
@@ -130,6 +146,7 @@ class Index extends Component
             'email' => $this->email,
             'password' => $this->password,
             'locale' => $this->locale,
+            'mobile' => trim($this->mobile) !== '' ? PhoneNumber::normalize($this->mobile) : null,
         ]);
 
         $this->resetAddForm();
@@ -140,10 +157,76 @@ class Index extends Component
 
     protected function resetAddForm(): void
     {
-        $this->reset(['name', 'email', 'password', 'passwordConfirmation']);
+        $this->reset(['name', 'email', 'password', 'passwordConfirmation', 'mobile']);
         $this->locale = 'uz';
         $this->resetErrorBag();
         $this->resetValidation();
+    }
+
+    /** An Employee of this company; never the Owner, never another company's user. */
+    private function employee(int $userId): User
+    {
+        $employeeRoleId = Role::where('type', 'seller')->where('slug', 'employee')->value('id');
+
+        return $this->seller()->users()->wherePivot('role_id', $employeeRoleId)->findOrFail($userId);
+    }
+
+    public function editEmployee(int $userId): void
+    {
+        $this->authorizeOwner();
+
+        $employee = $this->employee($userId);
+
+        $this->editingUserId = $employee->id;
+        $this->editName = $employee->name;
+        $this->editMobile = $employee->mobile ? '+'.$employee->mobile : '';
+        $this->editLocale = $employee->locale;
+        $this->resetErrorBag();
+    }
+
+    public function closeEmployee(): void
+    {
+        $this->editingUserId = null;
+        $this->reset(['editName', 'editMobile']);
+        $this->resetErrorBag();
+    }
+
+    #[Computed]
+    public function editingUser(): ?User
+    {
+        return $this->editingUserId ? $this->seller()->users()->with('telegramLink')->find($this->editingUserId) : null;
+    }
+
+    public function saveEmployee(): void
+    {
+        $this->authorizeOwner();
+
+        abort_if($this->editingUserId === null, 404);
+        $employee = $this->employee($this->editingUserId);
+
+        $this->validate([
+            'editName' => ['required', 'string', 'max:150'],
+            'editMobile' => ['nullable', 'string', 'max:30', new PhoneNumber],
+            'editLocale' => ['required', 'string', Rule::in(config('ribbon.user_locales'))],
+        ], ['editName.required' => __('sellers.validation.full_name_required')], [
+            'editName' => __('sellers.full_name_label'),
+            'editMobile' => __('sellers.employees.mobile'),
+            'editLocale' => __('sellers.language_label'),
+        ]);
+
+        $mobile = trim($this->editMobile) !== '' ? PhoneNumber::normalize($this->editMobile) : null;
+
+        $employee->forceFill([
+            'name' => $this->editName,
+            'locale' => $this->editLocale,
+            'mobile' => $mobile,
+            // A changed number is no longer a confirmed one.
+            'mobile_verified_at' => $mobile === $employee->mobile ? $employee->mobile_verified_at : null,
+        ])->save();
+
+        $this->closeEmployee();
+
+        session()->flash('status', __('sellers.employees.saved'));
     }
 
     public function confirmRemove(int $userId): void
@@ -152,6 +235,7 @@ class Index extends Component
 
         $this->removingUserId = $this->seller()->users()->findOrFail($userId)->id;
         $this->showRemoveConfirm = true;
+        $this->editingUserId = null;
     }
 
     public function cancelRemove(): void
@@ -217,6 +301,7 @@ class Index extends Component
 
         // Owner row first, then employees alphabetically by name.
         $members = $seller->users()
+            ->with('telegramLink')
             ->orderByRaw('CASE WHEN seller_user.role_id = ? THEN 0 ELSE 1 END', [$ownerRoleId])
             ->orderBy('name')
             ->get();

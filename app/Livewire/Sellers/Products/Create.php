@@ -30,7 +30,11 @@ class Create extends Component
     public const STEPS = 5;
 
     /** Units a seller may add besides the mandatory pcs. */
-    private const EXTRA_UNITS = ['pack', 'box'];
+    /** @return list<string> pack and box, plus roll where the category sells in rolls */
+    private function extraUnits(): array
+    {
+        return $this->selectedCategory?->extraUnits() ?? ['pack', 'box'];
+    }
 
     /**
      * The step on screen. Only decides what is shown: save() validates every
@@ -237,7 +241,7 @@ class Create extends Component
     {
         $this->authorizeSeller();
 
-        $free = array_values(array_diff(self::EXTRA_UNITS, array_column($this->unitRows, 'unit')));
+        $free = array_values(array_diff($this->extraUnits(), array_column($this->unitRows, 'unit')));
 
         if ($free) {
             $this->unitRows[] = ['unit' => $free[0], 'qty' => null, 'price' => null];
@@ -391,8 +395,8 @@ class Create extends Component
             2 => $this->selectedCategory ? $this->parameterRules($this->selectedCategory) : [],
             3 => [
                 'pcsPrice' => ['required', 'numeric', 'min:0.01'],
-                'unitRows' => ['array', 'max:2'],
-                'unitRows.*.unit' => ['required', Rule::in(self::EXTRA_UNITS), 'distinct'],
+                'unitRows' => ['array', 'max:'.count($this->extraUnits())],
+                'unitRows.*.unit' => ['required', Rule::in($this->extraUnits()), 'distinct'],
                 'unitRows.*.qty' => ['required', 'integer', 'min:2', 'max:1000000'],
                 'unitRows.*.price' => ['nullable', 'numeric', 'min:0.01'],
                 'moqPcs' => ['required', 'integer', 'min:1', 'max:1000000'],

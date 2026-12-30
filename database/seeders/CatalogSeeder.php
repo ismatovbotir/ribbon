@@ -278,7 +278,8 @@ class CatalogSeeder extends Seeder
 
         $category = Category::firstOrCreate(
             ['slug->en' => $slug['en']],
-            ['name' => $name, 'slug' => $slug, 'is_active' => true, 'requires_subscription' => $requiresSubscription, 'sort_order' => $sortOrder, 'icon' => $icon],
+            // TT labels are also priced per roll of many labels.
+            ['name' => $name, 'slug' => $slug, 'is_active' => true, 'requires_subscription' => $requiresSubscription, 'sort_order' => $sortOrder, 'icon' => $icon, 'sells_in_rolls' => $name['en'] === 'TT labels'],
         );
 
         // Fill the icon on existing rows only when the admin hasn't picked one.

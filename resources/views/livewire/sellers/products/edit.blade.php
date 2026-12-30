@@ -138,9 +138,9 @@
                     <div class="flex items-center gap-2">
                         <x-input id="moq-pcs" type="number" min="1" step="1" wire:model="moqPcs" class="w-44 text-right" :error="$errors->has('moqPcs')" aria-describedby="moq-pcs-hint" />
                         <x-select id="moq-unit" wire:model="moqUnit" class="w-32" aria-label="{{ __('sellers.products.moq_unit_label') }}" :error="$errors->has('moqUnit')">
-                            @foreach (['pcs', 'pack', 'box'] as $moqOption)
+                            @foreach (\App\Models\Category::ALL_UNITS as $moqOption)
                                 @if ($moqOption === 'pcs' || isset($this->pricesByUnit[$moqOption]))
-                                    <option value="{{ $moqOption }}">{{ __('sellers.products.unit.'.$moqOption) }}</option>
+                                    <option value="{{ $moqOption }}">{{ $moqOption === 'pcs' ? $product->category->pcsUnitName() : __('sellers.products.unit.'.$moqOption) }}</option>
                                 @endif
                             @endforeach
                         </x-select>
@@ -216,9 +216,11 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-border">
-                            @foreach (['pcs', 'pack', 'box'] as $unit)
+                            {{-- A unit the category no longer offers stays listed while the product still has its price row. --}}
+                            @foreach (\App\Models\Category::ALL_UNITS as $unit)
                                 @php($row = $this->pricesByUnit[$unit] ?? null)
-                                @php($unitName = __('sellers.products.unit.'.$unit))
+                                @continue(! $row && $unit !== 'pcs' && ! in_array($unit, $product->category->extraUnits(), true))
+                                @php($unitName = $unit === 'pcs' ? $product->category->pcsUnitName() : __('sellers.products.unit.'.$unit))
 
                                 @if ($row)
                                     <tr wire:key="price-row-{{ $unit }}-enabled" class="align-top">

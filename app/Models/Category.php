@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-#[Fillable(['name', 'slug', 'is_active', 'requires_subscription', 'sort_order', 'image_path', 'icon', 'guide_article_id', 'old_slugs'])]
+#[Fillable(['name', 'slug', 'is_active', 'requires_subscription', 'sort_order', 'image_path', 'icon', 'guide_article_id', 'old_slugs', 'sells_in_rolls', 'pcs_is_roll'])]
 class Category extends Model
 {
     use FlushesNavMenu;
@@ -32,6 +32,8 @@ class Category extends Model
             'is_active' => 'boolean',
             'old_slugs' => 'array',
             'requires_subscription' => 'boolean',
+            'sells_in_rolls' => 'boolean',
+            'pcs_is_roll' => 'boolean',
             'sort_order' => 'integer',
             'guide_article_id' => 'integer',
         ];
@@ -109,6 +111,27 @@ class Category extends Model
         $slug = $this->slug[app()->getLocale()] ?? $this->slug[config('ribbon.locales')[0]] ?? null;
 
         return route('seller.products.category', ['category' => $slug ?: $this->id]);
+    }
+
+    /** Every unit there is, smallest first. */
+    public const ALL_UNITS = ['pcs', 'roll', 'pack', 'box'];
+
+    /**
+     * The units a seller may price in this category besides the mandatory
+     * pcs: pack and box everywhere, plus roll where products are sold in
+     * rolls of many pieces (TT labels).
+     *
+     * @return list<string>
+     */
+    public function extraUnits(): array
+    {
+        return $this->sells_in_rolls ? ['roll', 'pack', 'box'] : ['pack', 'box'];
+    }
+
+    /** "pcs", or "pcs (roll)" where one piece is a roll (textile labels). For seller forms. */
+    public function pcsUnitName(): string
+    {
+        return __('sellers.products.unit.pcs').($this->pcs_is_roll ? ' ('.__('sellers.products.unit.roll').')' : '');
     }
 
     /** Where a seller adds a product to this category: /seller/products/{slug}/create. */

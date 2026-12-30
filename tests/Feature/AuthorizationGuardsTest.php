@@ -26,6 +26,7 @@ use App\Models\Product;
 use App\Models\Region;
 use App\Models\Role;
 use App\Models\Seller;
+use App\Models\TelegramLink;
 use App\Models\User;
 use App\Services\OfferSelectionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -233,6 +234,46 @@ class AuthorizationGuardsTest extends TestCase
             ->assertNotFound();
 
         $this->assertTrue($b->users()->whereKey($this->ownerOf($b)->id)->exists());
+    }
+
+    public function test_owner_views_and_edits_own_employees_in_a_window_and_nobody_elses(): void
+    {
+        $a = $this->makeSeller();
+        $b = $this->makeSeller();
+        $mine = $a->addEmployee(['name' => 'Mine Emp', 'email' => 'mine-emp@example.test', 'password' => 'password', 'locale' => 'uz', 'mobile' => '998901112233']);
+        $theirs = $b->addEmployee(['name' => 'Their Emp', 'email' => 'their-emp@example.test', 'password' => 'password', 'locale' => 'uz']);
+        TelegramLink::create(['user_id' => $mine->id, 'chat_id' => '424242', 'username' => 'mine_emp']);
+        $this->actingAs($this->ownerOf($a));
+
+        $page = Livewire::test(EmployeesIndex::class)
+            // The list shows the number, the Telegram name and the bot state.
+            ->assertSee('+998901112233')
+            ->assertSee('@mine_emp')
+            ->assertSee(__('sellers.telegram.connected'))
+            ->assertDontSee('Their Emp')
+            ->call('editEmployee', $mine->id)
+            ->assertSet('editMobile', '+998901112233')
+            ->assertSee('424242')
+            ->set('editName', 'Mine Renamed')
+            ->set('editMobile', '+998 90 555 66 77')
+            ->call('saveEmployee')
+            ->assertHasNoErrors();
+
+        $this->assertSame(['Mine Renamed', '998905556677'], [$mine->fresh()->name, $mine->fresh()->mobile]);
+
+        // Another company's employee, and the Owner row, can't be opened.
+        $page->call('editEmployee', $theirs->id)->assertNotFound();
+        Livewire::test(EmployeesIndex::class)->call('editEmployee', $this->ownerOf($a)->id)->assertNotFound();
+        $this->assertSame('Their Emp', $theirs->fresh()->name);
+
+        // Adding with a mobile stores it in digits.
+        Livewire::test(EmployeesIndex::class)
+            ->set('name', 'New One')->set('email', 'new-one@example.test')
+            ->set('password', 'password1')->set('passwordConfirmation', 'password1')
+            ->set('mobile', '+998 93 000 11 22')
+            ->call('addEmployee')
+            ->assertHasNoErrors();
+        $this->assertSame('998930001122', User::where('email', 'new-one@example.test')->value('mobile'));
     }
 
     public function test_employee_cannot_use_owner_only_employees_component(): void

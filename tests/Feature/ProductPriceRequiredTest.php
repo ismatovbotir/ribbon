@@ -141,6 +141,35 @@ class ProductPriceRequiredTest extends TestCase
         $this->assertEquals(33000, Product::sole()->prices()->where('unit', 'box')->sole()->price);
     }
 
+    public function test_the_roll_unit_exists_only_where_the_category_sells_in_rolls(): void
+    {
+        // An ordinary category: pcs, pack, box.
+        $this->createForm()->set('pcsPrice', '15')->set('unitRows', [['unit' => 'roll', 'qty' => '1000', 'price' => null]])->call('save')->assertHasErrors(['unitRows.0.unit']);
+        $this->assertSame(0, Product::count());
+
+        // Labels: pcs, roll, pack, box.
+        $this->category->update(['sells_in_rolls' => true]);
+        $this->createForm()->set('pcsPrice', '15')
+            ->set('unitRows', [['unit' => 'roll', 'qty' => '1000', 'price' => null], ['unit' => 'box', 'qty' => '20000', 'price' => null]])
+            ->set('moqPcs', 2)->set('moqUnit', 'roll')
+            ->call('save')->assertHasNoErrors();
+
+        $product = Product::sole();
+        $this->assertEquals(15000, $product->prices()->where('unit', 'roll')->sole()->price);
+        $this->assertSame([2, 'roll'], $product->moqInUnit());
+
+        $edit = Livewire::actingAs($this->seller->users()->firstOrFail())->test(Edit::class, ['product' => $product])
+            ->assertSee(__('sellers.products.unit.roll'))
+            ->set('priceForm.roll.price', '14000');
+        $this->assertEquals(14000, $product->prices()->where('unit', 'roll')->sole()->price);
+
+        // Where one piece is a roll, the forms say so and there is no separate roll unit.
+        $this->category->update(['sells_in_rolls' => false, 'pcs_is_roll' => true]);
+        $this->assertSame(['pack', 'box'], $this->category->fresh()->extraUnits());
+        $this->assertSame(__('sellers.products.unit.pcs').' ('.__('sellers.products.unit.roll').')', $this->category->fresh()->pcsUnitName());
+        Livewire::actingAs($this->seller->users()->firstOrFail())->test(Edit::class, ['product' => $product->fresh()])->assertSee($this->category->fresh()->pcsUnitName());
+    }
+
     public function test_the_minimum_order_is_stated_in_one_of_the_products_own_units(): void
     {
         // A box that doesn't exist can't be the unit.
