@@ -79,6 +79,21 @@ class Show extends Component
 
     public bool $paramFilterable = true;
 
+    // ---- How sellers are asked (see the 2026-12-30 migration) ----
+    /** false = removed from forms, filters and product pages; stored values are kept. */
+    public bool $paramActive = true;
+
+    /** select_single: 'dropdown' or 'buttons'. */
+    public string $paramInputStyle = CategoryParameter::INPUT_DROPDOWN;
+
+    /** number: the value a new product starts with, and the smallest allowed value. */
+    public ?string $paramDefaultNumber = null;
+
+    public ?string $paramMinValue = null;
+
+    /** text: an example shown in the empty field, per locale. */
+    public array $paramPlaceholder = [];
+
     /**
      * @var array<int, array{key: string, id: ?int, value: array<string, string>}>
      */
@@ -220,7 +235,7 @@ class Show extends Component
     #[Computed]
     public function parameterStats(): array
     {
-        $parameters = $this->category->parameters;
+        $parameters = $this->category->allParameters;
 
         return [
             'total' => $parameters->count(),
@@ -246,7 +261,7 @@ class Show extends Component
                 ->update(['sort_order' => $index]);
         }
 
-        $this->category->unsetRelation('parameters');
+        $this->category->unsetRelation('allParameters');
     }
 
     /**
@@ -261,7 +276,7 @@ class Show extends Component
             return;
         }
 
-        $ids = $this->category->parameters()->orderBy('sort_order')->orderBy('id')->pluck('id')->all();
+        $ids = $this->category->allParameters()->orderBy('sort_order')->orderBy('id')->pluck('id')->all();
         $index = array_search($parameterId, $ids, true);
 
         if ($index === false) {
@@ -278,7 +293,7 @@ class Show extends Component
 
         $this->reorderParameters($ids);
 
-        $name = $this->category->parameters()->find($parameterId)?->name[$this->previewLocale ?: config('ribbon.locales')[0]] ?? '';
+        $name = $this->category->allParameters()->find($parameterId)?->name[$this->previewLocale ?: config('ribbon.locales')[0]] ?? '';
         $this->announcement = "{$name} moved to position ".($target + 1);
     }
 
@@ -289,7 +304,7 @@ class Show extends Component
     {
         $this->authorizeAdmin('catalog.manage');
 
-        $original = $this->category->parameters()->with('options')->findOrFail($parameterId);
+        $original = $this->category->allParameters()->with('options')->findOrFail($parameterId);
 
         DB::transaction(function () use ($original) {
             $names = $original->name;
@@ -298,7 +313,7 @@ class Show extends Component
 
             $copy = $original->replicate(['sort_order']);
             $copy->name = $names;
-            $copy->sort_order = (int) ($this->category->parameters()->max('sort_order') ?? 0) + 1;
+            $copy->sort_order = (int) ($this->category->allParameters()->max('sort_order') ?? 0) + 1;
             $copy->save();
 
             foreach ($original->options as $option) {
@@ -308,7 +323,7 @@ class Show extends Component
             }
         });
 
-        $this->category->unsetRelation('parameters');
+        $this->category->unsetRelation('allParameters');
     }
 
     // ------------------------------------------------------------------
@@ -328,7 +343,7 @@ class Show extends Component
     {
         $this->authorizeAdmin('catalog.manage');
 
-        $parameter = $this->category->parameters()->with('options')->findOrFail($parameterId);
+        $parameter = $this->category->allParameters()->with('options')->findOrFail($parameterId);
 
         $this->editingParameterId = $parameter->id;
         $this->paramName = $this->fillLocales($parameter->name);
@@ -336,12 +351,19 @@ class Show extends Component
         $this->paramUnit = $parameter->unit;
         $this->paramRequired = $parameter->is_required;
         $this->paramFilterable = $parameter->is_filterable;
+        $this->paramActive = $parameter->is_active;
+        $this->paramInputStyle = $parameter->input_style ?: CategoryParameter::INPUT_DROPDOWN;
+        $this->paramDefaultNumber = $parameter->default_number !== null ? (string) ($parameter->default_number + 0) : null;
+        $this->paramMinValue = $parameter->min_value !== null ? (string) ($parameter->min_value + 0) : null;
+        $this->paramPlaceholder = $this->fillLocales($parameter->placeholder ?? []);
         $this->options = $parameter->options
             ->sortBy('sort_order')
             ->map(fn (CategoryParameterOption $option) => [
                 'key' => (string) $option->id,
                 'id' => $option->id,
                 'value' => $this->fillLocales($option->value),
+                'is_default' => $option->is_default,
+                'swatch' => (string) $option->swatch,
             ])
             ->values()
             ->all();
@@ -367,6 +389,11 @@ class Show extends Component
         $this->paramUnit = null;
         $this->paramRequired = false;
         $this->paramFilterable = true;
+        $this->paramActive = true;
+        $this->paramInputStyle = CategoryParameter::INPUT_DROPDOWN;
+        $this->paramDefaultNumber = null;
+        $this->paramMinValue = null;
+        $this->paramPlaceholder = array_fill_keys(config('ribbon.locales'), '');
         $this->options = [];
     }
 
@@ -389,6 +416,8 @@ class Show extends Component
             'key' => (string) Str::uuid(),
             'id' => null,
             'value' => array_fill_keys(config('ribbon.locales'), ''),
+            'is_default' => false,
+            'swatch' => '',
         ];
     }
 
@@ -467,7 +496,16 @@ class Show extends Component
             'paramUnit' => ['nullable', 'string', 'max:32'],
             'paramRequired' => ['boolean'],
             'paramFilterable' => ['boolean'],
+            'paramActive' => ['boolean'],
+            'paramInputStyle' => [Rule::in([CategoryParameter::INPUT_DROPDOWN, CategoryParameter::INPUT_BUTTONS])],
+            'paramDefaultNumber' => ['nullable', 'numeric'],
+            'paramMinValue' => ['nullable', 'numeric'],
+            'paramPlaceholder.*' => ['nullable', 'string', 'max:120'],
         ];
+
+        if ($this->paramType === 'number' && is_numeric($this->paramMinValue) && is_numeric($this->paramDefaultNumber)) {
+            $rules['paramDefaultNumber'][] = 'gte:paramMinValue';
+        }
 
         foreach ($locales as $locale) {
             $rules["paramName.{$locale}"] = ['required', 'string', 'max:120'];
@@ -480,6 +518,8 @@ class Show extends Component
                 foreach ($locales as $locale) {
                     $rules["options.{$index}.value.{$locale}"] = ['required', 'string', 'max:120'];
                 }
+
+                $rules["options.{$index}.swatch"] = ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'];
             }
         }
 
@@ -488,12 +528,14 @@ class Show extends Component
         ]);
 
         DB::transaction(function () use ($typeLocked) {
+            $defaultTaken = false;
+
             if ($this->editingParameterId) {
-                $parameter = $this->category->parameters()->findOrFail($this->editingParameterId);
+                $parameter = $this->category->allParameters()->findOrFail($this->editingParameterId);
             } else {
                 $parameter = new CategoryParameter;
                 $parameter->category_id = $this->category->id;
-                $parameter->sort_order = (int) ($this->category->parameters()->max('sort_order') ?? -1) + 1;
+                $parameter->sort_order = (int) ($this->category->allParameters()->max('sort_order') ?? -1) + 1;
             }
 
             $parameter->name = $this->paramName;
@@ -508,6 +550,12 @@ class Show extends Component
             $parameter->unit = $parameter->type === 'number' ? $this->paramUnit : null;
             $parameter->is_required = $this->paramRequired;
             $parameter->is_filterable = $this->paramFilterable;
+            $parameter->is_active = $this->paramActive;
+            $parameter->input_style = $parameter->type === 'select_single' ? $this->paramInputStyle : null;
+            $parameter->default_number = $parameter->type === 'number' && is_numeric($this->paramDefaultNumber) ? $this->paramDefaultNumber : null;
+            $parameter->min_value = $parameter->type === 'number' && is_numeric($this->paramMinValue) ? $this->paramMinValue : null;
+            $placeholder = array_filter(array_map(fn ($text) => trim((string) $text), $this->paramPlaceholder), fn ($text) => $text !== '');
+            $parameter->placeholder = $parameter->type === 'text' && $placeholder ? $placeholder : null;
             $parameter->save();
 
             if (in_array($parameter->type, ['select_single', 'select_multiple'], true)) {
@@ -524,7 +572,10 @@ class Show extends Component
                     $optionModel->category_parameter_id = $parameter->id;
                     $optionModel->value = $option['value'];
                     $optionModel->sort_order = $index;
+                    $optionModel->is_default = ! empty($option['is_default']) && ! ($parameter->type === 'select_single' && $defaultTaken);
+                    $optionModel->swatch = ($option['swatch'] ?? '') !== '' ? strtoupper($option['swatch']) : null;
                     $optionModel->save();
+                    $defaultTaken = $defaultTaken || $optionModel->is_default;
 
                     $keepIds[] = $optionModel->id;
                 }
@@ -537,7 +588,7 @@ class Show extends Component
             }
         });
 
-        $this->category->unsetRelation('parameters');
+        $this->category->unsetRelation('allParameters');
         $this->closeDrawer();
         session()->flash('status', __('admin.ui.parameter_saved'));
     }
@@ -550,7 +601,7 @@ class Show extends Component
     {
         $this->authorizeAdmin('catalog.manage');
 
-        $this->deletingParameterId = $this->category->parameters()->findOrFail($parameterId)->id;
+        $this->deletingParameterId = $this->category->allParameters()->findOrFail($parameterId)->id;
         $this->showDeleteConfirm = true;
     }
 
@@ -569,7 +620,7 @@ class Show extends Component
             return null;
         }
 
-        return $this->category->parameters->firstWhere('id', $this->deletingParameterId);
+        return $this->category->allParameters->firstWhere('id', $this->deletingParameterId);
     }
 
     #[Computed]
@@ -590,10 +641,10 @@ class Show extends Component
         $this->authorizeAdmin('catalog.manage');
 
         if ($this->deletingParameterId) {
-            $this->category->parameters()->whereKey($this->deletingParameterId)->delete();
+            $this->category->allParameters()->whereKey($this->deletingParameterId)->delete();
         }
 
-        $this->category->unsetRelation('parameters');
+        $this->category->unsetRelation('allParameters');
         $this->showDeleteConfirm = false;
         $this->deletingParameterId = null;
 

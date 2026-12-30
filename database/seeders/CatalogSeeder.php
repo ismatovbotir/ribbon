@@ -47,6 +47,8 @@ class CatalogSeeder extends Seeder
             }
         }
 
+        ParameterInputSeeder::apply();
+
         $this->command?->info('Catalog structure seeded: '.count($this->catalog()).' categories.');
     }
 
@@ -60,10 +62,10 @@ class CatalogSeeder extends Seeder
         $printer = [
             [['Resolution', 'Разрешение', 'Rezolyutsiya'], 'select_single', true, true, ['203 dpi', '300 dpi', '600 dpi']],
             [['Max print width', 'Макс. ширина печати', 'Maks. bosma kengligi'], 'number', true, true, 'mm'],
-            [['Ribbon: max width', 'Риббон: макс. ширина', 'Lenta: maks. kenglik'], 'number', true, false, 'mm'],
-            [['Ribbon: max length', 'Риббон: макс. длина', 'Lenta: maks. uzunlik'], 'number', true, true, 'm'],
-            [['Ribbon: core', 'Риббон: втулка', 'Lenta: vtulka'], 'select_multiple', true, true, ['0.5"', '1"']],
-            [['Ribbon: ink side', 'Риббон: сторона краски', "Lenta: bo'yoq tomoni"], 'select_multiple', true, true, ['IN', 'OUT']],
+            [['Ribbon: max width', 'Риббон: макс. ширина', 'Ribbon: maks. kenglik'], 'number', true, false, 'mm'],
+            [['Ribbon: max length', 'Риббон: макс. длина', 'Ribbon: maks. uzunlik'], 'number', true, true, 'm'],
+            [['Ribbon: core', 'Риббон: втулка', 'Ribbon: vtulka'], 'select_multiple', true, true, ['0.5"', '1"']],
+            [['Ribbon: ink side', 'Риббон: сторона краски', "Ribbon: bo'yoq tomoni"], 'select_multiple', true, true, ['IN', 'OUT']],
             [['Printhead type', 'Тип печатающей головки', 'Bosma kallak turi'], 'select_single', true, true, self::PRINTHEAD],
             [['Interfaces', 'Интерфейсы', 'Interfeyslar'], 'select_multiple', true, true, ['USB', 'Ethernet', 'Wi-Fi', 'Bluetooth', 'RS-232', 'USB host']],
             [['Cutter', 'Отрезчик', 'Kesgich'], 'select_single', true, true, self::MODULE],
@@ -78,7 +80,7 @@ class CatalogSeeder extends Seeder
 
         return [
             [
-                'name' => ['Thermal transfer ribbons', 'Термотрансферные риббоны', 'Termotransfer lentalar'],
+                'name' => ['Thermal transfer ribbons', 'Термотрансферные риббоны', 'Termotransfer ribbonlar'],
                 'icon' => 'ribbon-roll',
                 'free' => true,
                 'parameters' => [
@@ -127,7 +129,7 @@ class CatalogSeeder extends Seeder
                     [['Labels across', 'Этикеток в ряду', 'Qatordagi yorliqlar'], 'select_single', false, true, ['1', '2', '3', '4']],
                     [['Roll outer diameter', 'Внешний диаметр рулона', 'Rulon tashqi diametri'], 'number', false, true, 'mm'],
                     [['Print', 'Печать', 'Bosma'], 'select_single', false, true, [['Blank', 'Чистые', "Bo'sh"], ['Pre-printed', 'С печатью', 'Bosilgan']]],
-                    [['Recommended ribbon type', 'Рекомендуемый тип риббона', 'Tavsiya etilgan lenta turi'], 'select_multiple', false, true, ['Wax', 'Wax-resin', 'Resin']],
+                    [['Recommended ribbon type', 'Рекомендуемый тип риббона', 'Tavsiya etilgan ribbon turi'], 'select_multiple', false, true, ['Wax', 'Wax-resin', 'Resin']],
                 ],
             ],
             [

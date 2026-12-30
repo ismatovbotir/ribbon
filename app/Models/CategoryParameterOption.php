@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 // Only applicable when the parent CategoryParameter's type is
 // select_single or select_multiple — not enforced here, see
 // CategoryParameter::options() and the category_parameter_options migration.
-#[Fillable(['category_parameter_id', 'value', 'sort_order'])]
+#[Fillable(['category_parameter_id', 'value', 'sort_order', 'is_default', 'swatch'])]
 class CategoryParameterOption extends Model
 {
     use FlushesNavMenu;
@@ -27,6 +27,7 @@ class CategoryParameterOption extends Model
             // all 3 locales, validated at the form-request layer.
             'value' => 'array',
             'sort_order' => 'integer',
+            'is_default' => 'boolean',
         ];
     }
 

@@ -126,7 +126,7 @@
             </div>
         </header>
 
-        @if ($category->parameters->isEmpty())
+        @if ($category->allParameters->isEmpty())
             <x-empty-state :title="__('admin.ui.this_category_has_no_parameters_yet')" :description="__('admin.ui.empty_parameters')">
                 <x-slot:actions><x-button variant="primary" wire:click="openCreateDrawer">{{ __('admin.ui.add_parameter') }}</x-button></x-slot:actions>
             </x-empty-state>
@@ -135,7 +135,7 @@
                 x-data="{ dragging: null }"
                 class="divide-y divide-border"
             >
-                @foreach ($category->parameters as $parameter)
+                @foreach ($category->allParameters as $parameter)
                     <li
                         wire:key="parameter-{{ $parameter->id }}"
                         data-id="{{ $parameter->id }}"
@@ -225,6 +225,35 @@
                     <div class="mb-4 divide-y divide-border border-y border-border md:grid md:grid-cols-2 md:gap-4 md:divide-y-0 md:border-y-0">
                         <x-toggle wire:model="paramRequired" :label="__('admin.ui.required')" :caption="__('admin.ui.sellers_must_fill_this_in_to_publish_a_product')" />
                         <x-toggle wire:model="paramFilterable" :label="__('admin.ui.filterable')" :caption="__('admin.ui.buyers_can_filter_the_catalog_by_this_value')" />
+                        <x-toggle wire:model="paramActive" :label="__('admin.ui.param_active')" :caption="__('admin.ui.param_active_caption')" />
+                    </div>
+
+                    {{-- How sellers are asked: input kind, default value, minimum, example --}}
+                    <div x-show="$wire.paramType === 'select_single'" x-collapse class="mb-4">
+                        <x-field :label="__('admin.ui.param_input_style')" for="paramInputStyle" :hint="__('admin.ui.param_input_style_hint')">
+                            <x-select id="paramInputStyle" wire:model="paramInputStyle">
+                                <option value="dropdown">{{ __('admin.ui.param_input_dropdown') }}</option>
+                                <option value="buttons">{{ __('admin.ui.param_input_buttons') }}</option>
+                            </x-select>
+                        </x-field>
+                    </div>
+
+                    <div x-show="$wire.paramType === 'number'" x-collapse class="mb-4 grid grid-cols-2 gap-4">
+                        <x-field :label="__('admin.ui.param_default_number')" for="paramDefaultNumber" :error="$errors->first('paramDefaultNumber')">
+                            <x-input id="paramDefaultNumber" type="number" step="any" wire:model.blur="paramDefaultNumber" class="font-mono" />
+                        </x-field>
+                        <x-field :label="__('admin.ui.param_min_value')" for="paramMinValue" :error="$errors->first('paramMinValue')">
+                            <x-input id="paramMinValue" type="number" step="any" wire:model.blur="paramMinValue" class="font-mono" />
+                        </x-field>
+                    </div>
+
+                    <div x-show="$wire.paramType === 'text'" x-collapse class="mb-4">
+                        <p class="mb-1 text-sm font-medium text-text-primary">{{ __('admin.ui.param_placeholder') }}</p>
+                        @foreach (config('ribbon.locales') as $locale)
+                            <div x-show="locale === '{{ $locale }}'" x-cloak>
+                                <x-input type="text" wire:model.blur="paramPlaceholder.{{ $locale }}" aria-label="{{ __('admin.ui.param_placeholder') }} ({{ strtoupper($locale) }})" :placeholder="__('admin.ui.param_placeholder_example')" />
+                            </div>
+                        @endforeach
                     </div>
 
                     <div x-show="$wire.paramType === 'select_single' || $wire.paramType === 'select_multiple'" x-collapse>
@@ -236,7 +265,7 @@
 
                         <ul class="divide-y divide-border border border-border-strong">
                             @foreach ($options as $index => $option)
-                                <li wire:key="option-{{ $option['key'] }}" class="grid grid-cols-[minmax(0,1fr)_2.75rem] items-center gap-1 p-2">
+                                <li wire:key="option-{{ $option['key'] }}" class="grid grid-cols-[minmax(0,1fr)_2.75rem] items-center gap-x-1 gap-y-2 p-2">
                                     <div class="min-w-0">
                                         @foreach (config('ribbon.locales') as $locale)
                                             <div x-show="locale === '{{ $locale }}'" x-cloak>
@@ -251,6 +280,19 @@
                                                 />
                                             </div>
                                         @endforeach
+
+                                        {{-- Default for new products, and an optional colour dot (#RRGGBB) --}}
+                                        <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                                            <label class="flex min-h-9 items-center gap-2 text-sm text-text-primary">
+                                                <input type="checkbox" wire:model="options.{{ $index }}.is_default" class="size-4 rounded-xs border-border-strong accent-accent-600">
+                                                {{ __('admin.ui.option_default') }}
+                                            </label>
+                                            <label class="flex items-center gap-2 text-sm text-text-secondary">
+                                                <span class="size-4 shrink-0 rounded-full border border-border-strong" style="background-color: {{ preg_match('/^#[0-9A-Fa-f]{6}$/', (string) ($option['swatch'] ?? '')) ? $option['swatch'] : 'transparent' }}"></span>
+                                                <span class="sr-only">{{ __('admin.ui.option_swatch') }}</span>
+                                                <x-input type="text" wire:model.blur="options.{{ $index }}.swatch" maxlength="7" class="w-28 font-mono" :error="$errors->has('options.'.$index.'.swatch')" :placeholder="__('admin.ui.option_swatch')" aria-label="{{ __('admin.ui.option_swatch') }}" />
+                                            </label>
+                                        </div>
                                     </div>
                                     <x-menu :title="__('admin.ui.option_n', ['n' => $index + 1])" :label="__('admin.ui.option_actions')">
                                         <x-menu.item icon="arrow-up" wire:click="moveOption('{{ $option['key'] }}', 'up')" :disabled="$loop->first" :reason="__('admin.ui.already_first')">{{ __('admin.ui.move_up') }}</x-menu.item>

@@ -122,13 +122,13 @@ TEXT,
                 'uz' => <<<'TEXT'
 Termotransfer bosib chiqarish tarixi 1970–1980-yillarga borib taqaladi, o'shanda ishlab chiqaruvchilarga ishlab chiqarish jarayonida partiya raqamlari, sanalar, shtrix-kodlar kabi o'zgaruvchan ma'lumotlarni to'g'ridan-to'g'ri qadoq va yorliqlarga bosib chiqarishning ishonchli usuli kerak bo'lgan. Dastlabki termik bosib chiqarish usullari qizdirilganda qorayadigan issiqlikka sezgir qog'ozdan foydalangan (to'g'ridan-to'g'ri termik bosib chiqarish), ammo bunday yorliqlar quyosh nurida, issiqlikda yoki vaqt o'tishi bilan xiralashib qolardi — bu esa oylab yoki yillab o'qilishi kerak bo'lgan holatlar uchun mos kelmasdi.
 
-Bu boradagi burilish bosib chiqarish mexanizmini yorliq materialidan ajratish edi. Termik bosh belgilangan naqsh bo'yicha mayda elementlarni qizdiradi va bu issiqlik yorliqning o'zi bilan reaksiyaga kirishish o'rniga, lentadagi pigmentlangan vaks yoki rezinning yupqa qatlamini yorliq yuzasiga eritib o'tkazadi. Aynan shu termotransfer bosib chiqarish deb ataladi: lenta bo'yoqni tashiydi, yorliq esa uni faqat qabul qiladi, natijada bosma ancha chidamli bo'ladi — ishlatilgan lenta turiga qarab, chizilishga, kimyoviy moddalarga, issiqlikka va quyosh nuriga chidamli.
+Bu boradagi burilish bosib chiqarish mexanizmini yorliq materialidan ajratish edi. Termik bosh belgilangan naqsh bo'yicha mayda elementlarni qizdiradi va bu issiqlik yorliqning o'zi bilan reaksiyaga kirishish o'rniga, ribbondagi pigmentlangan vaks yoki rezinning yupqa qatlamini yorliq yuzasiga eritib o'tkazadi. Aynan shu termotransfer bosib chiqarish deb ataladi: ribbon bo'yoqni tashiydi, yorliq esa uni faqat qabul qiladi, natijada bosma ancha chidamli bo'ladi — ishlatilgan ribbon turiga qarab, chizilishga, kimyoviy moddalarga, issiqlikka va quyosh nuriga chidamli.
 
-1980–1990-yillarda shtrix-kodlash chakana savdo va logistikada standartga aylanishi bilan (UPC, keyinchalik esa GS1 standartlarining qabul qilinishi tufayli), termotransfer printerlar va lentalar shtrix-kodli yorliqlarni oldindan ko'p miqdorda bosib chiqarish o'rniga, talab bo'yicha ishlab chiqarishning asosiy usuliga aylandi. Bu omborlar, yetkazib berish kompaniyalari va chakana savdo tarmoqlariga aynan kerakli yorliqlarni, kerakli vaqtda — har bir mahsulot uchun aniq shtrix-kod, narx yoki partiya raqami bilan — bosib chiqarish imkonini berdi.
+1980–1990-yillarda shtrix-kodlash chakana savdo va logistikada standartga aylanishi bilan (UPC, keyinchalik esa GS1 standartlarining qabul qilinishi tufayli), termotransfer printerlar va ribbonlar shtrix-kodli yorliqlarni oldindan ko'p miqdorda bosib chiqarish o'rniga, talab bo'yicha ishlab chiqarishning asosiy usuliga aylandi. Bu omborlar, yetkazib berish kompaniyalari va chakana savdo tarmoqlariga aynan kerakli yorliqlarni, kerakli vaqtda — har bir mahsulot uchun aniq shtrix-kod, narx yoki partiya raqami bilan — bosib chiqarish imkonini berdi.
 
-Bugungi kunda termotransfer texnologiyasi juda ko'p sohalar uchun asos bo'lib xizmat qiladi — logistika va yetkazib berish yorliqlari, chakana savdo narx yorliqlari, farmatsevtika va sovuq zanjir markirovkasi, sanoat aktivlari uchun belgilar, sim va kabellarni belgilash — yorliq real sharoitlarda ishlatilishiga chidashi kerak bo'lgan har qanday joyda. Asosiy texnologiya (termik bosh + lenta + yorliq) o'nlab yillar davomida tub o'zgarishlarga uchramagan; rivojlangan narsa esa lentalar kimyosi (turli chidamlilik talablari uchun vaks, vaks-rezin va to'liq rezin tarkiblar), bosib chiqarish tezligi va rezolyutsiyasi hamda shtrix-kod standartlari va korporativ dasturiy ta'minot bilan integratsiya bo'ldi.
+Bugungi kunda termotransfer texnologiyasi juda ko'p sohalar uchun asos bo'lib xizmat qiladi — logistika va yetkazib berish yorliqlari, chakana savdo narx yorliqlari, farmatsevtika va sovuq zanjir markirovkasi, sanoat aktivlari uchun belgilar, sim va kabellarni belgilash — yorliq real sharoitlarda ishlatilishiga chidashi kerak bo'lgan har qanday joyda. Asosiy texnologiya (termik bosh + ribbon + yorliq) o'nlab yillar davomida tub o'zgarishlarga uchramagan; rivojlangan narsa esa ribbonlar kimyosi (turli chidamlilik talablari uchun vaks, vaks-rezin va to'liq rezin tarkiblar), bosib chiqarish tezligi va rezolyutsiyasi hamda shtrix-kod standartlari va korporativ dasturiy ta'minot bilan integratsiya bo'ldi.
 
-Ushbu tarixni tushunish nima uchun to'g'ri lentani tanlash bugun ham muhimligini tushuntiradi: lenta hamon o'sha vazifani bajaradi — yorliqqa chidamli tasvirni o'tkazish — va uning printeringizga, yorliq materialiga va ishlatilish sharoitiga mosligi ushbu yorliqning printerdan borar joyigacha "omon qolishini" belgilaydi.
+Ushbu tarixni tushunish nima uchun to'g'ri ribbonni tanlash bugun ham muhimligini tushuntiradi: ribbon hamon o'sha vazifani bajaradi — yorliqqa chidamli tasvirni o'tkazish — va uning printeringizga, yorliq materialiga va ishlatilish sharoitiga mosligi ushbu yorliqning printerdan borar joyigacha "omon qolishini" belgilaydi.
 TEXT,
             ],
         ];
@@ -150,7 +150,7 @@ TEXT,
             'excerpt' => [
                 'en' => 'The three ribbon chemistries explained — durability, cost, and which one to buy for your labels.',
                 'ru' => 'Три состава ленты, их долговечность, стоимость и какой выбрать для ваших этикеток.',
-                'uz' => 'Uchta lenta tarkibi — chidamlilik, narx va yorliqlaringiz uchun qaysi birini tanlash kerakligi.',
+                'uz' => 'Uchta ribbon tarkibi — chidamlilik, narx va yorliqlaringiz uchun qaysi birini tanlash kerakligi.',
             ],
             'body' => [
                 'en' => <<<'TEXT'
@@ -176,15 +176,15 @@ Resin-ленты полностью состоят из resin и предназ�
 Простое правило: wax — для бумажных этикеток, которые скоро выбросят; wax-resin — для бумажных этикеток, которым нужно пережить путь по цепочке поставок; resin — для синтетических этикеток на годы вперёд. Лента и материал этикетки должны быть совместимы друг с другом и с конкретным принтером — если сомневаетесь, перед заказом уточните у продавца совместимость обоих.
 TEXT,
                 'uz' => <<<'TEXT'
-Termotransfer lentalari uchta asosiy tarkibda ishlab chiqariladi va to'g'ri tanlov — yorliqning o'z vazifasini bajarib bo'lishida eng muhim omildir. Uchala tur ham bir xil vazifani bajaradi — termik bosh issiqligi ostida pigmentlangan qoplamani yorliqqa o'tkazadi, — ammo bu qoplamaning tarkibi, demak, tayyor bosmaning chidamliligi bilan farqlanadi.
+Termotransfer ribbonlari uchta asosiy tarkibda ishlab chiqariladi va to'g'ri tanlov — yorliqning o'z vazifasini bajarib bo'lishida eng muhim omildir. Uchala tur ham bir xil vazifani bajaradi — termik bosh issiqligi ostida pigmentlangan qoplamani yorliqqa o'tkazadi, — ammo bu qoplamaning tarkibi, demak, tayyor bosmaning chidamliligi bilan farqlanadi.
 
-Vaks lentalar eng arzon variant bo'lib, qoplanmagan qog'oz yorliqlarda yaxshi ishlaydi. Tasvir yengil muomala va namlikka chidamli, ammo nisbatan oson chiziladi va yoyiladi, kimyoviy moddalarga, issiqlikka va to'g'ridan-to'g'ri quyosh nuriga chidamliligi past. Vaks qisqa muddatli yorliqlar uchun to'g'ri tanlov: yetkazib berish yorliqlari, chakana savdo narx yorliqlari va bir necha kun yoki hafta ichida o'qilib, tashlab yuboriladigan boshqa yorliqlar.
+Vaks ribbonlar eng arzon variant bo'lib, qoplanmagan qog'oz yorliqlarda yaxshi ishlaydi. Tasvir yengil muomala va namlikka chidamli, ammo nisbatan oson chiziladi va yoyiladi, kimyoviy moddalarga, issiqlikka va to'g'ridan-to'g'ri quyosh nuriga chidamliligi past. Vaks qisqa muddatli yorliqlar uchun to'g'ri tanlov: yetkazib berish yorliqlari, chakana savdo narx yorliqlari va bir necha kun yoki hafta ichida o'qilib, tashlab yuboriladigan boshqa yorliqlar.
 
-Vaks-rezin lentalar vaks tarkibiga rezin qo'shadi, natijada bosma chizilish, yoyilish va yengil kimyoviy ta'sirga ancha yaxshi chidaydi, ko'pincha standart qog'oz yorliqlarda ham ishlayveradi. Bu logistika, ombor va yetkazib berish zanjirida vaks yorliqqa qaraganda uzoqroq saqlanishi kerak bo'lgan umumiy sanoat markirovkasi uchun eng ko'p qo'llaniladigan universal tanlovdir.
+Vaks-rezin ribbonlar vaks tarkibiga rezin qo'shadi, natijada bosma chizilish, yoyilish va yengil kimyoviy ta'sirga ancha yaxshi chidaydi, ko'pincha standart qog'oz yorliqlarda ham ishlayveradi. Bu logistika, ombor va yetkazib berish zanjirida vaks yorliqqa qaraganda uzoqroq saqlanishi kerak bo'lgan umumiy sanoat markirovkasi uchun eng ko'p qo'llaniladigan universal tanlovdir.
 
-Rezin lentalar to'liq rezindan iborat bo'lib, qog'oz emas, sintetik yorliq materiallari (polipropilen, poliester, vinil) uchun mo'ljallangan. Ular eng chidamli tasvirni beradi — erituvchilarga, ekstremal haroratlarga, ishqalanishga va uzoq vaqt ochiq havoda turishga chidamli. Rezin aktivlar uchun belgilar, sim va kabellarni belgilash hamda yillar davomida ochiq havoda yoki og'ir sanoat sharoitida ishlashi kerak bo'lgan har qanday yorliq uchun standartdir.
+Rezin ribbonlar to'liq rezindan iborat bo'lib, qog'oz emas, sintetik yorliq materiallari (polipropilen, poliester, vinil) uchun mo'ljallangan. Ular eng chidamli tasvirni beradi — erituvchilarga, ekstremal haroratlarga, ishqalanishga va uzoq vaqt ochiq havoda turishga chidamli. Rezin aktivlar uchun belgilar, sim va kabellarni belgilash hamda yillar davomida ochiq havoda yoki og'ir sanoat sharoitida ishlashi kerak bo'lgan har qanday yorliq uchun standartdir.
 
-Oddiy qoida: vaksni tez orada tashlab yuboriladigan qog'oz yorliqlar uchun, vaks-rezinni yetkazib berish zanjirida chidashi kerak bo'lgan qog'oz yorliqlar uchun, rezinni esa yillar davomida xizmat qilishi kerak bo'lgan sintetik yorliqlar uchun tanlang. Lenta va yorliq materiali bir-biriga hamda aniq printeringizga mos bo'lishi kerak — shubha bo'lsa, buyurtma berishdan oldin sotuvchidan ikkalasining mosligini so'rang.
+Oddiy qoida: vaksni tez orada tashlab yuboriladigan qog'oz yorliqlar uchun, vaks-rezinni yetkazib berish zanjirida chidashi kerak bo'lgan qog'oz yorliqlar uchun, rezinni esa yillar davomida xizmat qilishi kerak bo'lgan sintetik yorliqlar uchun tanlang. Ribbon va yorliq materiali bir-biriga hamda aniq printeringizga mos bo'lishi kerak — shubha bo'lsa, buyurtma berishdan oldin sotuvchidan ikkalasining mosligini so'rang.
 TEXT,
             ],
         ];
@@ -201,12 +201,12 @@ TEXT,
             'title' => [
                 'en' => 'Why Ribbon Cores Come in 1" and 1.5" Sizes',
                 'ru' => 'Почему сердечники лент бывают 1 и 1,5 дюйма',
-                'uz' => 'Nima uchun lenta yadrolari 1 va 1,5 dyuym o\'lchamda bo\'ladi',
+                'uz' => 'Nima uchun ribbon yadrolari 1 va 1,5 dyuym o\'lchamda bo\'ladi',
             ],
             'excerpt' => [
                 'en' => 'The two standard ribbon core diameters exist for a real mechanical reason — here\'s what determines which one your printer needs.',
                 'ru' => 'Два стандартных диаметра сердечника ленты существуют по реальной механической причине — вот что определяет, какой нужен вашему принтеру.',
-                'uz' => 'Lenta yadrosining ikkita standart diametri haqiqiy mexanik sabab bilan mavjud — printeringizga qaysi biri kerakligini nima belgilaydi.',
+                'uz' => 'Ribbon yadrosining ikkita standart diametri haqiqiy mexanik sabab bilan mavjud — printeringizga qaysi biri kerakligini nima belgilaydi.',
             ],
             'body' => [
                 'en' => <<<'TEXT'
@@ -228,13 +228,13 @@ TEXT,
 При заказе всегда сначала проверяйте диаметр шпинделя вашей модели принтера, а затем фильтруйте ленты именно по этому диаметру сердечника — ширину и длину можно подобрать под размер этикетки и нужный тираж печати, а вот диаметр сердечника не имеет никакой гибкости.
 TEXT,
                 'uz' => <<<'TEXT'
-Turli sotuvchilarning lentalarini solishtirgan bo'lsangiz, yadro — lenta o'ralgan karton yoki plastik naycha — ikkita keng tarqalgan ichki diametrda bo'lishini payqagansiz: 1 dyuym (25,4 mm) va 1,5 dyuym (38,1 mm). Bu brend tanlovi emas — mexanik moslik talabi, va noto'g'ri o'lchamni ishlatish lentaning printeringizning yetkazib berish yoki qabul qilish shpindeliga oddiygina o'rnatilmasligini anglatadi.
+Turli sotuvchilarning ribbonlarini solishtirgan bo'lsangiz, yadro — ribbon o'ralgan karton yoki plastik naycha — ikkita keng tarqalgan ichki diametrda bo'lishini payqagansiz: 1 dyuym (25,4 mm) va 1,5 dyuym (38,1 mm). Bu brend tanlovi emas — mexanik moslik talabi, va noto'g'ri o'lchamni ishlatish ribbonning printeringizning yetkazib berish yoki qabul qilish shpindeliga oddiygina o'rnatilmasligini anglatadi.
 
-Stol usti va ko'plab o'rta darajadagi sanoat termotransfer printerlari 1 dyuymli shpindel atrofida qurilgan — bu chakana savdo ofislari, kichik omborlar va umumiy markirovka uchun ishlatiladigan yorliq printerlarining ko'pchiligini qamrab oladi. Kattaroq sanoat printerlari, ayniqsa uzoq bosib chiqarish uchun mo'ljallangan yuqori unumdorlikdagi modellar, ko'pincha 1,5 dyuymli shpindeldan foydalanadi. Kattaroq yadro bir xil jismoniy diametrda uzunroq lenta o'rashga imkon beradi, demak — uzoq ishlab chiqarish jarayonida lentani kamroq almashtirish kerak bo'ladi, bu esa katta hajmdagi ishlarda haqiqiy samaradorlik beradi.
+Stol usti va ko'plab o'rta darajadagi sanoat termotransfer printerlari 1 dyuymli shpindel atrofida qurilgan — bu chakana savdo ofislari, kichik omborlar va umumiy markirovka uchun ishlatiladigan yorliq printerlarining ko'pchiligini qamrab oladi. Kattaroq sanoat printerlari, ayniqsa uzoq bosib chiqarish uchun mo'ljallangan yuqori unumdorlikdagi modellar, ko'pincha 1,5 dyuymli shpindeldan foydalanadi. Kattaroq yadro bir xil jismoniy diametrda uzunroq ribbon o'rashga imkon beradi, demak — uzoq ishlab chiqarish jarayonida ribbonni kamroq almashtirish kerak bo'ladi, bu esa katta hajmdagi ishlarda haqiqiy samaradorlik beradi.
 
-Yadro o'lchami lentaning kengligi yoki uzunligidan mutlaqo mustaqil: 1 dyuymli yadroli lenta ham, 1,5 dyuymli yadroli lenta ham 110 mm kenglikda va 300 m uzunlikda bo'lishi mumkin — yadro diametri faqat lenta qaysi printerga jismoniy jihatdan mos kelishini belgilaydi, nima bosib chiqarishini emas. Ba'zi printerlar 1 dyuymli yadroli lentani 1,5 dyuym uchun mo'ljallangan printerda ishlatishga imkon beruvchi adapter bilan birga keladi, ammo bu universal emas va printer qo'llanmasi yoki sotuvchining moslik bo'yicha izohlarisiz buni taxmin qilmaslik kerak.
+Yadro o'lchami ribbonning kengligi yoki uzunligidan mutlaqo mustaqil: 1 dyuymli yadroli ribbon ham, 1,5 dyuymli yadroli ribbon ham 110 mm kenglikda va 300 m uzunlikda bo'lishi mumkin — yadro diametri faqat ribbon qaysi printerga jismoniy jihatdan mos kelishini belgilaydi, nima bosib chiqarishini emas. Ba'zi printerlar 1 dyuymli yadroli ribbonni 1,5 dyuym uchun mo'ljallangan printerda ishlatishga imkon beruvchi adapter bilan birga keladi, ammo bu universal emas va printer qo'llanmasi yoki sotuvchining moslik bo'yicha izohlarisiz buni taxmin qilmaslik kerak.
 
-Buyurtma berishda avval printer modelingizning shpindel o'lchamini tekshiring, so'ngra aynan shu yadro diametriga ega lentalarni filtrlang — kenglik va uzunlikni yorliq o'lchamingiz va kerakli bosib chiqarish hajmiga moslab o'zgartirish mumkin, ammo yadro o'lchamida hech qanday moslashuvchanlik yo'q.
+Buyurtma berishda avval printer modelingizning shpindel o'lchamini tekshiring, so'ngra aynan shu yadro diametriga ega ribbonlarni filtrlang — kenglik va uzunlikni yorliq o'lchamingiz va kerakli bosib chiqarish hajmiga moslab o'zgartirish mumkin, ammo yadro o'lchamida hech qanday moslashuvchanlik yo'q.
 TEXT,
             ],
         ];
@@ -251,7 +251,7 @@ TEXT,
             'title' => [
                 'en' => 'Matching Ribbon Width, Length, and Core to Your Printer',
                 'ru' => 'Как подобрать ширину, длину и сердечник ленты под принтер',
-                'uz' => 'Lenta kengligi, uzunligi va yadrosini printeringizga moslashtirish',
+                'uz' => 'Ribbon kengligi, uzunligi va yadrosini printeringizga moslashtirish',
             ],
             'excerpt' => [
                 'en' => 'The three ribbon dimensions that must fit your printer and label — and what goes wrong when they don\'t.',
@@ -282,15 +282,15 @@ TEXT,
 При заказе у нового продавца самый надёжный подход — сверить точную ширину, длину и диаметр сердечника ленты, которая уже точно работает в вашем принтере, и сравнивать все три параметра при выборе среди предложений — а не только цену.
 TEXT,
                 'uz' => <<<'TEXT'
-Lenta tarkibidan tashqari, uchta fizik o'lcham lentaning printeringizda haqiqatan ishlashini belgilaydi: kengligi, uzunligi va yadro diametri. Ulardan birortasida xato qilish — kichik noqulaylik emas, haqiqiy muammo.
+Ribbon tarkibidan tashqari, uchta fizik o'lcham ribbonning printeringizda haqiqatan ishlashini belgilaydi: kengligi, uzunligi va yadro diametri. Ulardan birortasida xato qilish — kichik noqulaylik emas, haqiqiy muammo.
 
-Lenta kengligi yorliq kengligiga teng yoki undan sal kattaroq bo'lishi kerak. Juda tor lenta yorliq chetlarida bosilmagan joylarni qoldiradi. Yorliqdan sezilarli darajada kengroq lenta esa har bir bosib chiqarishda behuda sarflanadi (demak, pul ham) — chunki ishlatilmagan kenglik ham bosilgan qism bilan bir xil tezlikda sarflanadi; lenta kengligining qancha qismi ishlatilishidan qat'i nazar, bosib chiqarilgan uzunlik bo'yicha sarflanadi.
+Ribbon kengligi yorliq kengligiga teng yoki undan sal kattaroq bo'lishi kerak. Juda tor ribbon yorliq chetlarida bosilmagan joylarni qoldiradi. Yorliqdan sezilarli darajada kengroq ribbon esa har bir bosib chiqarishda behuda sarflanadi (demak, pul ham) — chunki ishlatilmagan kenglik ham bosilgan qism bilan bir xil tezlikda sarflanadi; ribbon kengligining qancha qismi ishlatilishidan qat'i nazar, bosib chiqarilgan uzunlik bo'yicha sarflanadi.
 
-Lenta uzunligi lentani almashtirishdan oldin necha dona yorliq bosib chiqarish mumkinligini belgilaydi va printeringizning maksimal lenta rulon diametriga mos bo'lishi kerak — ingichka yadrodagi uzunroq lenta kattaroq tashqi diametrni egallaydi, va agar u printerning lenta bo'limiga sig'masa, qopqoq oddiygina yopilmaydi yoki lenta erkin aylanmaydi. Sotuvchilar har bir lenta uchun ham kengligini, ham uzunligini ko'rsatadi; ikkalasini ham faqat yorliq o'lchamiga emas, printer spetsifikatsiyasiga solishtiring.
+Ribbon uzunligi ribbonni almashtirishdan oldin necha dona yorliq bosib chiqarish mumkinligini belgilaydi va printeringizning maksimal ribbon rulon diametriga mos bo'lishi kerak — ingichka yadrodagi uzunroq ribbon kattaroq tashqi diametrni egallaydi, va agar u printerning ribbon bo'limiga sig'masa, qopqoq oddiygina yopilmaydi yoki ribbon erkin aylanmaydi. Sotuvchilar har bir ribbon uchun ham kengligini, ham uzunligini ko'rsatadi; ikkalasini ham faqat yorliq o'lchamiga emas, printer spetsifikatsiyasiga solishtiring.
 
 Yadro diametri, 1 va 1,5 dyuymli yadrolar haqidagi alohida maqolada aytilganidek, hech qanday moslashuvchanlikka ega bo'lmagan qat'iy mexanik talabdir — u printeringiz shpindeliga aniq mos kelishi kerak.
 
-Yangi sotuvchidan buyurtma berishda eng ishonchli yo'l — printeringizda allaqachon ishlayotganini bilgan lentaning aniq kengligi, uzunligi va yadro diametrini tekshirish va takliflarni solishtirishda faqat narxni emas, uchalasini ham solishtirishdir.
+Yangi sotuvchidan buyurtma berishda eng ishonchli yo'l — printeringizda allaqachon ishlayotganini bilgan ribbonning aniq kengligi, uzunligi va yadro diametrini tekshirish va takliflarni solishtirishda faqat narxni emas, uchalasini ham solishtirishdir.
 TEXT,
             ],
         ];
@@ -334,13 +334,13 @@ TEXT,
 Если вы покупаете новый принтер, уточните, поддерживает ли он только прямую термопечать, только термотрансферную, или оба режима (многие промышленные модели поддерживают оба, с механизмом подачи ленты, который просто не заправляют для прямой термопечати). Если у вас уже есть принтер и вы не уверены, какого он типа, проверьте, есть ли у него видимая катушка для ленты — если её нет, это прямая термопечать, и заказ ленты для него будет напрасной покупкой.
 TEXT,
                 'uz' => <<<'TEXT'
-To'g'ridan-to'g'ri termik va termotransfer printerlar deyarli bir xil ko'rinishi mumkin va ikkalasi ham shtrix-kodli yorliqlarni bosib chiqaradi, shuning uchun xaridorlar ba'zan lentani umuman ishlatmaydigan printer uchun lenta buyurtma qilib qo'yishadi. Farq tubdan: to'g'ridan-to'g'ri termik printerlarda lenta yo'q — yorliq qog'ozining o'zi termik bosh qizdirganda qorayadigan qilib kimyoviy ishlangan. Termotransfer printerlar esa lentadan foydalanadi, u alohida, ishlanmagan yorliqqa o'tkaziladigan bo'yoqni tashiydi.
+To'g'ridan-to'g'ri termik va termotransfer printerlar deyarli bir xil ko'rinishi mumkin va ikkalasi ham shtrix-kodli yorliqlarni bosib chiqaradi, shuning uchun xaridorlar ba'zan ribbonni umuman ishlatmaydigan printer uchun ribbon buyurtma qilib qo'yishadi. Farq tubdan: to'g'ridan-to'g'ri termik printerlarda ribbon yo'q — yorliq qog'ozining o'zi termik bosh qizdirganda qorayadigan qilib kimyoviy ishlangan. Termotransfer printerlar esa ribbondan foydalanadi, u alohida, ishlanmagan yorliqqa o'tkaziladigan bo'yoqni tashiydi.
 
-To'g'ridan-to'g'ri termik bosib chiqarish har bir yorliq uchun sodda va arzonroq — lenta sotib olish va almashtirish shart emas, — ammo bosma vaqt o'tishi bilan, ayniqsa issiqlik yoki quyosh nuriga chidashi bilan, xiralashadi, chunki tasvirni yaratgan xuddi shu kimyoviy reaksiya keyingi issiqlikka ham javob berishda davom etishi mumkin. Bu to'g'ridan-to'g'ri termik bosib chiqarishni qisqa muddatli yorliqlar uchun yaxshi tanlov qiladi: bir marta skanerlanib tashlab yuboriladigan yetkazib berish yorliqlari, cheklar va kunlar yoki haftalar davomida foydali bo'ladigan boshqa hujjatlar.
+To'g'ridan-to'g'ri termik bosib chiqarish har bir yorliq uchun sodda va arzonroq — ribbon sotib olish va almashtirish shart emas, — ammo bosma vaqt o'tishi bilan, ayniqsa issiqlik yoki quyosh nuriga chidashi bilan, xiralashadi, chunki tasvirni yaratgan xuddi shu kimyoviy reaksiya keyingi issiqlikka ham javob berishda davom etishi mumkin. Bu to'g'ridan-to'g'ri termik bosib chiqarishni qisqa muddatli yorliqlar uchun yaxshi tanlov qiladi: bir marta skanerlanib tashlab yuboriladigan yetkazib berish yorliqlari, cheklar va kunlar yoki haftalar davomida foydali bo'ladigan boshqa hujjatlar.
 
-Yorliq materialiga mos lenta bilan termotransfer bosib chiqarish, lenta tarkibiga qarab, oylar yoki yillar davom etadigan bosmani beradi va issiqlik hamda yorug'likdan xiralashishga ancha yaxshi chidaydi. Bu uni uzoq vaqt o'qilishi kerak bo'lgan yorliqlar uchun to'g'ri tanlov qiladi: javondagi mahsulot yorliqlari, aktiv belgilari, muvofiqlik yorliqlari yoki o'qilishidan oldin uzoq vaqt saqlanadigan har qanday narsa.
+Yorliq materialiga mos ribbon bilan termotransfer bosib chiqarish, ribbon tarkibiga qarab, oylar yoki yillar davom etadigan bosmani beradi va issiqlik hamda yorug'likdan xiralashishga ancha yaxshi chidaydi. Bu uni uzoq vaqt o'qilishi kerak bo'lgan yorliqlar uchun to'g'ri tanlov qiladi: javondagi mahsulot yorliqlari, aktiv belgilari, muvofiqlik yorliqlari yoki o'qilishidan oldin uzoq vaqt saqlanadigan har qanday narsa.
 
-Agar yangi printer sotib olayotgan bo'lsangiz, u faqat to'g'ridan-to'g'ri termik, faqat termotransfer yoki ikkalasini ham qo'llab-quvvatlaydimi (ko'plab sanoat modellari ikkalasini ham qo'llab-quvvatlaydi, lenta ta'minoti mexanizmi bilan, uni to'g'ridan-to'g'ri termik bosib chiqarish uchun shunchaki yuklamaysiz), tekshiring. Agar printeringiz allaqachon bo'lsa va uning qaysi turga tegishli ekanligiga ishonchingiz komil bo'lmasa, unda ko'rinib turgan lenta g'altagi bor-yo'qligini tekshiring — agar yo'q bo'lsa, bu to'g'ridan-to'g'ri termik, va unga lenta buyurtma qilish behuda xarajat bo'ladi.
+Agar yangi printer sotib olayotgan bo'lsangiz, u faqat to'g'ridan-to'g'ri termik, faqat termotransfer yoki ikkalasini ham qo'llab-quvvatlaydimi (ko'plab sanoat modellari ikkalasini ham qo'llab-quvvatlaydi, ribbon ta'minoti mexanizmi bilan, uni to'g'ridan-to'g'ri termik bosib chiqarish uchun shunchaki yuklamaysiz), tekshiring. Agar printeringiz allaqachon bo'lsa va uning qaysi turga tegishli ekanligiga ishonchingiz komil bo'lmasa, unda ko'rinib turgan ribbon g'altagi bor-yo'qligini tekshiring — agar yo'q bo'lsa, bu to'g'ridan-to'g'ri termik, va unga ribbon buyurtma qilish behuda xarajat bo'ladi.
 TEXT,
             ],
         ];
@@ -357,12 +357,12 @@ TEXT,
             'title' => [
                 'en' => 'Inside-Wound vs. Outside-Wound Ribbons: Why It Matters',
                 'ru' => 'Намотка ленты внутрь и наружу: почему это важно',
-                'uz' => 'Lentaning ichkariga va tashqariga o\'ralishi: nima uchun bu muhim',
+                'uz' => 'Ribbonning ichkariga va tashqariga o\'ralishi: nima uchun bu muhim',
             ],
             'excerpt' => [
                 'en' => 'A ribbon that looks identical to the one you always order can still be wrong — because of which side the coating faces.',
                 'ru' => 'Лента, внешне идентичная той, что вы всегда заказываете, всё же может не подойти — из-за того, в какую сторону обращено покрытие.',
-                'uz' => 'Doim buyurtma qiladigan lentangizga tashqi ko\'rinishi bir xil lenta ham mos kelmasligi mumkin — qoplama qaysi tomonga qaraganiga bog\'liq.',
+                'uz' => 'Doim buyurtma qiladigan ribboningizga tashqi ko\'rinishi bir xil ribbon ham mos kelmasligi mumkin — qoplama qaysi tomonga qaraganiga bog\'liq.',
             ],
             'body' => [
                 'en' => <<<'TEXT'
@@ -384,13 +384,13 @@ TEXT,
 Заказывая ленту для принтера, для которого вы раньше ленты не покупали, проверяйте направление намотки наряду с шириной, длиной и диаметром сердечника — продавцы указывают эту характеристику именно по этой причине, и её стоит уточнить, даже если всё остальное в объявлении выглядит точным совпадением с тем, что вы использовали раньше.
 TEXT,
                 'uz' => <<<'TEXT'
-Kenglik, uzunlik va yadro diametridan tashqari, xaridorlarni adashtiradigan yana bir moslik detali bor: lentaning o'ralish yo'nalishi. Lentaning bo'yoq qoplamasi rulonga nisbatan ichkariga ("ichkariga o'ralgan") yoki tashqariga ("tashqariga o'ralgan") qaragan bo'lishi mumkin. Ikkala turi ham keng tarqalgan, va printerlar ulardan faqat bittasiga mo'ljallangan — ikkalasiga emas.
+Kenglik, uzunlik va yadro diametridan tashqari, xaridorlarni adashtiradigan yana bir moslik detali bor: ribbonning o'ralish yo'nalishi. Ribbonning bo'yoq qoplamasi rulonga nisbatan ichkariga ("ichkariga o'ralgan") yoki tashqariga ("tashqariga o'ralgan") qaragan bo'lishi mumkin. Ikkala turi ham keng tarqalgan, va printerlar ulardan faqat bittasiga mo'ljallangan — ikkalasiga emas.
 
-O'ralish yo'nalishi lentani printerga qanday o'tkazish kerakligini belgilaydi, shunda qoplangan tomon bosib chiqarish nuqtasida yorliq bilan haqiqatan aloqa qiladi. Noto'g'ri o'ralish yo'nalishiga ega lentani boshqa yo'nalishga mo'ljallangan printerga yuklasangiz, yoki hech narsa bosilmaydi, yoki termik bosh to'g'ridan-to'g'ri lentaning qoplanmagan orqa tomoniga ishqalanadi, bu esa vaqt o'tishi bilan termik boshni shikastlashi mumkin — arzon lenta tufayli qimmatga tushadigan xato.
+O'ralish yo'nalishi ribbonni printerga qanday o'tkazish kerakligini belgilaydi, shunda qoplangan tomon bosib chiqarish nuqtasida yorliq bilan haqiqatan aloqa qiladi. Noto'g'ri o'ralish yo'nalishiga ega ribbonni boshqa yo'nalishga mo'ljallangan printerga yuklasangiz, yoki hech narsa bosilmaydi, yoki termik bosh to'g'ridan-to'g'ri ribbonning qoplanmagan orqa tomoniga ishqalanadi, bu esa vaqt o'tishi bilan termik boshni shikastlashi mumkin — arzon ribbon tufayli qimmatga tushadigan xato.
 
 Printerning talab qiladigan o'ralish yo'nalishini uning o'lchami, brendi yoki narxidan taxmin qilishning ishonchli usuli yo'q — bu ishlab chiqaruvchi tomonidan o'sha model uchun belgilangan spetsifikatsiya bo'lib, u o'zgarmaydi. Printer qo'llanmasida bu aniq ko'rsatiladi, odatda "qoplama ichkarida" yoki "qoplama tashqarida" tarzida, va ko'pchilik ishlab chiqaruvchilar butun mahsulot liniyasi bo'ylab bitta konventsiyaga amal qiladi, ammo istisnolar ham bor.
 
-Ilgari lenta sotib olmagan printeringiz uchun lenta buyurtma qilayotganda, kenglik, uzunlik va yadro o'lchami bilan bir qatorda o'ralish yo'nalishini ham tekshiring — sotuvchilar aynan shu sababdan bu xususiyatni ko'rsatishadi, va e'londagi boshqa hamma narsa ilgari ishlatganingiz bilan aniq mos kelayotgandek tuyulsa ham, buni tasdiqlash kerak.
+Ilgari ribbon sotib olmagan printeringiz uchun ribbon buyurtma qilayotganda, kenglik, uzunlik va yadro o'lchami bilan bir qatorda o'ralish yo'nalishini ham tekshiring — sotuvchilar aynan shu sababdan bu xususiyatni ko'rsatishadi, va e'londagi boshqa hamma narsa ilgari ishlatganingiz bilan aniq mos kelayotgandek tuyulsa ham, buni tasdiqlash kerak.
 TEXT,
             ],
         ];
@@ -524,7 +524,7 @@ TEXT,
             'excerpt' => [
                 'en' => 'The label stock matters as much as the ribbon — here\'s which material fits which environment.',
                 'ru' => 'Материал этикетки важен не меньше ленты — какой материал подходит для какой среды.',
-                'uz' => 'Yorliq materiali lenta kabi muhim — qaysi material qaysi muhitga mos keladi.',
+                'uz' => 'Yorliq materiali ribbon kabi muhim — qaysi material qaysi muhitga mos keladi.',
             ],
             'body' => [
                 'en' => <<<'TEXT'
@@ -550,15 +550,15 @@ TEXT,
 При выборе материала этикетки отталкивайтесь от реальной среды, где она будет использоваться (в помещении/на улице, сухо/влажно, короткий/долгий срок службы, условия обращения), а не от самого дешёвого варианта, а затем подбирайте состав ленты, рассчитанный именно на этот материал — продавцы указывают совместимость и ленты, и этикетки, и правильное сопоставление с первого раза избавляет от повторных заказов и напрасно потраченного материала.
 TEXT,
                 'uz' => <<<'TEXT'
-Lenta tarkibiga ko'proq e'tibor qaratiladi, ammo yorliqning o'z materiali bosmaning qancha yashashida xuddi shunchalik muhim — va ularni birgalikda tanlash kerak, chunki har bir lenta har bir yorliq materialida ishlayvermaydi.
+Ribbon tarkibiga ko'proq e'tibor qaratiladi, ammo yorliqning o'z materiali bosmaning qancha yashashida xuddi shunchalik muhim — va ularni birgalikda tanlash kerak, chunki har bir ribbon har bir yorliq materialida ishlayvermaydi.
 
-Qog'oz yorliqlar eng keng tarqalgan va eng arzon variant bo'lib, xona ichida foydalanish, qisqa-o'rta muddatli saqlash va namlik, kimyoviy moddalar yoki ishqalanish ta'siri bo'lmagan holatlar uchun mos keladi. Qoplanmagan qog'oz vaks lentalar bilan yaxshi mos keladi; qoplangan ("yarim yaltiroq") qog'oz esa odatda bosmani to'g'ri ushlab turish uchun kamida vaks-rezin lentani talab qiladi.
+Qog'oz yorliqlar eng keng tarqalgan va eng arzon variant bo'lib, xona ichida foydalanish, qisqa-o'rta muddatli saqlash va namlik, kimyoviy moddalar yoki ishqalanish ta'siri bo'lmagan holatlar uchun mos keladi. Qoplanmagan qog'oz vaks ribbonlar bilan yaxshi mos keladi; qoplangan ("yarim yaltiroq") qog'oz esa odatda bosmani to'g'ri ushlab turish uchun kamida vaks-rezin ribbonni talab qiladi.
 
-Polipropilen (PP) yorliqlar — namlik, yirtilish va ko'plab kimyoviy moddalarga chidamli, boshqa sintetikalarga nisbatan nisbatan arzon bo'lgan sintetik plyonka. Ular ho'l bo'lishi yoki qo'pol muomala qilinishi mumkin bo'lgan mahsulotlar uchun keng tarqalgan tanlov — ochiq havodagi chakana savdo vitrinalari, kosmetika va shaxsiy gigiena mahsulotlari, bochka yoki konteynerlarni belgilash. Polipropilen rezin yoki yuqori sifatli vaks-rezin lentani talab qiladi; standart vaks sintetik yuzaga to'g'ri yopishmaydi.
+Polipropilen (PP) yorliqlar — namlik, yirtilish va ko'plab kimyoviy moddalarga chidamli, boshqa sintetikalarga nisbatan nisbatan arzon bo'lgan sintetik plyonka. Ular ho'l bo'lishi yoki qo'pol muomala qilinishi mumkin bo'lgan mahsulotlar uchun keng tarqalgan tanlov — ochiq havodagi chakana savdo vitrinalari, kosmetika va shaxsiy gigiena mahsulotlari, bochka yoki konteynerlarni belgilash. Polipropilen rezin yoki yuqori sifatli vaks-rezin ribbonni talab qiladi; standart vaks sintetik yuzaga to'g'ri yopishmaydi.
 
-Poliester (PET) yorliqlar eng chidamli keng tarqalgan variant bo'lib, ekstremal haroratlarga, UB nurlanishiga, kimyoviy moddalarga va ishqalanishga chidamli, bu ularni aktiv belgilari, muvofiqlik va xavfsizlik yorliqlari hamda yillar davomida ochiq havoda yoki sanoat sharoitida xizmat qilishi kerak bo'lgan har qanday narsa uchun standart qiladi. Poliester rezin lentani talab qiladi — bundan kam narsa bu materialda chidamli yopishishni bermaydi.
+Poliester (PET) yorliqlar eng chidamli keng tarqalgan variant bo'lib, ekstremal haroratlarga, UB nurlanishiga, kimyoviy moddalarga va ishqalanishga chidamli, bu ularni aktiv belgilari, muvofiqlik va xavfsizlik yorliqlari hamda yillar davomida ochiq havoda yoki sanoat sharoitida xizmat qilishi kerak bo'lgan har qanday narsa uchun standart qiladi. Poliester rezin ribbonni talab qiladi — bundan kam narsa bu materialda chidamli yopishishni bermaydi.
 
-Yorliq materialini tanlashda eng arzon variantdan emas, yorliq haqiqatan foydalaniladigan muhitdan (xona ichi/tashqarisi, quruq/nam, qisqa/uzoq muddat, muomala sharoitlari) boshlang, so'ngra aynan shu material uchun mo'ljallangan lenta tarkibini tanlang — sotuvchilar ham lenta, ham yorliq mosligini ko'rsatadi, va ularni birinchi martadan to'g'ri moslashtirish qayta buyurtma berish va behuda sarflangan materialdan saqlaydi.
+Yorliq materialini tanlashda eng arzon variantdan emas, yorliq haqiqatan foydalaniladigan muhitdan (xona ichi/tashqarisi, quruq/nam, qisqa/uzoq muddat, muomala sharoitlari) boshlang, so'ngra aynan shu material uchun mo'ljallangan ribbon tarkibini tanlang — sotuvchilar ham ribbon, ham yorliq mosligini ko'rsatadi, va ularni birinchi martadan to'g'ri moslashtirish qayta buyurtma berish va behuda sarflangan materialdan saqlaydi.
 TEXT,
             ],
         ];

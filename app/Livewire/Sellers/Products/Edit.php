@@ -293,11 +293,20 @@ class Edit extends Component
 
         foreach ($this->product->category->parameters as $parameter) {
             $key = "parameterValues.{$parameter->id}";
+
+            // Depends on another answer that isn't given: hidden in the form, never stored.
+            if (! $parameter->appliesTo($this->product->category->parameters, $this->parameterValues)) {
+                $this->parameterValues[$parameter->id] = $parameter->type === 'select_multiple' ? [] : null;
+                $rules[$key] = ['nullable'];
+
+                continue;
+            }
+
             $requiredRule = $parameter->is_required ? 'required' : 'nullable';
 
             $rules[$key] = match ($parameter->type) {
                 'text' => [$requiredRule, 'string', 'max:255'],
-                'number' => [$requiredRule, 'numeric'],
+                'number' => array_values(array_filter([$requiredRule, 'numeric', $parameter->min_value !== null ? 'min:'.($parameter->min_value + 0) : null])),
                 'select_single' => [
                     $requiredRule,
                     Rule::exists('category_parameter_options', 'id')->where('category_parameter_id', $parameter->id),

@@ -222,8 +222,11 @@ class Create extends Component
         $this->parameterValues = [];
         $this->resetErrorBag();
 
+        // A new product starts with the defaults the admin set per parameter
+        // (new products only: the edit page never applies them).
         foreach ($this->selectedCategory?->parameters ?? [] as $parameter) {
-            $this->parameterValues[$parameter->id] = $parameter->type === 'select_multiple' ? [] : null;
+            $this->parameterValues[$parameter->id] = $parameter->defaultFormValue()
+                ?? ($parameter->type === 'select_multiple' ? [] : null);
         }
     }
 
@@ -273,11 +276,20 @@ class Create extends Component
 
         foreach ($category->parameters as $parameter) {
             $key = "parameterValues.{$parameter->id}";
+
+            // Depends on another answer that isn't given: hidden in the form, never stored.
+            if (! $parameter->appliesTo($category->parameters, $this->parameterValues)) {
+                $this->parameterValues[$parameter->id] = $parameter->type === 'select_multiple' ? [] : null;
+                $rules[$key] = ['nullable'];
+
+                continue;
+            }
+
             $requiredRule = $parameter->is_required ? 'required' : 'nullable';
 
             $rules[$key] = match ($parameter->type) {
                 'text' => [$requiredRule, 'string', 'max:255'],
-                'number' => [$requiredRule, 'numeric'],
+                'number' => array_values(array_filter([$requiredRule, 'numeric', $parameter->min_value !== null ? 'min:'.($parameter->min_value + 0) : null])),
                 'select_single' => [
                     $requiredRule,
                     Rule::exists('category_parameter_options', 'id')->where('category_parameter_id', $parameter->id),

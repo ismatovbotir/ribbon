@@ -27,7 +27,7 @@ class BotAnswerSeeder extends Seeder
         if ($guide && empty($answers['ink-side']->buttons)) {
             $answers['ink-side']->update(['buttons' => [
                 $this->button('article', (string) $guide->id, ['uz' => "Qo'llanmani o'qish", 'ru' => 'Читать руководство', 'en' => 'Read the guide']),
-                $this->button('finder', '', ['uz' => 'Lenta tanlash', 'ru' => 'Подобрать ленту', 'en' => 'Find a ribbon']),
+                $this->button('finder', '', ['uz' => 'Ribbon tanlash', 'ru' => 'Подобрать ленту', 'en' => 'Find a ribbon']),
             ]]);
         }
 
@@ -125,7 +125,7 @@ class BotAnswerSeeder extends Seeder
             'ink-side' => [
                 'name' => 'Ink In / Ink Out',
                 'reply' => [
-                    'uz' => "Ink In — bo'yoq lentaning ichki tomonida, Ink Out — tashqi tomonida. Qaysi biri kerakligini printer belgilaydi: modelingiz qo'llanmasini tekshiring. Tez tekshirish: yopishqoq qog'ozni rulonning tashqi tomoniga bosing. Bo'yoq qolsa, bu Ink Out.",
+                    'uz' => "Ink In — bo'yoq ribbonning ichki tomonida, Ink Out — tashqi tomonida. Qaysi biri kerakligini printer belgilaydi: modelingiz qo'llanmasini tekshiring. Tez tekshirish: yopishqoq qog'ozni rulonning tashqi tomoniga bosing. Bo'yoq qolsa, bu Ink Out.",
                     'ru' => 'Ink In — краска на внутренней стороне ленты, Ink Out — на наружной. Какая нужна, определяет принтер: проверьте руководство к своей модели. Быстрая проверка: прижмите наклейку к внешней стороне рулона. Если осталась краска, это Ink Out.',
                     'en' => 'Ink In means the ink is on the inside of the ribbon, Ink Out on the outside. Your printer decides which one you need, so check its manual. Quick test: press a sticky label against the outside of the roll. If ink comes off, it is Ink Out.',
                 ],
@@ -139,7 +139,7 @@ class BotAnswerSeeder extends Seeder
             'become-seller' => [
                 'name' => 'Become a seller',
                 'reply' => [
-                    'uz' => "O'zbekistonlik sotuvchilar Ribbon'da mahsulot joylashtirishi mumkin. Termotransfer lentalar bepul joylashtiriladi, boshqa kategoriyalar uchun oylik obuna kerak. Ariza qoldiring: biz STIRni tekshirib, siz bilan bog'lanamiz.",
+                    'uz' => "O'zbekistonlik sotuvchilar Ribbon'da mahsulot joylashtirishi mumkin. Termotransfer ribbonlar bepul joylashtiriladi, boshqa kategoriyalar uchun oylik obuna kerak. Ariza qoldiring: biz STIRni tekshirib, siz bilan bog'lanamiz.",
                     'ru' => 'Продавцы из Узбекистана могут размещать товары на Ribbon. Термотрансферные ленты размещаются бесплатно, для других категорий нужна ежемесячная подписка. Оставьте заявку: мы проверим ИНН и свяжемся с вами.',
                     'en' => 'Sellers from Uzbekistan can list products on Ribbon. Thermal transfer ribbons are free to list; other categories need a monthly subscription. Apply and we will check your tax ID and contact you.',
                 ],

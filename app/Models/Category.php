@@ -102,7 +102,14 @@ class Category extends Model
         });
     }
 
+    /** The parameters sellers fill and buyers see. */
     public function parameters(): HasMany
+    {
+        return $this->hasMany(CategoryParameter::class)->where('is_active', true)->orderBy('sort_order');
+    }
+
+    /** Admin only: also the parameters removed from forms (is_active = false). */
+    public function allParameters(): HasMany
     {
         return $this->hasMany(CategoryParameter::class)->orderBy('sort_order');
     }

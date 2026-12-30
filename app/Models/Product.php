@@ -315,7 +315,7 @@ class Product extends Model
         }
 
         $values = $this->parameterValues
-            ->filter(fn (ProductParameterValue $value) => $value->categoryParameter !== null)
+            ->filter(fn (ProductParameterValue $value) => $value->categoryParameter?->is_active)
             ->sortBy(fn (ProductParameterValue $value) => $value->categoryParameter->sort_order);
 
         $ribbonWidth = $values->first(fn (ProductParameterValue $value) => $value->categoryParameter->code === CategoryParameter::CODE_RIBBON_WIDTH)?->value_number;

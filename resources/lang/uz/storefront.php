@@ -1,9 +1,9 @@
 <?php
 
 return [
-    'product_detail.fits_labels_heading' => 'Ushbu lentaga mos yorliqlar',
-    'product_detail.fits_ribbons_heading' => 'Ushbu yorliqqa mos lentalar',
-    'product_detail.fits_note' => 'Lenta turi, yorliq materiali va kengligi bo‘yicha, Ribbon mutaxassislari qoidalari asosida tanlangan.',
+    'product_detail.fits_labels_heading' => 'Ushbu ribbonga mos yorliqlar',
+    'product_detail.fits_ribbons_heading' => 'Ushbu yorliqqa mos ribbonlar',
+    'product_detail.fits_note' => 'Ribbon turi, yorliq materiali va kengligi bo‘yicha, Ribbon mutaxassislari qoidalari asosida tanlangan.',
 
     // ---- Header / shell ----
     'nav.brand' => 'Ribbon',
@@ -21,7 +21,7 @@ return [
     'nav.no_categories' => "Hozircha kategoriyalar yo'q.",
 
     // ---- Footer ----
-    'footer.tagline' => 'Avto-ID pechat lentalari, printerlari, skanerlari va aksessuarlari uchun B2B marketpleys.',
+    'footer.tagline' => 'Avto-ID pechat ribbonlari, printerlari, skanerlari va aksessuarlari uchun B2B marketpleys.',
     'footer.catalog_heading' => 'Katalog',
     'footer.sellers_heading' => 'Sotuvchilar uchun',
     'footer.contact_heading' => 'Aloqa',
@@ -30,8 +30,8 @@ return [
 
     // ---- SEO (meta title/description — distinct from the visible
     // home.h1/home.intro/catalog.intro_* copy above) ----
-    'seo.home_title' => 'Termotransfer lentalar, TT printerlar va skanerlar — B2B marketpleys',
-    'seo.home_description' => "Ribbon — termotransfer lentalar (wax, wax-resin, resin), yorliq printerlari, shtrix-kod skanerlari va PDA qurilmalarini tasdiqlangan sotuvchilardan ulgurji narxda taklif qiluvchi B2B marketpleys. Vitrina narxlarini solishtiring va telefon orqali tijorat taklifini so'rang — ro'yxatdan o'tish shart emas.",
+    'seo.home_title' => 'Termotransfer ribbonlar, TT printerlar va skanerlar — B2B marketpleys',
+    'seo.home_description' => "Ribbon — termotransfer ribbonlar (wax, wax-resin, resin), yorliq printerlari, shtrix-kod skanerlari va PDA qurilmalarini tasdiqlangan sotuvchilardan ulgurji narxda taklif qiluvchi B2B marketpleys. Vitrina narxlarini solishtiring va telefon orqali tijorat taklifini so'rang — ro'yxatdan o'tish shart emas.",
     'seo.catalog_title' => ':category — Ulgurji Ta\'minot',
     'seo.catalog_description_with_specs' => ":category mahsulotlarini Ribbon'da ulgurji narxda ko'ring. :specs bo'yicha filtrlang va tasdiqlangan sotuvchilarning vitrina narxlarini solishtiring — telefon orqali tijorat taklifini so'rang, ro'yxatdan o'tish shart emas.",
     'seo.catalog_description' => ":category mahsulotlarini Ribbon'da ulgurji narxda ko'ring va tasdiqlangan sotuvchilarning vitrina narxlarini solishtiring — telefon orqali tijorat taklifini so'rang, ro'yxatdan o'tish shart emas.",
@@ -41,19 +41,19 @@ return [
     'seo.search_title_with_query' => '":query" bo\'yicha qidiruv natijalari',
     'seo.search_title_empty' => 'Qidiruv',
     'seo.search_description_with_query' => 'Ribbon\'da ":query" bo\'yicha :count ta natija topildi — tasdiqlangan sotuvchilarning vitrina narxlarini solishtiring va telefon orqali tijorat taklifini so\'rang, ro\'yxatdan o\'tish shart emas.',
-    'seo.search_description_empty' => 'Ribbon marketpleysida termotransfer lentalar, TT printerlar, shtrix-kod skanerlari, PDA va boshqa avto-ID uskunalarini tasdiqlangan sotuvchilardan qidiring.',
+    'seo.search_description_empty' => 'Ribbon marketpleysida termotransfer ribbonlar, TT printerlar, shtrix-kod skanerlari, PDA va boshqa avto-ID uskunalarini tasdiqlangan sotuvchilardan qidiring.',
     'seo.page_suffix' => ' — :n-sahifa',
-    'seo.articles_title' => 'Termotransfer lentalar va avto-ID haqida maqolalar',
-    'seo.articles_description' => "Termotransfer lentalar, printerlar, shtrix-kod skanerlari va avto-ID sanoati haqida — tarix, turlari, qo'llanilishi va texnik tushuntirishlar.",
+    'seo.articles_title' => 'Termotransfer ribbonlar va avto-ID haqida maqolalar',
+    'seo.articles_description' => "Termotransfer ribbonlar, printerlar, shtrix-kod skanerlari va avto-ID sanoati haqida — tarix, turlari, qo'llanilishi va texnik tushuntirishlar.",
     'seo.article_title' => ':title',
     'catalog.breadcrumb_label' => 'Sahifa yo\'li',
     'articles.list_heading' => 'Maqolalar',
 
     // ---- Home page ----
-    'home.h1' => 'Ribbon — termotransfer lentalar, printerlar va avto-ID uskunalari uchun B2B marketpleys',
+    'home.h1' => 'Ribbon — termotransfer ribbonlar, printerlar va avto-ID uskunalari uchun B2B marketpleys',
     'ribbon_picture.caption' => 'Sxematik chizma, mahsulot fotosurati emas',
-    'home.lead' => "Termotransfer lentalar, printerlar, skanerlar va PDA — O'zbekistonning tekshirilgan sotuvchilaridan. Narxlar darhol ko'rinadi, ro'yxatdan o'tish shart emas.",
-    'home.intro' => "Ribbon — avto-ID sanoati uchun B2B marketpleys: termotransfer lentalar (vaks, vaks-rezin, rezin), termotransfer printerlar, shtrix-kod skanerlari, PDA va tegishli aksessuarlar. Sotuvchilar o'z mahsulotlarini texnik xususiyatlari va narxi bilan joylashtiradi; xaridorlar ro'yxatdan o'tmasdan butun katalogni ko'rib chiqadi va har bir mahsulot narxi hamda sotuvchisini to'g'ridan-to'g'ri e'londa ko'radi.",
+    'home.lead' => "Termotransfer ribbonlar, printerlar, skanerlar va PDA — O'zbekistonning tekshirilgan sotuvchilaridan. Narxlar darhol ko'rinadi, ro'yxatdan o'tish shart emas.",
+    'home.intro' => "Ribbon — avto-ID sanoati uchun B2B marketpleys: termotransfer ribbonlar (vaks, vaks-rezin, rezin), termotransfer printerlar, shtrix-kod skanerlari, PDA va tegishli aksessuarlar. Sotuvchilar o'z mahsulotlarini texnik xususiyatlari va narxi bilan joylashtiradi; xaridorlar ro'yxatdan o'tmasdan butun katalogni ko'rib chiqadi va har bir mahsulot narxi hamda sotuvchisini to'g'ridan-to'g'ri e'londa ko'radi.",
     'home.categories_heading' => 'Kategoriyalar bo\'yicha ko\'rish',
     'home.categories_count' => 'Hozirda :count ta kategoriya joylangan.',
     'home.tile_count' => ':count ta mahsulot',
@@ -170,7 +170,7 @@ return [
 
     // ---- Articles ----
     'articles.title' => 'Maqolalar',
-    'articles.subtitle' => "Termotransfer bosib chiqarish va avto-ID sanoati haqida tarix, lenta turlari, qo'llanilishi va texnik tushuntirishlar.",
+    'articles.subtitle' => "Termotransfer bosib chiqarish va avto-ID sanoati haqida tarix, ribbon turlari, qo'llanilishi va texnik tushuntirishlar.",
     'articles.empty_title' => "Hali maqolalar yo'q",
     'articles.empty_body' => 'Tez orada qaytib tekshiring.',
     'articles.back_to_articles' => 'Barcha maqolalar',
@@ -275,7 +275,7 @@ return [
     'footer.company_heading' => 'Kompaniya',
     'footer.legal_heading' => 'Hujjatlar',
     'seo.news_title' => 'Ribbon yangiliklari: termotransfer va avto-identifikatsiya',
-    'seo.news_description' => 'Ribbon va O\'zbekiston hamda MDHdagi termotransfer lentalar, printerlar va shtrix-kod skanerlari bozori yangiliklari.',
+    'seo.news_description' => 'Ribbon va O\'zbekiston hamda MDHdagi termotransfer ribbonlar, printerlar va shtrix-kod skanerlari bozori yangiliklari.',
     'news.title' => 'Yangiliklar',
     'news.subtitle' => 'Ribbon va avto-ID bozori yangiliklari.',
     'news.list_heading' => 'Yangiliklar ro\'yxati',

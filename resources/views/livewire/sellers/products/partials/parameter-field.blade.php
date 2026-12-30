@@ -5,17 +5,40 @@
     Caller wraps each field in its own `wire:key`.
 --}}
 @php
+    use App\Models\CategoryParameter;
+    use App\Models\CategoryParameterOption;
+
     $locale = app()->getLocale();
     $fallbackLocale = config('ribbon.locales')[0];
     $label = $parameter->name[$locale] ?? $parameter->name[$fallbackLocale] ?? '';
     $errorKey = 'parameterValues.'.$parameter->id;
     $fieldId = 'param-'.$parameter->id;
-    $isGroup = $parameter->type === 'select_multiple';
-    $hint = $parameter->code === \App\Models\CategoryParameter::CODE_RIBBON_CORE_WIDTH ? __('sellers.products.core_width_hint') : null;
+    $model = 'parameterValues.'.$parameter->id;
+    $optionLabel = fn ($option) => $option->value[$locale] ?? $option->value[$fallbackLocale] ?? '';
+    $swatchOf = fn ($option) => preg_match('/^#[0-9A-Fa-f]{6}$/', (string) $option->swatch) ? $option->swatch : null;
+
+    // How this parameter is asked: set per parameter in the admin.
+    $asButtons = $parameter->type === 'select_single' && $parameter->input_style === CategoryParameter::INPUT_BUTTONS;
+    $asColourList = $parameter->type === 'select_single' && ! $asButtons && $parameter->options->contains(fn ($option) => $swatchOf($option) !== null);
+    $isGroup = $parameter->type === 'select_multiple' || $asButtons || $asColourList;
+    $selectPlaceholder = \Illuminate\Support\Str::ucfirst(__('sellers.products.select_named', ['name' => mb_strtolower($label)]));
+
+    $isCoreWidth = $parameter->code === CategoryParameter::CODE_RIBBON_CORE_WIDTH;
+    $hint = $isCoreWidth ? __('sellers.products.core_width_hint') : null;
+    // The core is never narrower than the ribbon, so the ribbon's width is shown in the empty field.
+    $ribbonWidthId = $isCoreWidth
+        ? CategoryParameter::where('category_id', $parameter->category_id)->where('code', CategoryParameter::CODE_RIBBON_WIDTH)->value('id')
+        : null;
+    $textExample = $parameter->placeholder[$locale] ?? $parameter->placeholder[$fallbackLocale] ?? null;
+
+    // Shown only when another answer is chosen (e.g. model names only for "Specific printer models").
+    $dependsOn = $parameter->show_when_option_id
+        ? CategoryParameterOption::whereKey($parameter->show_when_option_id)->value('category_parameter_id')
+        : null;
 @endphp
 
-<div>
-    {{-- A checkbox group gets a plain heading referenced by aria-labelledby.
+<div @if ($dependsOn) x-show="String($wire.parameterValues[{{ $dependsOn }}] ?? '') === '{{ $parameter->show_when_option_id }}'" x-cloak @endif>
+    {{-- A group of controls gets a plain heading referenced by aria-labelledby.
          Single controls get a <label for>. --}}
     <{{ $isGroup ? 'p' : 'label' }} id="{{ $fieldId }}-label" @unless ($isGroup) for="{{ $fieldId }}" @endunless class="mb-1 block text-sm font-medium text-text-primary">
         {{ $label }}
@@ -28,17 +51,69 @@
     </{{ $isGroup ? 'p' : 'label' }}>
 
     @if ($parameter->type === 'text')
-        <x-input id="{{ $fieldId }}" type="text" wire:model.blur="parameterValues.{{ $parameter->id }}" :error="$errors->has($errorKey)" />
+        <x-input id="{{ $fieldId }}" type="text" wire:model.blur="{{ $model }}" :placeholder="$textExample" :error="$errors->has($errorKey)" />
     @elseif ($parameter->type === 'number')
-        <x-input id="{{ $fieldId }}" type="number" step="any" wire:model.blur="parameterValues.{{ $parameter->id }}" :error="$errors->has($errorKey)" :aria-describedby="$hint ? $fieldId.'-hint' : null" />
+        <x-input id="{{ $fieldId }}" type="number" step="any" wire:model.blur="{{ $model }}" :error="$errors->has($errorKey)"
+            :min="$parameter->min_value !== null ? $parameter->min_value + 0 : null"
+            :x-bind:placeholder="$ribbonWidthId ? '$wire.parameterValues['.$ribbonWidthId.'] || \'\'' : null"
+            :x-bind:min="$ribbonWidthId ? '$wire.parameterValues['.$ribbonWidthId.'] || null' : null"
+            :aria-describedby="$hint ? $fieldId.'-hint' : null" />
         @if ($hint)
             <p id="{{ $fieldId }}-hint" class="mt-1 text-xs text-text-muted">{{ $hint }}</p>
+        @elseif ($parameter->min_value !== null)
+            <p class="mt-1 text-xs text-text-muted">{{ __('sellers.products.min_value_hint', ['min' => $parameter->min_value + 0, 'unit' => $parameter->unit]) }}</p>
         @endif
-    @elseif ($parameter->type === 'select_single')
-        <x-select id="{{ $fieldId }}" wire:model="parameterValues.{{ $parameter->id }}" :error="$errors->has($errorKey)">
-            <option value="">{{ __('sellers.products.select_placeholder') }}</option>
+    @elseif ($asButtons)
+        {{-- Real radio inputs, drawn as buttons: all answers visible, one click. --}}
+        <div role="radiogroup" aria-labelledby="{{ $fieldId }}-label" class="flex flex-wrap gap-2">
             @foreach ($parameter->options as $option)
-                <option value="{{ $option->id }}">{{ $option->value[$locale] ?? $option->value[$fallbackLocale] ?? '' }}</option>
+                <label class="relative">
+                    <input type="radio" name="{{ $fieldId }}" value="{{ $option->id }}" wire:model="{{ $model }}" class="peer sr-only">
+                    <span @class([
+                        'flex min-h-10 cursor-pointer items-center gap-2 rounded-sm border px-3 text-sm font-medium text-text-primary',
+                        'peer-checked:border-accent-700 peer-checked:bg-accent-50 peer-checked:text-accent-800 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-700 hover:bg-surface-hover',
+                        'border-danger-500' => $errors->has($errorKey),
+                        'border-border-input' => ! $errors->has($errorKey),
+                    ])>
+                        @if ($swatchOf($option))
+                            <span class="size-3.5 shrink-0 rounded-full border border-border-strong" style="background-color: {{ $swatchOf($option) }}"></span>
+                        @endif
+                        {{ $optionLabel($option) }}
+                    </span>
+                </label>
+            @endforeach
+            @unless ($parameter->is_required)
+                <button type="button" x-show="$wire.parameterValues[{{ $parameter->id }}]" x-on:click="$wire.parameterValues[{{ $parameter->id }}] = null" class="min-h-10 px-2 text-xs text-text-secondary underline hover:text-text-primary">{{ __('sellers.products.clear_choice') }}</button>
+            @endunless
+        </div>
+    @elseif ($asColourList)
+        {{-- A list with a colour dot next to each name (a native select can't draw one). --}}
+        @php
+            $colourOptions = $parameter->options->map(fn ($option) => ['id' => (string) $option->id, 'label' => $optionLabel($option), 'swatch' => $swatchOf($option)])->values();
+        @endphp
+        <div class="relative" x-data="{ open: false, options: @js($colourOptions), get current() { return this.options.find(o => o.id === String($wire.parameterValues[{{ $parameter->id }}] ?? '')) } }" x-on:keydown.escape="open = false" x-on:click.outside="open = false">
+            <button type="button" id="{{ $fieldId }}" aria-haspopup="listbox" aria-labelledby="{{ $fieldId }}-label {{ $fieldId }}" x-bind:aria-expanded="open" x-on:click="open = ! open"
+                @class(['flex h-control w-full items-center gap-2 rounded-sm border bg-surface px-3 text-left text-sm text-text-primary', 'border-danger-500' => $errors->has($errorKey), 'border-border-input' => ! $errors->has($errorKey)])>
+                <span class="size-3.5 shrink-0 rounded-full border border-border-strong" x-show="current && current.swatch" x-bind:style="current && current.swatch ? 'background-color:' + current.swatch : ''"></span>
+                <span class="min-w-0 flex-1 truncate" x-text="current ? current.label : @js($selectPlaceholder)" x-bind:class="current ? '' : 'text-text-muted'">{{ $selectPlaceholder }}</span>
+                <span aria-hidden="true" class="text-text-secondary">▾</span>
+            </button>
+            <ul x-show="open" x-cloak role="listbox" aria-labelledby="{{ $fieldId }}-label" class="absolute z-(--z-dropdown) mt-1 max-h-72 w-full overflow-y-auto rounded-sm border border-border-strong bg-surface py-1 shadow-md">
+                <template x-for="option in options" x-bind:key="option.id">
+                    <li role="option" x-bind:aria-selected="current && current.id === option.id">
+                        <button type="button" x-on:click="$wire.parameterValues[{{ $parameter->id }}] = option.id; open = false" class="flex min-h-10 w-full items-center gap-2 px-3 text-left text-sm text-text-primary hover:bg-surface-hover" x-bind:class="current && current.id === option.id ? 'bg-accent-50 font-semibold' : ''">
+                            <span class="size-3.5 shrink-0 rounded-full border border-border-strong" x-bind:style="option.swatch ? 'background-color:' + option.swatch : 'background: repeating-linear-gradient(45deg, #fff 0 3px, #d4d4d8 3px 6px)'"></span>
+                            <span x-text="option.label"></span>
+                        </button>
+                    </li>
+                </template>
+            </ul>
+        </div>
+    @elseif ($parameter->type === 'select_single')
+        <x-select id="{{ $fieldId }}" wire:model="{{ $model }}" :error="$errors->has($errorKey)">
+            <option value="">{{ $selectPlaceholder }}</option>
+            @foreach ($parameter->options as $option)
+                <option value="{{ $option->id }}">{{ $optionLabel($option) }}</option>
             @endforeach
         </x-select>
     @elseif ($parameter->type === 'select_multiple')
@@ -48,10 +123,10 @@
                     <input
                         type="checkbox"
                         value="{{ $option->id }}"
-                        wire:model="parameterValues.{{ $parameter->id }}"
+                        wire:model="{{ $model }}"
                         class="h-4 w-4 rounded-xs border-border-strong accent-accent-600"
                     >
-                    {{ $option->value[$locale] ?? $option->value[$fallbackLocale] ?? '' }}
+                    {{ $optionLabel($option) }}
                 </label>
             @endforeach
         </div>

@@ -32,7 +32,7 @@
     // to 3 entries to keep the card compact; sorted by the category's own
     // admin-defined parameter order.
     $specEntries = $product->parameterValues
-        ->filter(fn ($value) => $value->categoryParameter !== null)
+        ->filter(fn ($value) => $value->categoryParameter?->is_active)
         ->sortBy(fn ($value) => $value->categoryParameter->sort_order)
         ->map(function ($value) use ($locale, $defaultLocale) {
             $parameter = $value->categoryParameter;

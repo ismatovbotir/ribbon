@@ -283,7 +283,7 @@ class Show extends Component
             ->values();
 
         $specRows = $this->product->parameterValues
-            ->filter(fn ($value) => $value->categoryParameter !== null)
+            ->filter(fn ($value) => $value->categoryParameter?->is_active)
             ->sortBy(fn ($value) => $value->categoryParameter->sort_order)
             ->map(function ($value) use ($locale, $defaultLocale) {
                 $parameter = $value->categoryParameter;

@@ -8,12 +8,53 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['category_id', 'code', 'name', 'type', 'unit', 'is_required', 'is_filterable', 'sort_order'])]
+#[Fillable(['category_id', 'code', 'name', 'type', 'unit', 'is_required', 'is_filterable', 'sort_order', 'input_style', 'default_number', 'min_value', 'placeholder', 'is_active', 'show_when_option_id'])]
 class CategoryParameter extends Model
 {
     public const CODE_RIBBON_WIDTH = 'ribbon_width';
 
     public const CODE_RIBBON_CORE_WIDTH = 'ribbon_core_width';
+
+    public const INPUT_BUTTONS = 'buttons';
+
+    public const INPUT_DROPDOWN = 'dropdown';
+
+    /**
+     * The value a new product starts with (seller's creation steps only):
+     * the default option id, the list of default option ids, the default
+     * number, or nothing.
+     */
+    public function defaultFormValue(): mixed
+    {
+        return match ($this->type) {
+            'select_single' => $this->options->firstWhere('is_default', true)?->id,
+            'select_multiple' => $this->options->where('is_default', true)->pluck('id')->map(fn ($id) => (string) $id)->values()->all(),
+            'number' => $this->default_number !== null ? (string) ($this->default_number + 0) : null,
+            default => null,
+        };
+    }
+
+    /**
+     * False when the parameter depends on another answer that isn't given:
+     * it is then hidden in the form and its value is not stored.
+     *
+     * @param  iterable<CategoryParameter>  $siblings
+     * @param  array<int, mixed>  $values  the form's parameterValues
+     */
+    public function appliesTo(iterable $siblings, array $values): bool
+    {
+        if (! $this->show_when_option_id) {
+            return true;
+        }
+
+        foreach ($siblings as $sibling) {
+            if ($sibling->options->contains('id', $this->show_when_option_id)) {
+                return in_array((string) $this->show_when_option_id, array_map('strval', (array) ($values[$sibling->id] ?? [])), true);
+            }
+        }
+
+        return true;
+    }
 
     public const CODE_RIBBON_LENGTH = 'ribbon_length';
 
@@ -54,6 +95,10 @@ class CategoryParameter extends Model
             // all 3 locales, validated at the form-request layer.
             'name' => 'array',
             'is_required' => 'boolean',
+            'is_active' => 'boolean',
+            'placeholder' => 'array',
+            'default_number' => 'float',
+            'min_value' => 'float',
             'is_filterable' => 'boolean',
             'sort_order' => 'integer',
         ];
