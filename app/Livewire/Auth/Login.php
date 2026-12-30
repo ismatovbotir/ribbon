@@ -112,7 +112,6 @@ class Login extends Component
     /**
      * Passwordless login as a demo account. The guard lives here, not only
      * in the view, because Livewire actions are callable by any client.
-     * Admin accounts still meet the 2FA challenge (admin.auth middleware).
      */
     public function devLogin(string $email): void
     {

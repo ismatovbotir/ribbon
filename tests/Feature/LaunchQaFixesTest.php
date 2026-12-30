@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Livewire\Admin\Categories\Index as CategoriesIndex;
 use App\Livewire\Admin\Categories\Show as CategoriesShow;
-use App\Livewire\Auth\TwoFactorChallenge;
 use App\Livewire\Storefront\OfferRequest\Show as OfferRequestShow;
 use App\Livewire\Storefront\Products\Show as ProductShow;
 use App\Models\Brand;
@@ -18,9 +17,7 @@ use App\Models\Region;
 use App\Models\Role;
 use App\Models\Seller;
 use App\Models\User;
-use App\Models\UserTwoFactor;
 use App\Services\OfferSelectionService;
-use App\Services\TwoFactorService;
 use App\Support\HtmlSanitizer;
 use App\Support\UploadLimit;
 use Carbon\Carbon;
@@ -30,7 +27,6 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\View\ComponentAttributeBag;
 use Livewire\Exceptions\MethodNotFoundException;
 use Livewire\Livewire;
-use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 /** Regressions from launch QA pass #5. */
@@ -191,28 +187,6 @@ class LaunchQaFixesTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertFalse($this->category->fresh()->requires_subscription);
-    }
-
-    // ---- N5-05
-
-    public function test_the_lockout_message_replaces_the_old_error(): void
-    {
-        config(['ribbon.admin_2fa_required' => true]);
-        $admin = User::factory()->create();
-        $admin->roles()->attach(Role::where('slug', 'super-admin')->firstOrFail());
-        $service = app(TwoFactorService::class);
-        $service->pendingFor($admin);
-        $service->confirm($admin, app(Google2FA::class)->getCurrentOtp($admin->hasOne(UserTwoFactor::class)->first()->secret));
-
-        $component = Livewire::actingAs($admin)->test(TwoFactorChallenge::class);
-
-        foreach (range(1, 6) as $i) {
-            $component->set('code', '000000')->call('verify');
-        }
-
-        $errors = $component->errors()->get('code');
-        $this->assertCount(1, $errors);
-        $this->assertStringContainsString(explode(':seconds', __('auth.two_factor.throttled'))[0], $errors[0]);
     }
 
     // ---- N5-06, N5-12

@@ -31,9 +31,6 @@ return [
     // a server reachable directly — clients could then forge their IP.
     'trusted_proxies' => env('TRUSTED_PROXIES'),
 
-    // Admin staff must pass TOTP. Only ever turn this off on a local machine.
-    'admin_2fa_required' => (bool) env('ADMIN_2FA_REQUIRED', true),
-
     // One-click demo logins on /login (Auth\Login::devLogin). Works only when
     // APP_ENV=local AND this is true, so one wrong APP_ENV on the shared
     // host can't open a passwordless login. Never set it on production.
