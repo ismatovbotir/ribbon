@@ -123,10 +123,18 @@
                             >
                         </div>
                     @empty
+                        @if ($ribbonPicture = \App\Support\RibbonPicture::for($product))
+                            {{-- No photo: a drawing made from this ribbon's own parameters, labelled as a drawing. --}}
+                            <figure class="flex aspect-square w-full flex-col bg-surface">
+                                <div class="min-h-0 flex-1 p-2">{!! $ribbonPicture->detail(__('storefront.ribbon_picture.caption').': '.$displayName) !!}</div>
+                                <figcaption class="border-t border-border bg-surface-band px-3 py-2 text-center text-xs text-text-secondary">{{ __('storefront.ribbon_picture.caption') }}</figcaption>
+                            </figure>
+                        @else
                         <div class="flex aspect-square w-full flex-col items-center justify-center gap-2">
                             <x-storefront.icon name="cube" class="size-12 text-text-muted" />
                             <span class="text-sm text-text-muted">{{ __('storefront.product_detail.gallery_no_image') }}</span>
                         </div>
+                        @endif
                     @endforelse
                 </div>
 

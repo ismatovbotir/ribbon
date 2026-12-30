@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Banner;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Carbon;
 
 class BannerSeeder extends Seeder
 {
@@ -49,9 +48,7 @@ class BannerSeeder extends Seeder
                 'placement' => 'home_secondary',
                 'sort_order' => 1,
                 'is_active' => true,
-                // Scheduled — hasn't started yet, demonstrates that status
-                // state on the admin list.
-                'starts_at' => Carbon::now()->addDays(5),
+                'starts_at' => null,
                 'ends_at' => null,
             ],
         );
@@ -69,9 +66,8 @@ class BannerSeeder extends Seeder
                 'placement' => 'category_top',
                 'sort_order' => 2,
                 'is_active' => true,
-                // Expired — demonstrates that status state too.
                 'starts_at' => null,
-                'ends_at' => Carbon::now()->subDay(),
+                'ends_at' => null,
             ],
         );
     }

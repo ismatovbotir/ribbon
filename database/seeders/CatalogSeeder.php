@@ -84,11 +84,11 @@ class CatalogSeeder extends Seeder
                 'parameters' => [
                     [['Type', 'Тип', 'Turi'], 'select_single', true, true, ['Wax', 'Wax-resin', 'Resin'], CategoryParameter::CODE_RIBBON_TYPE],
                     [['Width', 'Ширина', 'Kengligi'], 'number', true, true, 'mm', CategoryParameter::CODE_RIBBON_WIDTH],
-                    [['Length', 'Длина', 'Uzunligi'], 'number', true, true, 'm'],
-                    [['Ink side', 'Сторона краски', "Bo'yoq tomoni"], 'select_single', true, true, ['IN', 'OUT']],
-                    [['Core', 'Втулка', 'Vtulka'], 'select_single', true, true, ['0.5"', '1"']],
+                    [['Length', 'Длина', 'Uzunligi'], 'number', true, true, 'm', CategoryParameter::CODE_RIBBON_LENGTH],
+                    [['Ink side', 'Сторона краски', "Bo'yoq tomoni"], 'select_single', true, true, ['IN', 'OUT'], CategoryParameter::CODE_RIBBON_INK_SIDE],
+                    [['Core', 'Втулка', 'Vtulka'], 'select_single', true, true, ['0.5"', '1"'], CategoryParameter::CODE_RIBBON_CORE],
                     [['Core width', 'Ширина втулки', 'Vtulka kengligi'], 'number', false, false, 'mm', CategoryParameter::CODE_RIBBON_CORE_WIDTH],
-                    [['Notch', 'Насечка', 'Kesik'], 'select_single', true, true, [['Notched', 'С насечкой', 'Kesikli'], ['No notch', 'Без насечки', 'Kesiksiz']]],
+                    [['Notch', 'Насечка', 'Kesik'], 'select_single', true, true, [['Notched', 'С насечкой', 'Kesikli'], ['No notch', 'Без насечки', 'Kesiksiz']], CategoryParameter::CODE_RIBBON_NOTCH],
                     ['TTO', 'select_single', true, true, self::YES_NO],
                     [['Colour', 'Цвет', 'Rangi'], 'select_single', true, true, [
                         ['Black', 'Чёрный', 'Qora'], ['White', 'Белый', 'Oq'], ['Red', 'Красный', 'Qizil'],

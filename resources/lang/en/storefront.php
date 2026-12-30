@@ -56,6 +56,7 @@ return [
 
     // ---- Home page ----
     'home.h1' => 'Ribbon — B2B marketplace for thermal transfer ribbons, printers & auto-ID equipment',
+    'ribbon_picture.caption' => 'Schematic drawing, not a photo of the product',
     'home.lead' => 'Ribbons, printers, scanners and PDAs from verified sellers in Uzbekistan. Prices are shown upfront, no account needed.',
     'home.intro' => 'Ribbon is a business-to-business marketplace for the auto-ID industry: thermal transfer ribbons (wax, wax-resin, and resin), thermal transfer printers, barcode scanners, PDAs, and related accessories. Sellers list their own products with specifications and pricing; buyers browse the full catalog without creating an account, and see each product\'s price and seller directly on the listing.',
     'home.categories_heading' => 'Browse by category',

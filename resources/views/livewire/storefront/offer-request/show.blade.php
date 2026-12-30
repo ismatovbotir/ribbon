@@ -57,6 +57,8 @@
                                     <a href="{{ $productUrl }}" wire:navigate class="size-14 overflow-hidden rounded-sm border border-border bg-surface-subtle" tabindex="-1" aria-hidden="true">
                                         @if ($coverImage)
                                             <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($coverImage->path) }}" alt="" width="56" height="56" class="size-full object-contain p-1" loading="lazy">
+                                        @elseif ($ribbonPicture = \App\Support\RibbonPicture::for($product))
+                                            {!! $ribbonPicture->thumb() !!}
                                         @endif
                                     </a>
 

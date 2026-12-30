@@ -53,6 +53,8 @@
         })
         ->filter()
         ->take(3);
+    // Ribbons without a photo get a drawing made from their own parameters.
+    $ribbonPicture = \App\Support\RibbonPicture::for($product);
     $imageUrl = $coverImage ? \Illuminate\Support\Facades\Storage::disk('public')->url($coverImage->path) : null;
 @endphp
 
@@ -62,6 +64,8 @@
         <div class="size-(--spacing-photo) overflow-hidden rounded-sm border border-border bg-surface-subtle md:size-(--spacing-photo-lg) lg:size-24">
             @if ($imageUrl)
                 <img src="{{ $imageUrl }}" alt="{{ $displayName }}" width="96" height="96" loading="lazy" class="size-full object-contain p-1">
+            @elseif ($ribbonPicture)
+                {!! $ribbonPicture->thumb() !!}
             @else
                 <div class="flex size-full items-center justify-center text-text-muted">
                     <x-storefront.icon name="cube" class="size-7" />

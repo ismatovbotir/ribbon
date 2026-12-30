@@ -15,6 +15,22 @@ class CategoryParameter extends Model
 
     public const CODE_RIBBON_CORE_WIDTH = 'ribbon_core_width';
 
+    public const CODE_RIBBON_LENGTH = 'ribbon_length';
+
+    public const CODE_RIBBON_INK_SIDE = 'ribbon_ink_side';
+
+    public const CODE_RIBBON_CORE = 'ribbon_core';
+
+    public const CODE_RIBBON_NOTCH = 'ribbon_notch';
+
+    public const CODE_RIBBON_COLOUR = 'ribbon_colour';
+
+    /** What the automatic ribbon drawing reads, see App\Support\RibbonPicture. */
+    public const RIBBON_PICTURE_CODES = [
+        self::CODE_RIBBON_TYPE, self::CODE_RIBBON_WIDTH, self::CODE_RIBBON_LENGTH, self::CODE_RIBBON_INK_SIDE,
+        self::CODE_RIBBON_CORE, self::CODE_RIBBON_CORE_WIDTH, self::CODE_RIBBON_NOTCH, self::CODE_RIBBON_COLOUR,
+    ];
+
     /** Ribbon Type (Wax / Wax-resin / Resin): rows of the compatibility matrix. */
     public const CODE_RIBBON_TYPE = 'ribbon_type';
 
