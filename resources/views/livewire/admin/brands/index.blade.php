@@ -33,7 +33,7 @@
                     <label for="field-logoUpload" class="mb-1 block text-sm font-medium text-text-primary">{{ __('admin.ui.logo') }}</label>
 
                     @if ($logoUpload)
-                        <img src="{{ $logoUpload->temporaryUrl() }}" alt="{{ __('admin.ui.new_brand_logo_preview') }}" class="mb-2 h-14 w-14 rounded-sm border border-border object-cover">
+                        <img src="{{ $logoUpload->temporaryUrl() }}" alt="{{ __('admin.ui.new_brand_logo_preview') }}" class="mb-2 h-14 w-28 rounded-sm border border-border bg-white object-contain">
                     @endif
 
                     <input id="field-logoUpload" type="file" wire:model="logoUpload" accept="image/jpeg,image/png" class="block w-full text-sm text-text-secondary file:mr-3 file:rounded-sm file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-text-primary hover:file:bg-surface-hover">
@@ -114,9 +114,9 @@
 
                                         <div class="flex items-center gap-3">
                                             @if ($editingLogoUpload)
-                                                <img src="{{ $editingLogoUpload->temporaryUrl() }}" alt="{{ __('admin.ui.new_logo_preview') }}" class="h-10 w-10 rounded-sm border border-border object-cover">
+                                                <img src="{{ $editingLogoUpload->temporaryUrl() }}" alt="{{ __('admin.ui.new_logo_preview') }}" class="h-10 w-20 rounded-sm border border-border bg-white object-contain">
                                             @elseif ($editingExistingLogoPath)
-                                                <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($editingExistingLogoPath) }}" alt="{{ __('admin.ui.current_logo') }}" class="h-10 w-10 rounded-sm border border-border object-cover">
+                                                <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($editingExistingLogoPath) }}" alt="{{ __('admin.ui.current_logo') }}" class="h-10 w-20 rounded-sm border border-border bg-white object-contain">
                                             @else
                                                 <span class="flex h-10 w-10 items-center justify-center rounded-sm border border-dashed border-border-strong text-xs text-text-muted">—</span>
                                             @endif
@@ -137,7 +137,7 @@
                             @else
                                 <td class="px-4 py-2">
                                     @if ($brand->logo_path)
-                                        <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($brand->logo_path) }}" alt="{{ __('admin.ui.logo_of', ['name' => $brand->name]) }}" class="h-8 w-8 rounded-sm border border-border object-cover">
+                                        <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($brand->logo_path) }}" alt="{{ __('admin.ui.logo_of', ['name' => $brand->name]) }}" class="h-8 w-16 rounded-sm border border-border bg-white object-contain">
                                     @else
                                         <span class="flex h-8 w-8 items-center justify-center rounded-sm border border-dashed border-border-strong text-xs font-medium text-text-muted">
                                             {{ \Illuminate\Support\Str::of($brand->name)->substr(0, 1)->upper() }}

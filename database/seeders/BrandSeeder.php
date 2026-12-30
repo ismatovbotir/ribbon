@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Brand;
+use App\Support\BrandLogos;
 use Illuminate\Database\Seeder;
 
 class BrandSeeder extends Seeder
@@ -37,5 +38,7 @@ class BrandSeeder extends Seeder
         foreach (self::BRANDS as $name) {
             Brand::firstOrCreate(['name' => $name]);
         }
+
+        BrandLogos::install();
     }
 }
