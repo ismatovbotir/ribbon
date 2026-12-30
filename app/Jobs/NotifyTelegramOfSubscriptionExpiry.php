@@ -45,7 +45,7 @@ class NotifyTelegramOfSubscriptionExpiry
         $botToken = Setting::current()->effectiveTelegramBotToken();
         $chatIds = $this->recipientChatIds();
 
-        $linkedUsers = $this->seller->users()->whereHas('telegramLink')->with('telegramLink')->get();
+        $linkedUsers = $this->seller->telegramRecipients();
 
         if (! $botToken || ($chatIds === [] && $linkedUsers->isEmpty())) {
             Log::warning('No Telegram bot token / chat id - skipping subscription reminder.');

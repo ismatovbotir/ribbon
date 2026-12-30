@@ -114,6 +114,9 @@ class Show extends Component
             }
         }
 
+        // An address the category had before it was renamed or merged.
+        $found ??= Category::query()->where('is_active', true)->whereJsonContains('old_slugs', $categorySlug)->first();
+
         abort_unless($found, 404);
 
         $canonicalSlug = $found->slug[$currentLocale] ?? null;

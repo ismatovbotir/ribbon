@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 #[Fillable(['name', 'director', 'address', 'map_url', 'country_id', 'region_id', 'city_id', 'vat_number', 'phone', 'logo_path', 'is_vat_payer', 'vat_reg_code', 'district_code', 'branches', 'payment_methods', 'warranty_info', 'status', 'approved_by', 'approved_at', 'rejected_reason', 'subscription_paid_until'])]
@@ -30,6 +31,8 @@ class Seller extends Model
             'branches' => 'array',
             'payment_methods' => 'array',
             'subscription_paid_until' => 'date:Y-m-d',
+            'free_period_eligible' => 'boolean',
+            'free_period_starts_on' => 'date:Y-m-d',
         ];
     }
 
@@ -121,6 +124,20 @@ class Seller extends Model
         $ownerRoleId = Role::where('type', 'seller')->where('slug', 'owner')->value('id');
 
         return $this->users()->wherePivot('role_id', $ownerRoleId)->first();
+    }
+
+    /**
+     * Who gets this company's Telegram messages: the Owner, once their
+     * number is matched with the bot. Employees are not matched as sellers;
+     * in the bot they are ordinary clients.
+     *
+     * @return Collection<int, User>
+     */
+    public function telegramRecipients(): Collection
+    {
+        $ownerRoleId = Role::where('type', 'seller')->where('slug', 'owner')->value('id');
+
+        return $this->users()->wherePivot('role_id', $ownerRoleId)->whereHas('telegramLink')->with('telegramLink')->get();
     }
 
     /**

@@ -68,10 +68,11 @@ class Index extends Component
         $this->phone = (string) $seller->phone;
     }
 
-    /** Each user links their own chat, so Employees can do this too. */
+    /** Only the Owner is matched with the bot; an Employee uses it as an ordinary client. */
     public function connectTelegram(SellerTelegramService $telegram): void
     {
         $this->authorizeSeller();
+        abort_unless($this->isOwner(), 403);
 
         $this->telegramLinkUrl = $telegram->linkUrlFor(Auth::user());
     }

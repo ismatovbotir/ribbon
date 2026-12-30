@@ -63,7 +63,8 @@ class SellerProductsByCategoryTest extends TestCase
             ['name' => "CatSeller $n", 'address' => 'A', 'country_id' => $country->id, 'region_id' => $region->id, 'city_id' => $city->id, 'vat_number' => "77$n", 'phone' => '+998901234567'],
             ['name' => 'Owner', 'email' => "cat$n@example.test", 'password' => 'password', 'locale' => 'en'],
         );
-        $seller->forceFill(['status' => 'approved', 'subscription_paid_until' => $paidUntil])->save();
+        // Not eligible for the one-time free period: "never paid" here means locked.
+        $seller->forceFill(['status' => 'approved', 'subscription_paid_until' => $paidUntil, 'free_period_eligible' => false])->save();
 
         return $seller->fresh();
     }

@@ -85,8 +85,8 @@ class DemoCatalogSeeder extends Seeder
             'Type' => $type, 'Width' => $width, 'Length' => $length, 'Ink side' => $side, 'Core' => $core,
             'Notch' => 'No notch', 'TTO' => 'No', 'Colour' => 'Black',
         ];
-        $printer = fn (string $dpi, int $width, int $ribbonLength, array $interfaces) => [
-            'Resolution' => $dpi, 'Max print width' => $width, 'Ribbon: max width' => $width + 6,
+        $printer = fn (string $class, string $dpi, int $width, int $ribbonLength, array $interfaces) => [
+            'Class' => $class, 'Resolution' => $dpi, 'Max print width' => $width, 'Ribbon: max width' => $width + 6,
             'Ribbon: max length' => $ribbonLength, 'Ribbon: core' => ['1"'], 'Ribbon: ink side' => ['OUT'],
             'Printhead type' => 'Flat head', 'Interfaces' => $interfaces,
             'Cutter' => 'Optional (sold separately)', 'Peeler' => 'Optional (sold separately)', 'Rewinder' => 'Not available',
@@ -101,9 +101,9 @@ class DemoCatalogSeeder extends Seeder
                 'Width' => 58, 'Height' => 40, 'Labels per roll' => 1000, 'Gap' => 3, 'Core' => '40 mm',
                 'Material' => 'Coated paper (semi-gloss)', 'Adhesive' => 'Permanent', 'Liner colour' => 'White',
             ]],
-            ['category' => 'Desktop TT printers', 'brand' => 'Honeywell', 'extra' => 'PC42t', 'price' => 1850000, 'image' => 'banners/honeywell-printers.jpg', 'values' => $printer('203 dpi', 104, 74, ['USB'])],
-            ['category' => 'Desktop TT printers', 'brand' => 'TSC', 'extra' => 'TE244', 'price' => 3100000, 'image' => 'banners/honeywell-printers.jpg', 'values' => $printer('203 dpi', 108, 300, ['USB', 'Ethernet'])],
-            ['category' => 'Industrial TT printers', 'brand' => 'Zebra', 'extra' => 'ZT411', 'price' => 14500000, 'image' => 'banners/honeywell-printers.jpg', 'values' => $printer('300 dpi', 104, 450, ['USB', 'Ethernet', 'Bluetooth'])],
+            ['category' => 'Label printers', 'brand' => 'Honeywell', 'extra' => 'PC42t', 'price' => 1850000, 'image' => 'banners/honeywell-printers.jpg', 'values' => $printer('Desktop', '203 dpi', 104, 74, ['USB'])],
+            ['category' => 'Label printers', 'brand' => 'TSC', 'extra' => 'TE244', 'price' => 3100000, 'image' => 'banners/honeywell-printers.jpg', 'values' => $printer('Desktop', '203 dpi', 108, 300, ['USB', 'Ethernet'])],
+            ['category' => 'Label printers', 'brand' => 'Zebra', 'extra' => 'ZT411', 'price' => 14500000, 'image' => 'banners/honeywell-printers.jpg', 'values' => $printer('Industrial', '300 dpi', 104, 450, ['USB', 'Ethernet', 'Bluetooth'])],
             ['category' => 'Barcode scanners', 'brand' => 'Zebra', 'extra' => 'DS2208', 'price' => 620000, 'image' => 'banners/zebra-scanners.jpg', 'values' => ['Form factor' => 'Handheld', 'Symbologies' => '2D', 'Interfaces' => ['USB']]],
             ['category' => 'Barcode scanners', 'brand' => 'Honeywell', 'extra' => 'MS7120 Orbit', 'price' => 1450000, 'image' => 'banners/zebra-scanners.jpg', 'values' => ['Form factor' => 'Presentation', 'Symbologies' => '1D', 'Interfaces' => ['USB', 'RS-232']]],
             ['category' => 'PDA / mobile computers', 'brand' => 'Zebra', 'extra' => 'TC21', 'price' => 6800000, 'image' => 'banners/zebra-scanners.jpg', 'values' => ['Operating system' => 'Android', 'Screen size' => 5, 'Scanner' => '2D']],

@@ -21,6 +21,8 @@
                     <p class="font-medium">{{ __('sellers.sub.hidden', ['count' => $subHidden]) }}</p>
                     <p class="mt-0.5">{{ __('sellers.sub.hidden_cta') }} <a href="{{ route('storefront.contact') }}" class="font-medium underline underline-offset-2 hover:no-underline">{{ __('sellers.sub.contact_link') }}</a></p>
                 </x-alert>
+            @elseif ($subscription['awaits_free_period'])
+                <x-alert variant="info">{{ __('sellers.sub.free_period_note', ['months' => $subscription['free_period_months']]) }}</x-alert>
             @elseif ($subStatus === 'none')
                 <x-alert variant="info">{{ __('sellers.sub.none_note') }}</x-alert>
             @endif

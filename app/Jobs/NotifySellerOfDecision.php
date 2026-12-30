@@ -23,7 +23,7 @@ class NotifySellerOfDecision
             return;
         }
 
-        foreach ($this->seller->users()->whereHas('telegramLink')->with('telegramLink')->get() as $user) {
+        foreach ($this->seller->telegramRecipients() as $user) {
             $text = __('sellers.telegram.decision_'.$this->seller->status, [
                 'company' => e($this->seller->name),
                 'reason' => e((string) $this->seller->rejected_reason),

@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-#[Fillable(['name', 'slug', 'is_active', 'requires_subscription', 'sort_order', 'image_path', 'icon', 'guide_article_id'])]
+#[Fillable(['name', 'slug', 'is_active', 'requires_subscription', 'sort_order', 'image_path', 'icon', 'guide_article_id', 'old_slugs'])]
 class Category extends Model
 {
     use FlushesNavMenu;
@@ -30,6 +30,7 @@ class Category extends Model
             'name' => 'array',
             'slug' => 'array',
             'is_active' => 'boolean',
+            'old_slugs' => 'array',
             'requires_subscription' => 'boolean',
             'sort_order' => 'integer',
             'guide_article_id' => 'integer',

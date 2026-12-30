@@ -35,9 +35,21 @@ class SellerTelegramService
         return $this->subscriptions->isActive($seller) || $this->subscriptions->inGrace($seller);
     }
 
-    /** A fresh single-use deep link, or null when no bot is connected. */
+    /** Only a company's Owner is matched with the bot as a seller. */
+    public function canLink(User $user): bool
+    {
+        $seller = $user->sellers()->first();
+
+        return $seller !== null && $user->isOwnerOf($seller);
+    }
+
+    /** A fresh single-use deep link, or null when no bot is connected or the user is not an Owner. */
     public function linkUrlFor(User $user): ?string
     {
+        if (! $this->canLink($user)) {
+            return null;
+        }
+
         $username = Setting::current()->telegram_bot_username;
 
         if (! $username) {

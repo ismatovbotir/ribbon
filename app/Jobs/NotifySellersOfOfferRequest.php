@@ -67,7 +67,7 @@ class NotifySellersOfOfferRequest
      */
     private function recipients(Seller $seller): Collection
     {
-        return $seller->users()->whereHas('telegramLink')->with('telegramLink')->get();
+        return $seller->telegramRecipients();
     }
 
     private function notificationText(User $user): string

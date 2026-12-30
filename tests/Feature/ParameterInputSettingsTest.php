@@ -75,7 +75,7 @@ class ParameterInputSettingsTest extends TestCase
         $this->assertFalse($labels->parameters->contains(fn ($parameter) => $parameter->name['en'] === 'Print'));
         $this->assertTrue($labels->allParameters->contains(fn ($parameter) => $parameter->name['en'] === 'Print'));
 
-        $rfid = $this->parameter('Desktop TT printers', 'RFID');
+        $rfid = $this->parameter('Label printers', 'RFID');
         $this->assertSame(['Yes', 'No'], $rfid->options->sortBy('sort_order')->map(fn ($option) => $option->value['en'])->values()->all());
 
         $this->assertSame('Termotransfer ribbonlar', Category::where('name->en', 'Thermal transfer ribbons')->value('name')['uz']);

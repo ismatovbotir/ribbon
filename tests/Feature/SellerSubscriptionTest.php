@@ -20,6 +20,7 @@ use App\Services\OfferSelectionService;
 use App\Services\SubscriptionService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -92,6 +93,82 @@ class SellerSubscriptionTest extends TestCase
             'seller_id' => $seller->id, 'category_id' => $category->id, 'brand_id' => $brand->id,
             'name' => "P$n", 'slug' => ['uz' => "p$n-uz", 'ru' => "p$n-ru", 'en' => "p$n-en"], 'status' => 'approved',
         ]);
+    }
+
+    // ---- one-time free period ----
+
+    public function test_the_free_period_counts_six_calendar_months_by_the_fifth_day_rule(): void
+    {
+        $dates = fn (string $day) => array_map(fn ($d) => $d->toDateString(), $this->service()->freePeriodFrom(Carbon::parse($day)));
+
+        $this->assertSame(['2027-03-01', '2027-08-31'], $dates('2027-03-01'));
+        $this->assertSame(['2027-03-01', '2027-08-31'], $dates('2027-03-05'));
+        $this->assertSame(['2027-04-01', '2027-09-30'], $dates('2027-03-06'));
+        $this->assertSame(['2028-01-01', '2028-06-30'], $dates('2027-12-20'));
+    }
+
+    public function test_the_free_period_starts_when_the_first_paid_category_product_is_approved(): void
+    {
+        $this->travelTo('2027-03-10 12:00:00');
+        $seller = $this->seller();
+        $paid = $this->category(true);
+        $free = $this->category(false);
+        $moderator = $this->moderator();
+
+        // Never paid, but the free period is still ahead: paid categories are open.
+        $this->assertTrue($this->service()->awaitsFreePeriod($seller));
+        $this->assertTrue($this->service()->canListIn($seller, $paid));
+
+        // A free-category approval does not start it.
+        $ribbon = $this->pending($seller, $free);
+        $ribbon->approve($moderator);
+        $this->assertNull($seller->fresh()->subscription_paid_until);
+
+        // A pending paid-category product is not live yet and starts nothing.
+        $printer = $this->pending($seller, $paid);
+        $this->assertNull($seller->fresh()->free_period_starts_on);
+
+        $printer->approve($moderator);
+        $seller->refresh();
+
+        $this->assertSame('2027-04-01', $seller->free_period_starts_on->toDateString());
+        $this->assertSame('2027-09-30', $seller->subscription_paid_until->toDateString());
+        $this->assertTrue($this->visible($printer->fresh()));
+        $this->assertSame(0, SellerSubscriptionPayment::sole()->amount);
+        $this->assertSame('free_grant', SellerSubscriptionAudit::sole()->action);
+
+        // Once only: after it ends, another approval gives nothing.
+        $this->travelTo('2027-12-01 12:00:00');
+        $this->assertFalse($this->service()->canListIn($seller->fresh(), $paid));
+        $this->pending($seller, $paid)->approve($moderator);
+        $this->assertSame('2027-09-30', $seller->fresh()->subscription_paid_until->toDateString());
+        $this->assertSame(1, SellerSubscriptionPayment::count());
+    }
+
+    public function test_sellers_marked_not_eligible_or_already_paying_get_no_free_period(): void
+    {
+        $paid = $this->category(true);
+        $moderator = $this->moderator();
+
+        $old = $this->seller();
+        $old->forceFill(['free_period_eligible' => false])->save();
+        $this->assertFalse($this->service()->canListIn($old->fresh(), $paid));
+        $this->pending($old, $paid)->approve($moderator);
+        $this->assertNull($old->fresh()->subscription_paid_until);
+
+        $paying = $this->seller(today()->addDays(10)->toDateString());
+        $this->pending($paying, $paid)->approve($moderator);
+        $this->assertSame(today()->addDays(10)->toDateString(), $paying->fresh()->subscription_paid_until->toDateString());
+        $this->assertNull($paying->fresh()->free_period_starts_on);
+    }
+
+    private function pending(Seller $seller, Category $category): Product
+    {
+        $product = $this->product($seller, $category);
+        $product->forceFill(['status' => 'pending'])->save();
+        $product->prices()->where('unit', 'pcs')->update(['price' => 1000]);
+
+        return $product;
     }
 
     private function visible(Product $p): bool

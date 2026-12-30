@@ -13,6 +13,12 @@ return [
     // translated. First locale is the default/fallback.
     'locales' => ['uz', 'ru', 'en'],
 
+    // One-time free period for paid categories, counted in whole calendar
+    // months from the 1st: of the current month when the seller's first
+    // paid-category product is approved on or before `cutoff_day`, of the
+    // next month otherwise (the days until then are free as well).
+    'free_period' => ['months' => 6, 'cutoff_day' => 5],
+
     // Options (and their order) for the seller-facing "preferred language"
     // select (owner registration + employee management) — this is a
     // per-user `users.locale` account preference, distinct from the

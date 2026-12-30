@@ -64,7 +64,7 @@
         </div>
     </div>
 
-    {{-- Personal, not company-wide: every user links their own chat. Polls only while a link is open. --}}
+    {{-- Matched with the Owner only. An Employee can still remove a link made earlier. Polls only while a link is open. --}}
     <div class="mt-6 rounded-md border border-border bg-surface-raised" @if ($telegramLinkUrl && ! $telegramLink) wire:poll.4s @endif>
         <div class="border-b border-border bg-surface-subtle px-5 py-3">
             <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.telegram.section') }}</h2>
@@ -76,6 +76,8 @@
                     <x-badge variant="success" :dot="true">{{ $telegramLink->username ? __('sellers.telegram.connected_as', ['username' => $telegramLink->username]) : __('sellers.telegram.connected') }}</x-badge>
                     <x-button type="button" variant="secondary" size="sm" wire:click="disconnectTelegram" wire:loading.attr="disabled" wire:target="disconnectTelegram">{{ __('sellers.telegram.disconnect') }}</x-button>
                 </div>
+            @elseif (! $isOwner)
+                <p class="text-sm text-text-muted">{{ __('sellers.connect.dashboard_owner_only') }}</p>
             @elseif (! $botConnected)
                 <p class="text-sm text-text-muted">{{ __('sellers.telegram.unavailable') }}</p>
             @elseif ($telegramLinkUrl)

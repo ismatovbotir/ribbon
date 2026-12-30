@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\FlushesNavMenu;
+use App\Services\SubscriptionService;
 use Illuminate\Database\Eloquent\Attributes\Boot;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -546,6 +547,8 @@ class Product extends Model
         $this->moderated_at = now();
         $this->rejection_reason = null;
         $this->save();
+
+        app(SubscriptionService::class)->startFreePeriod($this, $admin);
     }
 
     /**

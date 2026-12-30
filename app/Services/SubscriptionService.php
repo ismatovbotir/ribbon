@@ -118,7 +118,74 @@ class SubscriptionService
      */
     public function canListIn(Seller $seller, Category $category): bool
     {
-        return ! $category->requires_subscription || ! $this->isLapsed($seller);
+        return ! $category->requires_subscription || ! $this->isLapsed($seller) || $this->awaitsFreePeriod($seller);
+    }
+
+    /**
+     * The one-time free period has not started yet: a seller who never
+     * paid may add products in paid categories, and the period starts when
+     * the first of them is approved (see startFreePeriod()).
+     */
+    public function awaitsFreePeriod(Seller $seller): bool
+    {
+        return $seller->free_period_eligible
+            && $seller->free_period_starts_on === null
+            && $seller->subscription_paid_until === null;
+    }
+
+    /**
+     * The free period's dates if it started today: whole calendar months
+     * from the 1st of this month (on or before the cutoff day) or of the
+     * next month, ending on the last day of the final month.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    public function freePeriodFrom(Carbon $day): array
+    {
+        $start = $day->day <= (int) config('ribbon.free_period.cutoff_day')
+            ? $day->copy()->startOfMonth()
+            : $day->copy()->startOfMonth()->addMonthNoOverflow();
+
+        return [$start, $start->copy()->addMonthsNoOverflow((int) config('ribbon.free_period.months'))->subDay()];
+    }
+
+    /**
+     * Called when a product is approved. Starts the seller's free period
+     * if this is a paid category and the period is still waiting. A rule of
+     * the platform, not a staff decision, so a Moderator's approval starts
+     * it too; the approver is recorded in the payment and audit rows.
+     */
+    public function startFreePeriod(Product $product, User $approver): void
+    {
+        if (! $product->category?->requires_subscription) {
+            return;
+        }
+
+        DB::transaction(function () use ($product, $approver) {
+            $seller = Seller::query()->lockForUpdate()->find($product->seller_id);
+
+            if (! $seller || ! $this->awaitsFreePeriod($seller)) {
+                return;
+            }
+
+            [$start, $end] = $this->freePeriodFrom(today());
+            $months = (int) config('ribbon.free_period.months');
+            $note = 'Free period: first product in a paid category approved.';
+
+            $seller->forceFill(['free_period_starts_on' => $start, 'subscription_paid_until' => $end])->save();
+
+            SellerSubscriptionPayment::create([
+                'seller_id' => $seller->id,
+                'amount' => 0,
+                'months' => $months,
+                'period_start' => $start,
+                'period_end' => $end,
+                'recorded_by' => $approver->id,
+                'note' => $note,
+            ]);
+
+            $this->audit($seller, $approver, 'free_grant', null, $end, 0, $months, $note);
+        });
     }
 
     /** Never paid, or past the grace period. */
@@ -143,7 +210,7 @@ class SubscriptionService
     /**
      * Read-only data for the seller dashboard / Super Admin screen.
      *
-     * @return array{status: string, paid_until: ?Carbon, days_left: ?int, grace_days: int, grace_ends_at: ?Carbon, in_grace: bool, hidden_products_count: int}
+     * @return array{status: string, paid_until: ?Carbon, days_left: ?int, grace_days: int, grace_ends_at: ?Carbon, in_grace: bool, hidden_products_count: int, awaits_free_period: bool, free_period_months: int}
      */
     public function statusFor(Seller $seller): array
     {
@@ -164,6 +231,8 @@ class SubscriptionService
             'grace_ends_at' => $paidUntil?->copy()->addDays($this->graceDays()),
             'in_grace' => $status === self::STATUS_GRACE,
             'hidden_products_count' => $this->hiddenProductsCount($seller),
+            'awaits_free_period' => $this->awaitsFreePeriod($seller),
+            'free_period_months' => (int) config('ribbon.free_period.months'),
         ];
     }
 

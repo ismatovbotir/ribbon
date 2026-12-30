@@ -231,22 +231,31 @@ class SellerTelegramAlertsTest extends TestCase
 
     // ---- Profile ----
 
-    public function test_employee_can_connect_and_disconnect_their_own_telegram(): void
+    public function test_only_the_owner_connects_telegram_and_an_employee_can_remove_an_old_link(): void
     {
         $employee = $this->paid->addEmployee(['name' => 'E', 'email' => 'e@example.test', 'password' => 'password', 'locale' => 'en']);
+        $owner = $this->owner($this->paid);
 
-        $component = Livewire::actingAs($employee)->test(Profile::class)
+        Livewire::actingAs($employee)->test(Profile::class)
+            ->assertSee(__('sellers.connect.dashboard_owner_only'))
+            ->assertDontSee(__('sellers.telegram.connect'))
+            ->call('connectTelegram')
+            ->assertForbidden();
+        $this->assertSame(0, TelegramLinkToken::count());
+        $this->assertNull(app(SellerTelegramService::class)->linkUrlFor($employee));
+
+        Livewire::actingAs($owner)->test(Profile::class)
             ->call('connectTelegram')
             ->assertSee(__('sellers.telegram.open'));
-        $this->assertSame($employee->id, TelegramLinkToken::sole()->user_id);
+        $this->assertSame($owner->id, TelegramLinkToken::sole()->user_id);
 
+        // A link an employee made before this rule can still be removed by them.
         $this->link($employee, '901');
-        $this->link($this->owner($this->paid), '902');
-
-        $component->call('disconnectTelegram');
+        $this->link($owner, '902');
+        Livewire::actingAs($employee)->test(Profile::class)->call('disconnectTelegram');
 
         $this->assertNull($employee->fresh()->telegramLink);
-        $this->assertNotNull($this->owner($this->paid)->fresh()->telegramLink);
+        $this->assertNotNull($owner->fresh()->telegramLink);
     }
 
     public function test_profile_explains_the_tier(): void
@@ -318,17 +327,18 @@ class SellerTelegramAlertsTest extends TestCase
         }
     }
 
-    public function test_each_linked_person_is_alerted_in_their_own_language(): void
+    public function test_only_the_owner_is_alerted_in_their_own_language(): void
     {
         $owner = $this->owner($this->paid);
-        $employee = $this->paid->addEmployee(['name' => 'E', 'email' => 'e@example.test', 'password' => 'password', 'locale' => 'ru']);
+        $owner->update(['locale' => 'ru']);
+        $employee = $this->paid->addEmployee(['name' => 'E', 'email' => 'e@example.test', 'password' => 'password', 'locale' => 'en']);
         $this->link($owner, '100');
-        $this->link($employee, '101');
+        $this->link($employee, '101'); // linked before the rule: no longer a recipient
 
         $this->alertSellers();
 
-        $this->assertStringContainsString(__('sellers.telegram.alert_title', [], 'en'), $this->sentMessages('100')[0]['text']);
-        $this->assertStringContainsString(__('sellers.telegram.alert_title', [], 'ru'), $this->sentMessages('101')[0]['text']);
+        $this->assertStringContainsString(__('sellers.telegram.alert_title', [], 'ru'), $this->sentMessages('100')[0]['text']);
+        $this->assertSame([], $this->sentMessages('101'));
     }
 
     public function test_suspended_sellers_and_unlinked_users_get_nothing(): void
@@ -438,8 +448,9 @@ class SellerTelegramAlertsTest extends TestCase
 
     public function test_expiry_reminders_reach_linked_sellers_in_their_language(): void
     {
-        $employee = $this->paid->addEmployee(['name' => 'E', 'email' => 'e@example.test', 'password' => 'password', 'locale' => 'ru']);
-        $this->link($employee, '101');
+        $owner = $this->owner($this->paid);
+        $owner->update(['locale' => 'ru']);
+        $this->link($owner, '101');
 
         $sent = NotifyTelegramOfSubscriptionExpiry::dispatchSync($this->paid, 'expiring', today()->addDays(3));
 
