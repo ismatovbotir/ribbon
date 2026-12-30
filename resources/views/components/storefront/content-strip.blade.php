@@ -3,7 +3,14 @@
 {{-- Secondary, non-sticky content menu (spec 19 3.3 + spec 20 10.3). lg+ only.
      Icon first; 'iconOnly' links (home, contact) keep their word for screen readers, crawlers and the tooltip. --}}
 <nav aria-label="{{ __('storefront.nav.main_label') }}" class="relative z-(--z-dropdown) hidden border-b border-border bg-surface-band lg:block">
-    <div class="no-scrollbar mx-auto flex max-w-7xl items-center justify-center-safe gap-1 overflow-x-auto px-6">
+    {{-- Catalog sits at the left edge, straight under the logo; the links stay centred between two equal side columns. --}}
+    <div class="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-6">
+        <div class="flex justify-start">
+            @if ($mega)
+                <x-storefront.mega-panel :mega="$mega" :catalog-active="$catalogActive" />
+            @endif
+        </div>
+    <div class="no-scrollbar flex min-w-0 items-center justify-center-safe gap-1 overflow-x-auto">
         @foreach ($links as $l)
             @php($iconOnly = $l['iconOnly'] ?? false)
             {{-- For sellers sits just before Contact. --}}
@@ -25,11 +32,8 @@
                 <x-storefront.icon :name="$l['icon']" class="size-5 shrink-0" />
                 <span @class(['sr-only' => $iconOnly])>{{ $l['label'] }}</span>
             </a>
-            {{-- Catalog mega menu, right after Home. This strip is its positioning parent (`relative` above);
-                 the scrolling row below doesn't clip it, because the strip is outside that row. --}}
-            @if ($loop->first && $mega)
-                <x-storefront.mega-panel :mega="$mega" :catalog-active="$catalogActive" class="mx-2" />
-            @endif
         @endforeach
+    </div>
+        <div></div>
     </div>
 </nav>

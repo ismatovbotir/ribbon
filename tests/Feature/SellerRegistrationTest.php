@@ -228,15 +228,40 @@ class SellerRegistrationTest extends TestCase
         $this->actingAs($this->superAdmin())->get('/seller/company')->assertForbidden();
     }
 
-    public function test_admin_is_warned_about_a_repeated_tax_number(): void
+    public function test_an_inn_already_on_ribbon_shows_a_notice_and_nothing_from_the_register(): void
+    {
+        $this->fillCompany(User::factory()->create())->call('submit');
+        $first = Seller::sole();
+        Http::fake(); // from here on any register call would be recorded
+        $this->fakeRegistry();
+
+        $second = Livewire::actingAs(User::factory()->create())->test(CompanyIndex::class)
+            ->set('inn', '300123456')
+            ->call('checkInn')
+            ->assertSet('innTakenNotice', true)
+            ->assertSet('company', null)
+            ->assertSee(__('sellers.company.inn_taken_title'))
+            ->assertDontSee($first->name)
+            ->call('closeInnNotice')
+            ->assertDontSee(__('sellers.company.inn_taken_title'));
+
+        Http::assertNothingSent();
+        // The Send step stays closed.
+        $second->call('submit')->assertForbidden();
+        $this->assertSame(1, Seller::count());
+    }
+
+    public function test_a_rejected_company_does_not_block_its_inn_and_the_admin_is_warned(): void
     {
         $this->fillCompany(User::factory()->create())->call('submit');
         $first = Seller::sole();
         $admin = $this->superAdmin();
 
         Livewire::actingAs($admin)->test(AdminSellerShow::class, ['seller' => $first])->assertDontSee(__('admin.sellers.duplicate_inn'));
+        $first->forceFill(['status' => 'rejected', 'rejected_reason' => 'x'])->save();
 
         $this->fillCompany(User::factory()->create())->call('submit')->assertHasNoErrors();
+        $this->assertSame(2, Seller::count());
         Livewire::actingAs($admin)->test(AdminSellerShow::class, ['seller' => $first])->assertSee(__('admin.sellers.duplicate_inn'));
     }
 

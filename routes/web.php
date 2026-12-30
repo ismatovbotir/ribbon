@@ -46,6 +46,7 @@ use App\Livewire\Sellers\Products\Index as SellerProductsIndex;
 use App\Livewire\Sellers\Profile\Index as SellerProfileIndex;
 use App\Livewire\Sellers\Register as SellerRegister;
 use App\Livewire\Sellers\Requests\Index as SellerRequestsIndex;
+use App\Livewire\Sellers\TelegramBot;
 use App\Livewire\Storefront\Articles\Index as StorefrontArticlesIndex;
 use App\Livewire\Storefront\Articles\Show as StorefrontArticlesShow;
 use App\Livewire\Storefront\Catalog\Show as StorefrontCatalogShow;
@@ -259,6 +260,11 @@ Route::prefix('seller')->name('seller.')->group(function () {
     Route::get('/requests', SellerRequestsIndex::class)
         ->middleware('seller.auth')
         ->name('requests');
+
+    // What the Telegram bot gives a seller, and where the Owner connects it.
+    Route::get('/telegram', TelegramBot::class)
+        ->middleware('seller.auth')
+        ->name('telegram');
 
     Route::get('/analytics', SellerAnalyticsShow::class)
         ->middleware('seller.auth')

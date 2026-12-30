@@ -175,6 +175,25 @@ class SellerTelegramNumberTest extends TestCase
         }
     }
 
+    public function test_the_bot_page_explains_the_bot_and_lets_only_the_owner_connect(): void
+    {
+        $this->seller->forceFill(['status' => 'approved'])->save();
+        $employee = $this->seller->addEmployee(['name' => 'Emp', 'email' => 'emp2@example.test', 'password' => 'password']);
+
+        $this->actingAs($this->owner)->get(route('seller.telegram'))->assertOk()
+            ->assertSee(__('sellers.bot.benefit_instant'))
+            ->assertSee(__('sellers.bot.plan_free'))
+            ->assertSee(__('sellers.bot.you_have_free'))
+            ->assertSee(__('sellers.telegram.connect'));
+
+        $this->actingAs($employee)->get(route('seller.telegram'))->assertOk()
+            ->assertSee(__('sellers.bot.benefit_instant'))
+            ->assertSee(__('sellers.connect.dashboard_owner_only'))
+            ->assertDontSee(__('sellers.telegram.connect'));
+
+        $this->get(route('seller.dashboard'))->assertOk()->assertSee(route('seller.telegram'));
+    }
+
     public function test_the_decision_is_sent_to_the_connected_seller(): void
     {
         $this->start();

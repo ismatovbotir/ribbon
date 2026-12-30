@@ -131,4 +131,12 @@
     @if ($seller)
         <livewire:sellers.telegram-connect />
     @endif
+    @if ($innTakenNotice)
+        <x-modal kind="confirm" :title="__('sellers.company.inn_taken_title')" close="closeInnNotice">
+            <p class="text-sm text-text-secondary">{{ __('sellers.company.inn_taken') }}</p>
+            <x-slot:footer>
+                <x-button type="button" variant="primary" wire:click="closeInnNotice">{{ __('sellers.company.inn_taken_ok') }}</x-button>
+            </x-slot:footer>
+        </x-modal>
+    @endif
 </div>

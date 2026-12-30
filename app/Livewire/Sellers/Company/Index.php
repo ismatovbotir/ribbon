@@ -33,6 +33,9 @@ class Index extends Component
 
     public string $inn = '';
 
+    /** Shows the "already registered" notice. */
+    public bool $innTakenNotice = false;
+
     /** The register's answer. Locked: it is saved as is, so never from the client. */
     #[Locked]
     public ?array $company = null;
@@ -158,6 +161,13 @@ class Index extends Component
 
         RateLimiter::hit($throttleKey, 3600);
 
+        // Already on Ribbon: say so, and show nothing from the register.
+        if ($this->innTaken($this->inn)) {
+            $this->innTakenNotice = true;
+
+            return;
+        }
+
         try {
             $company = $registry->find($this->inn);
         } catch (CompanyRegistryUnavailable) {
@@ -191,6 +201,23 @@ class Index extends Component
         }
     }
 
+    /**
+     * Another company on Ribbon, in review, approved or suspended, already
+     * has this INN. A rejected one does not block a new application.
+     */
+    private function innTaken(string $inn): bool
+    {
+        return Seller::where('vat_number', $inn)
+            ->whereIn('status', ['pending', 'approved', 'suspended'])
+            ->when($this->seller(), fn ($query, Seller $own) => $query->whereKeyNot($own->id))
+            ->exists();
+    }
+
+    public function closeInnNotice(): void
+    {
+        $this->innTakenNotice = false;
+    }
+
     /** Back to the INN step. */
     public function changeInn(): void
     {
@@ -209,6 +236,14 @@ class Index extends Component
         $seller = $this->seller();
 
         abort_unless($this->canEdit($seller) && $this->company, 403);
+
+        // Registered by someone else since the check.
+        if ($this->innTaken($this->company['inn'])) {
+            $this->changeInn();
+            $this->innTakenNotice = true;
+
+            return;
+        }
 
         $this->validate([
             'regionId' => ['required', 'integer', 'exists:regions,id'],

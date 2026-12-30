@@ -7,7 +7,7 @@
             @else
                 @if ($onDashboard)
                     <x-badge variant="warning" :dot="true">{{ __('sellers.connect.dashboard_not_connected') }}</x-badge>
-                    <p class="mt-2 text-sm text-text-secondary">{{ __('sellers.connect.dashboard_why') }}</p>
+                    <p class="mt-2 text-sm text-text-secondary">{{ __('sellers.connect.dashboard_why') }} @unless (request()->routeIs('seller.telegram'))<a href="{{ route('seller.telegram') }}" wire:navigate class="font-medium text-accent-700 hover:underline">{{ __('sellers.bot.more') }}</a>@endunless</p>
                 @else
                     <p class="text-sm text-text-secondary">{{ __('sellers.connect.why') }}</p>
                 @endif
