@@ -35,13 +35,14 @@ class StorefrontBalanceTest extends TestCase
     {
         $this->get('/')->assertOk()
             ->assertSee('mx-auto max-w-4xl text-center', false)
-            ->assertSee('grid gap-4 md:grid-cols-3', false)
-            ->assertSee('href="#home-categories-heading"', false)
+            ->assertSee('md:grid-cols-3', false)
+            ->assertSee(__('storefront.home.lead'))
+            ->assertSee(__('storefront.home.intro'))
             ->assertSee('id="home-categories-heading"', false)
             ->assertSee('id="home-how-heading"', false);
     }
 
-    public function test_category_tiles_use_the_balanced_grid_and_a_worded_count(): void
+    public function test_category_tiles_use_the_balanced_grid_and_hide_an_empty_count(): void
     {
         $text = fn (string $value) => array_fill_keys(config('ribbon.locales'), $value);
 
@@ -54,6 +55,7 @@ class StorefrontBalanceTest extends TestCase
 
         $this->get('/')->assertOk()
             ->assertSee('grid-balanced', false)
-            ->assertSee(trans_choice('storefront.home.tile_count', 0, ['count' => 0]));
+            ->assertSee('Printers')
+            ->assertDontSee(trans_choice('storefront.home.tile_count', 0, ['count' => 0]));
     }
 }

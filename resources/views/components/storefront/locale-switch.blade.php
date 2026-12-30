@@ -43,7 +43,7 @@
                 href="{{ request()->fullUrlWithQuery(['lang' => $locale]) }}"
                 hreflang="{{ $locale }}"
                 @if (app()->getLocale() === $locale) aria-current="true" @endif
-                class="flex min-w-11 items-center justify-center px-3 font-sans text-sm font-medium {{ $full ? 'h-11 w-full' : 'h-9 lg:h-10' }} {{ app()->getLocale() === $locale ? 'bg-accent-700 text-white' : 'text-text-secondary hover:bg-surface-hover' }}"
+                class="flex min-w-11 items-center justify-center px-3 font-sans text-sm font-medium {{ $full ? 'h-11 w-full' : 'h-11' }} {{ app()->getLocale() === $locale ? 'bg-accent-700 text-white' : 'text-text-secondary hover:bg-surface-hover' }}"
             >{{ $label }}</a>
         @endforeach
     </div>

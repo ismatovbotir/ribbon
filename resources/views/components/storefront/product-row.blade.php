@@ -83,8 +83,8 @@
                 @if ($specEntries->isNotEmpty())
                     <dl class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-xs text-text-primary tabular-nums md:text-[0.8125rem] lg:gap-x-4">
                         @foreach ($specEntries as $entry)
-                            <div class="flex">
-                                <dt class="mr-1 sr-only text-text-muted lg:not-sr-only">{{ $entry['label'] }}</dt>
+                            <div class="flex gap-x-1.5">
+                                <dt class="sr-only text-text-muted lg:not-sr-only">{{ $entry['label'] }}</dt>
                                 <dd>{{ $entry['value'] }}</dd>
                             </div>
                         @endforeach

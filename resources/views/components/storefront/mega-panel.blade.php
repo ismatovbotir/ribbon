@@ -28,8 +28,8 @@
         x-bind:aria-expanded="open"
         aria-controls="mega-catalog"
         @if ($catalogActive) aria-current="true" @endif
-        x-bind:class="open ? 'border-accent-700! bg-accent-50! text-accent-800!' : ''"
-        class="hit inline-flex h-control items-center gap-2 rounded-sm border px-3 text-sm font-semibold whitespace-nowrap {{ $catalogActive ? 'border-accent-700' : 'border-border-input' }} bg-surface text-text-primary hover:bg-surface-hover"
+        x-bind:class="open ? 'border-accent-800! bg-accent-800!' : ''"
+        class="hit inline-flex h-11 items-center gap-2 rounded-sm border border-accent-700 bg-accent-700 px-4 text-sm font-semibold whitespace-nowrap text-white hover:border-accent-800 hover:bg-accent-800"
     >
         <x-storefront.icon name="catalog-grid" class="size-5" />
         {{ __('storefront.nav.catalog') }}

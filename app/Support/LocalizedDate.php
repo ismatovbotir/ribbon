@@ -37,7 +37,8 @@ class LocalizedDate
             return self::UZ_MONTHS_SHORT[(int) $date->format('n')].' '.$date->format('j, Y');
         }
 
-        return $date->translatedFormat('M j, Y');
+        // Russian puts the day first: "15 ноя 2026".
+        return $date->translatedFormat(app()->getLocale() === 'ru' ? 'j M Y' : 'M j, Y');
     }
 
     /**

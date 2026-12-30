@@ -10,34 +10,25 @@
         definition of what Ribbon is, kept as plain server-rendered prose
         (GEO: extractable "what is Ribbon" answer).
     --}}
-    <section aria-labelledby="home-intro-heading">
-        <div class="mx-auto max-w-4xl text-center">
-            <h1 id="home-intro-heading" class="text-2xl font-bold text-balance text-text-primary md:text-3xl">
-                {{ __('storefront.home.h1') }}
-            </h1>
-            <p class="mx-auto mt-4 max-w-3xl text-base text-pretty text-text-secondary">
-                {{ __('storefront.home.intro') }}
-            </p>
-            <div class="mt-6 flex flex-wrap justify-center gap-3">
-                <x-button tag="a" variant="primary" size="lg" href="#home-categories-heading">{{ __('storefront.home.categories_heading') }}</x-button>
-                <x-button tag="a" variant="secondary" size="lg" href="#home-how-heading">{{ __('storefront.home.how_heading') }}</x-button>
-            </div>
-        </div>
-
-        {{-- Reassurance strip (spec 20 8.3): four facts that hold for every seller; copy in lang storefront.trust.* --}}
-        <x-storefront.trust-strip class="mt-8 md:mt-12" />
+    <section aria-labelledby="home-intro-heading" class="mx-auto max-w-4xl text-center">
+        <h1 id="home-intro-heading" class="text-xl font-bold text-balance text-text-primary sm:text-2xl md:text-3xl">
+            {{ __('storefront.home.h1') }}
+        </h1>
+        <p class="mx-auto mt-3 max-w-2xl text-base text-pretty text-text-secondary">
+            {{ __('storefront.home.lead') }}
+        </p>
     </section>
 
     {{-- Category tiles (real links; this grid is the home page's category nav) --}}
-    <section aria-labelledby="home-categories-heading">
-        <x-storefront.section-heading center id="home-categories-heading" :title="__('storefront.home.categories_heading')" />
+    <section aria-labelledby="home-categories-heading" class="-mt-6 md:-mt-10">
+        <h2 id="home-categories-heading" class="sr-only">{{ __('storefront.home.categories_heading') }}</h2>
 
         @if ($categories->isEmpty())
-            <div class="mt-6 rounded-md border border-border-strong">
+            <div class="rounded-md border border-border-strong">
                 <x-empty-state variant="empty" :title="__('storefront.home.no_categories_title')" :description="__('storefront.home.no_categories_body')" />
             </div>
         @else
-            <div class="grid-balanced mt-6 [--cols:2] {{ $categories->count() % 4 === 0 ? 'md:[--cols:4]' : 'md:[--cols:3]' }}">
+            <div class="grid-balanced [--cols:2] [--gap:0.75rem] md:[--gap:1rem] {{ $categories->count() % 4 === 0 ? 'md:[--cols:4]' : 'md:[--cols:3]' }}">
                 @foreach ($categories as $category)
                     <x-storefront.tile
                         :href="route('storefront.catalog.show', ['categorySlug' => $category->slug[$locale] ?? ''])"
@@ -51,23 +42,28 @@
         @endif
     </section>
 
-    {{-- How it works (GEO): plain factual process, answers "how does Ribbon work / can I buy online". --}}
-    <section aria-labelledby="home-how-heading">
-        <x-storefront.section-heading center id="home-how-heading" :title="__('storefront.home.how_heading')" />
-        <ol class="mt-6 grid gap-4 md:grid-cols-3">
-            @foreach ([1, 2, 3] as $step)
-                <li class="flex flex-col items-center gap-3 rounded-md border border-border bg-surface-band p-6 text-center">
-                    <span aria-hidden="true" class="flex size-10 items-center justify-center rounded-sm bg-accent-700 font-mono text-base font-semibold text-white">{{ $step }}</span>
-                    <p class="text-sm text-pretty text-text-secondary">{{ __('storefront.home.how_'.$step) }}</p>
-                </li>
-            @endforeach
-        </ol>
-    </section>
+    {{-- Reassurance strip (spec 20 8.3): four facts that hold for every seller; copy in lang storefront.trust.* --}}
+    <x-storefront.trust-strip />
 
     {{-- Hero banners (home_hero): one block, carousel when 2+ --}}
     @if ($heroBanners->isNotEmpty())
         <section aria-label="{{ __('storefront.home.hero_carousel_label') }}">
             <x-storefront.hero-carousel :banners="$heroBanners" :locale="$locale" :default-locale="$defaultLocale" />
+        </section>
+    @endif
+
+    {{-- Recently added: the same rows as catalog (max 8) --}}
+    @if ($recentProducts->isNotEmpty())
+        <section aria-labelledby="home-products-heading">
+            <x-storefront.section-heading center id="home-products-heading" :title="__('storefront.home.products_heading')" />
+            <div class="mt-6 overflow-hidden rounded-md border border-border-strong bg-surface">
+                <x-storefront.product-list-header />
+                <ul aria-label="{{ __('storefront.home.products_heading') }}">
+                    @foreach ($recentProducts as $product)
+                        <x-storefront.product-row :product="$product" :show-category="true" wire:key="home-product-{{ $product->id }}" />
+                    @endforeach
+                </ul>
+            </div>
         </section>
     @endif
 
@@ -91,20 +87,20 @@
         </section>
     @endif
 
-    {{-- Recently added: the same rows as catalog (max 8) --}}
-    @if ($recentProducts->isNotEmpty())
-        <section aria-labelledby="home-products-heading">
-            <x-storefront.section-heading center id="home-products-heading" :title="__('storefront.home.products_heading')" />
-            <div class="mt-6 overflow-hidden rounded-md border border-border-strong bg-surface">
-                <x-storefront.product-list-header />
-                <ul aria-label="{{ __('storefront.home.products_heading') }}">
-                    @foreach ($recentProducts as $product)
-                        <x-storefront.product-row :product="$product" :show-category="true" wire:key="home-product-{{ $product->id }}" />
-                    @endforeach
-                </ul>
-            </div>
-        </section>
-    @endif
+    {{-- How it works (GEO): plain factual process, answers "how does Ribbon work / can I buy online". --}}
+    <section aria-labelledby="home-how-heading">
+        <x-storefront.section-heading center id="home-how-heading" :title="__('storefront.home.how_heading')" />
+        {{-- The factual "what is Ribbon" definition (GEO), next to the steps it introduces. --}}
+        <p class="mx-auto mt-3 max-w-3xl text-center text-sm text-pretty text-text-secondary md:text-base">{{ __('storefront.home.intro') }}</p>
+        <ol class="mt-6 grid gap-3 md:grid-cols-3 md:gap-4">
+            @foreach ([1, 2, 3] as $step)
+                <li class="flex items-start gap-4 rounded-md border border-border bg-surface-band p-4 md:flex-col md:items-center md:gap-3 md:p-6 md:text-center">
+                    <span aria-hidden="true" class="flex size-10 shrink-0 items-center justify-center rounded-sm bg-accent-700 font-mono text-base font-semibold text-white">{{ $step }}</span>
+                    <p class="text-sm text-pretty text-text-secondary">{{ __('storefront.home.how_'.$step) }}</p>
+                </li>
+            @endforeach
+        </ol>
+    </section>
 
     {{-- "From Ribbon" articles teaser --}}
     @if ($recentArticles->isNotEmpty())
@@ -114,7 +110,7 @@
             </x-storefront.section-heading>
             <div class="grid-balanced mt-6 [--gap:1.5rem] sm:[--cols:2] lg:[--cols:3]">
                 @foreach ($recentArticles as $article)
-                    <x-storefront.article-card :article="$article" />
+                    <x-storefront.article-card :article="$article" :media="$recentArticles->contains(fn ($a) => filled($a->cover_image_path))" />
                 @endforeach
             </div>
         </section>

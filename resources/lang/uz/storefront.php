@@ -51,6 +51,7 @@ return [
 
     // ---- Home page ----
     'home.h1' => 'Ribbon — termotransfer lentalar, printerlar va avto-ID uskunalari uchun B2B marketpleys',
+    'home.lead' => "Termotransfer lentalar, printerlar, skanerlar va PDA — O'zbekistonning tekshirilgan sotuvchilaridan. Narxlar darhol ko'rinadi, ro'yxatdan o'tish shart emas.",
     'home.intro' => "Ribbon — avto-ID sanoati uchun B2B marketpleys: termotransfer lentalar (vaks, vaks-rezin, rezin), termotransfer printerlar, shtrix-kod skanerlari, PDA va tegishli aksessuarlar. Sotuvchilar o'z mahsulotlarini texnik xususiyatlari va narxi bilan joylashtiradi; xaridorlar ro'yxatdan o'tmasdan butun katalogni ko'rib chiqadi va har bir mahsulot narxi hamda sotuvchisini to'g'ridan-to'g'ri e'londa ko'radi.",
     'home.categories_heading' => 'Kategoriyalar bo\'yicha ko\'rish',
     'home.categories_count' => 'Hozirda :count ta kategoriya joylangan.',

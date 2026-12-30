@@ -1,4 +1,5 @@
-@props(['article'])
+{{-- $media = false: no picture area, for a row where no article has a cover. --}}
+@props(['article', 'media' => true])
 
 @php
     $locale = app()->getLocale();
@@ -16,6 +17,7 @@
 @endphp
 
 <a href="{{ $articleUrl }}" wire:navigate class="group flex flex-col">
+    @if ($media)
     <div class="aspect-[16/9] overflow-hidden rounded-md border border-border bg-surface-subtle">
         @if ($article->cover_image_path)
             <img
@@ -32,8 +34,9 @@
             </div>
         @endif
     </div>
+    @endif
 
-    <div class="pt-3">
+    <div class="{{ $media ? 'pt-3' : 'h-full rounded-md border border-border bg-surface p-4 group-hover:border-accent-700' }}">
         <div class="flex items-center gap-2">
             @if ($article->type === 'news')
                 <x-badge variant="info">{{ __('storefront.articles.type.news') }}</x-badge>

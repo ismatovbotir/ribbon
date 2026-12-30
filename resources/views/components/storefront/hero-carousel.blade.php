@@ -1,4 +1,5 @@
-@props(['banners', 'locale', 'defaultLocale', 'aspect' => 'aspect-[16/9] md:aspect-[4/1]'])
+{{-- Without a phone picture the desktop one is shown whole on phones, never cropped. --}}
+@props(['banners', 'locale', 'defaultLocale', 'aspect' => 'aspect-[16/9] md:aspect-[4/1]', 'wide' => 'aspect-[4/1]'])
 
 {{-- Banner block (spec 18 section 4): hairline frame, caption in a solid band BELOW the image (no gradient, no text over image). --}}
 @php $disk = \Illuminate\Support\Facades\Storage::disk('public'); @endphp
@@ -10,7 +11,7 @@
             @if ($banner->mobile_image_path)
                 <source media="(max-width: 767px)" srcset="{{ $disk->url($banner->mobile_image_path) }}">
             @endif
-            <img src="{{ $disk->url($banner->image_path) }}" alt="{{ $bannerTitle }}" class="{{ $aspect }} w-full object-cover" loading="eager">
+            <img src="{{ $disk->url($banner->image_path) }}" alt="{{ $bannerTitle }}" class="{{ $banner->mobile_image_path ? $aspect : $wide }} w-full object-cover" loading="eager">
         </picture>
         @if ($bannerTitle !== '')
             <p class="border-t border-border bg-surface-band px-3 py-2 text-sm font-semibold text-text-primary">{{ $bannerTitle }}</p>
@@ -50,7 +51,7 @@
                             @if ($banner->mobile_image_path)
                                 <source media="(max-width: 767px)" srcset="{{ $disk->url($banner->mobile_image_path) }}">
                             @endif
-                            <img src="{{ $disk->url($banner->image_path) }}" alt="{{ $bannerTitle }}" class="{{ $aspect }} w-full object-cover" loading="{{ $loop->first ? 'eager' : 'lazy' }}">
+                            <img src="{{ $disk->url($banner->image_path) }}" alt="{{ $bannerTitle }}" class="{{ $banner->mobile_image_path ? $aspect : $wide }} w-full object-cover" loading="{{ $loop->first ? 'eager' : 'lazy' }}">
                         </picture>
                     </x-storefront.banner-frame>
                 </div>

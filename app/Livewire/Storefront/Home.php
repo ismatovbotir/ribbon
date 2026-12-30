@@ -137,6 +137,8 @@ class Home extends Component
                 '@type' => 'Organization',
                 'name' => __('storefront.nav.brand'),
                 'url' => url('/'),
+                // Square PNG of the roll symbol: search engines want a raster logo, not the SVG favicon.
+                'logo' => url('/logo.png'),
                 'description' => __('storefront.footer.tagline'),
             ],
         ];

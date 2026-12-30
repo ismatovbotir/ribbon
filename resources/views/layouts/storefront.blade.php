@@ -6,6 +6,7 @@
 
         <link rel="icon" type="image/svg+xml" href="/favicon.svg">
         <link rel="icon" href="/favicon.ico" sizes="any">
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
         <title>{{ isset($title) ? $title.' · Ribbon' : 'Ribbon' }}</title>
 
@@ -216,9 +217,9 @@
                 </button>
 
                 {{-- Logo and Catalog sit together. No `relative` here: the sticky header positions the mega panel. --}}
-                <div class="flex shrink-0 items-center gap-3">
+                <div class="flex shrink-0 items-center gap-3 lg:gap-8">
                     <a href="{{ route('storefront.home') }}" wire:navigate class="flex h-11 shrink-0 items-center px-2 md:px-0">
-                        <x-logo size="md" />
+                        <x-logo size="md" class="lg:text-3xl" />
                     </a>
 
                     <x-storefront.mega-panel :mega="$mega" :catalog-active="$catalogActive" />
