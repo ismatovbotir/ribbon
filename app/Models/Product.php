@@ -14,6 +14,10 @@ use Illuminate\Support\Str;
 use LogicException;
 
 #[Fillable([
+    'erp_code',
+    'acc_code',
+    'class_code',
+    'package_code',
     'seller_id',
     'category_id',
     'brand_id',

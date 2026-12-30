@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -24,6 +25,15 @@ class Create extends Component
 {
     use AuthorizesSeller;
     use WithFileUploads;
+
+    /** Steps of the form: details, specifications, price, images, then the address the system made. */
+    public const STEPS = 5;
+
+    /**
+     * The step on screen. Only decides what is shown: save() validates every
+     * step itself, so a client that changes this number gains nothing.
+     */
+    public int $step = 1;
 
     public ?int $categoryId = null;
 
@@ -171,6 +181,28 @@ class Create extends Component
     }
 
     /**
+     * The product's page address in each language, made by the system from
+     * the name (last step). Shown only: the seller can't type it, and save()
+     * composes it again, so what is stored never comes from the client.
+     *
+     * @return array<string, string>
+     */
+    #[Computed]
+    public function previewSlugs(): array
+    {
+        if (! $this->selectedCategory) {
+            return [];
+        }
+
+        return Product::composeNameAndSlug(
+            Brand::find($this->brandId),
+            $this->selectedCategory->parameters,
+            $this->parameterValues,
+            $this->nameExtra,
+        )['slug'];
+    }
+
+    /**
      * The previous category's parameter values are meaningless once the
      * category changes (different parameter ids entirely) — reset the form
      * rather than carrying stale keys forward.
@@ -268,37 +300,87 @@ class Create extends Component
         return $rules;
     }
 
+    /**
+     * Validation rules of one step. save() uses all of them together.
+     *
+     * @return array<string, mixed>
+     */
+    protected function stepRules(int $step): array
+    {
+        return match ($step) {
+            1 => [
+                'categoryId' => [
+                    'required',
+                    Rule::exists('categories', 'id')->where('is_active', true),
+                    // Server-side lock: paid categories need an active (or grace)
+                    // subscription, whatever the UI showed.
+                    function (string $attribute, mixed $value, \Closure $fail) {
+                        $category = Category::find($value);
+
+                        if ($category && ! app(SubscriptionService::class)->canListIn($this->seller(), $category)) {
+                            $fail(__('sellers.products.create.category_requires_subscription'));
+                        }
+                    },
+                ],
+                'brandId' => ['required', 'exists:brands,id'],
+                'nameExtra' => ['nullable', 'string', 'max:255'],
+            ],
+            2 => $this->selectedCategory ? $this->parameterRules($this->selectedCategory) : [],
+            3 => [
+                'pcsPrice' => ['required', 'numeric', 'min:0.01'],
+                'moqPcs' => ['required', 'integer', 'min:1', 'max:1000000'],
+            ],
+            default => [],
+        };
+    }
+
+    /** Next: checks the step on screen, then shows the following one. */
+    public function nextStep(): void
+    {
+        $this->authorizeSeller();
+        $this->step = max(1, min(self::STEPS, $this->step));
+
+        if ($rules = $this->stepRules($this->step)) {
+            $this->validate($rules);
+        }
+
+        $this->step = min(self::STEPS, $this->step + 1);
+    }
+
+    /** Back, or a click on a step already passed. Going forward is only through nextStep(). */
+    public function goToStep(int $step): void
+    {
+        if ($step >= 1 && $step < $this->step) {
+            $this->step = $step;
+        }
+    }
+
+    /** The form's submit (Enter key included): Next on steps 1 to 3, Create on the last one. */
+    public function submit(): void
+    {
+        $this->step < self::STEPS ? $this->nextStep() : $this->save();
+    }
+
     public function save(): void
     {
         $this->authorizeSeller();
 
-        $rules = [
-            'categoryId' => [
-                'required',
-                Rule::exists('categories', 'id')->where('is_active', true),
-                // Server-side lock: paid categories need an active (or grace)
-                // subscription, whatever the UI showed.
-                function (string $attribute, mixed $value, \Closure $fail) {
-                    $category = Category::find($value);
-
-                    if ($category && ! app(SubscriptionService::class)->canListIn($this->seller(), $category)) {
-                        $fail(__('sellers.products.create.category_requires_subscription'));
-                    }
-                },
-            ],
-            'brandId' => ['required', 'exists:brands,id'],
-            'nameExtra' => ['nullable', 'string', 'max:255'],
-            'pcsPrice' => ['required', 'numeric', 'min:0.01'],
-            'moqPcs' => ['required', 'integer', 'min:1', 'max:1000000'],
-        ];
-
         $category = $this->selectedCategory;
 
-        if ($category) {
-            $rules = array_merge($rules, $this->parameterRules($category));
-        }
+        // Every step is checked again; on a mistake the seller lands on the first step that has one.
+        foreach (range(1, self::STEPS) as $step) {
+            if (! ($rules = $this->stepRules($step))) {
+                continue;
+            }
 
-        $this->validate($rules);
+            try {
+                $this->validate($rules);
+            } catch (ValidationException $e) {
+                $this->step = $step;
+
+                throw $e;
+            }
+        }
 
         $seller = $this->seller();
 

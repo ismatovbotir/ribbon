@@ -45,6 +45,15 @@ class Edit extends Component
      */
     public ?string $nameExtra = null;
 
+    // ---- Integration: optional codes that link the product with the seller's own systems ----
+    public ?string $erpCode = null;
+
+    public ?string $accCode = null;
+
+    public ?string $classCode = null;
+
+    public ?string $packageCode = null;
+
     // ---- Specifications ----
     /** @var array<int, mixed> */
     public array $parameterValues = [];
@@ -109,6 +118,10 @@ class Edit extends Component
 
         $this->brandId = $product->brand_id;
         $this->nameExtra = $product->name_extra;
+        $this->erpCode = $product->erp_code;
+        $this->accCode = $product->acc_code;
+        $this->classCode = $product->class_code;
+        $this->packageCode = $product->package_code;
         $this->moqPcs = $product->moqInPcs();
 
         $this->fillParameterValuesForm();
@@ -225,6 +238,46 @@ class Edit extends Component
         ]);
 
         session()->flash('status', __('sellers.products.edit.details_saved'));
+    }
+
+    // ------------------------------------------------------------------
+    // Integration
+    // ------------------------------------------------------------------
+
+    /** All four codes are optional; an emptied field is saved as null. */
+    public function saveIntegration(): void
+    {
+        $this->authorizeOwnProduct($this->product);
+
+        foreach (['erpCode', 'accCode', 'classCode', 'packageCode'] as $field) {
+            $value = trim((string) $this->{$field});
+            $this->{$field} = $value === '' ? null : $value;
+        }
+
+        $this->validate([
+            'erpCode' => [
+                'nullable', 'string', 'max:64',
+                // Unique inside this company; other sellers may use the same code.
+                Rule::unique('products', 'erp_code')->where('seller_id', $this->product->seller_id)->ignore($this->product->id),
+            ],
+            'accCode' => ['nullable', 'string', 'max:64'],
+            'classCode' => ['nullable', 'string', 'size:17'],
+            'packageCode' => ['nullable', 'string', 'size:9'],
+        ], attributes: [
+            'erpCode' => __('sellers.products.integration.erp_code'),
+            'accCode' => __('sellers.products.integration.acc_code'),
+            'classCode' => __('sellers.products.integration.class_code'),
+            'packageCode' => __('sellers.products.integration.package_code'),
+        ]);
+
+        $this->product->update([
+            'erp_code' => $this->erpCode,
+            'acc_code' => $this->accCode,
+            'class_code' => $this->classCode,
+            'package_code' => $this->packageCode,
+        ]);
+
+        session()->flash('status', __('sellers.products.integration.saved'));
     }
 
     // ------------------------------------------------------------------

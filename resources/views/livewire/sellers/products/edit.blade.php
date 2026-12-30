@@ -42,9 +42,54 @@
         </div>
     @endif
 
-    <div class="space-y-6">
+    {{--
+        The parts of a product are tabs. Each part has its own Save, so
+        switching tabs never loses another part's saved data. The open tab is
+        kept in the address (#pricing), so a reload or a shared link opens it.
+    --}}
+    <div
+        x-data="{
+            tabs: ['details', 'specifications', 'pricing', 'images', 'integration'],
+            tab: 'details',
+            init() {
+                const fromHash = window.location.hash.slice(1);
+                if (this.tabs.includes(fromHash)) this.tab = fromHash;
+            },
+            open(name, focus = false) {
+                this.tab = name;
+                history.replaceState(null, '', '#' + name);
+                if (focus) this.$nextTick(() => this.$refs['tab-' + name].focus());
+            },
+            step(by) {
+                this.open(this.tabs[(this.tabs.indexOf(this.tab) + by + this.tabs.length) % this.tabs.length], true);
+            },
+        }"
+    >
+        <div role="tablist" aria-label="{{ __('sellers.products.edit.tabs_label') }}" class="mb-6 flex snap-x overflow-x-auto border-b border-border-strong"
+            x-on:keydown.right.prevent="step(1)" x-on:keydown.left.prevent="step(-1)">
+            @foreach ([
+                'details' => __('sellers.products.edit.section_details'),
+                'specifications' => __('sellers.products.edit.section_specifications'),
+                'pricing' => __('sellers.products.edit.section_pricing'),
+                'images' => __('sellers.products.images.section_title'),
+                'integration' => __('sellers.products.integration.title'),
+            ] as $tabKey => $tabLabel)
+                <button type="button" role="tab" id="product-tab-{{ $tabKey }}" aria-controls="product-panel-{{ $tabKey }}" x-ref="tab-{{ $tabKey }}"
+                    x-on:click="open('{{ $tabKey }}')"
+                    x-bind:aria-selected="tab === '{{ $tabKey }}' ? 'true' : 'false'"
+                    x-bind:tabindex="tab === '{{ $tabKey }}' ? 0 : -1"
+                    aria-selected="{{ $tabKey === 'details' ? 'true' : 'false' }}"
+                    class="flex h-11 shrink-0 snap-start items-center gap-2 border-b-[3px] border-transparent px-4 text-sm font-medium whitespace-nowrap text-text-secondary hover:text-text-primary aria-selected:border-accent-700 aria-selected:text-accent-700">
+                    {{ $tabLabel }}
+                    @if ($tabKey === 'images')
+                        <span class="font-mono text-xs">{{ $this->images->count() }}</span>
+                    @endif
+                </button>
+            @endforeach
+        </div>
+
         {{-- 1. Category & Details --}}
-        <div class="rounded-md border border-border bg-surface-raised">
+        <div role="tabpanel" id="product-panel-details" aria-labelledby="product-tab-details" tabindex="0" x-show="tab === 'details'" class="rounded-md border border-border bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.edit.section_details') }}</h2>
             </div>
@@ -109,7 +154,7 @@
         </div>
 
         {{-- 2. Specifications --}}
-        <div class="rounded-md border border-border bg-surface-raised">
+        <div role="tabpanel" id="product-panel-specifications" aria-labelledby="product-tab-specifications" tabindex="0" x-show="tab === 'specifications'" x-cloak class="rounded-md border border-border bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.edit.section_specifications') }}</h2>
             </div>
@@ -135,7 +180,7 @@
         </div>
 
         {{-- 3. Pricing --}}
-        <div class="rounded-md border border-border bg-surface-raised">
+        <div role="tabpanel" id="product-panel-pricing" aria-labelledby="product-tab-pricing" tabindex="0" x-show="tab === 'pricing'" x-cloak class="rounded-md border border-border bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.edit.section_pricing') }}</h2>
             </div>
@@ -270,7 +315,7 @@
         </div>
 
         {{-- 4. Images --}}
-        <div class="rounded-md border border-border bg-surface-raised">
+        <div role="tabpanel" id="product-panel-images" aria-labelledby="product-tab-images" tabindex="0" x-show="tab === 'images'" x-cloak class="rounded-md border border-border bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.images.section_title') }}</h2>
             </div>
@@ -324,6 +369,35 @@
 
                 <p class="mt-2 text-xs text-text-muted">{{ __('sellers.products.images.count_caption', ['count' => $this->images->count()]) }}</p>
             </div>
+        </div>
+        {{-- 5. Integration: optional codes for the seller's own systems; never shown to buyers --}}
+        <div role="tabpanel" id="product-panel-integration" aria-labelledby="product-tab-integration" tabindex="0" x-show="tab === 'integration'" x-cloak class="rounded-md border border-border bg-surface-raised">
+            <div class="border-b border-border bg-surface-subtle px-5 py-3">
+                <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.integration.title') }}</h2>
+            </div>
+            <form wire:submit="saveIntegration" class="p-5">
+                <p class="mb-4 text-sm text-text-secondary">{{ __('sellers.products.integration.intro') }}</p>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    @foreach ([
+                        'erpCode' => ['erp_code', 64],
+                        'accCode' => ['acc_code', 64],
+                        'classCode' => ['class_code', 17],
+                        'packageCode' => ['package_code', 9],
+                    ] as $field => [$key, $max])
+                        <div>
+                            <label for="field-{{ $field }}" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.integration.'.$key) }}</label>
+                            <x-input id="field-{{ $field }}" type="text" wire:model="{{ $field }}" maxlength="{{ $max }}" autocomplete="off" class="font-mono" :error="$errors->has($field)" aria-describedby="hint-{{ $field }}" />
+                            <p id="hint-{{ $field }}" class="mt-1 text-xs text-text-muted">{{ __('sellers.products.integration.'.$key.'_hint') }}</p>
+                            @error($field)
+                                <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    @endforeach
+                </div>
+                <div class="mt-5 flex justify-end">
+                    <x-button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="saveIntegration">{{ __('sellers.products.integration.save') }}</x-button>
+                </div>
+            </form>
         </div>
     </div>
 

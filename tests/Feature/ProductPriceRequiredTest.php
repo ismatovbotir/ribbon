@@ -72,6 +72,36 @@ class ProductPriceRequiredTest extends TestCase
         $this->assertSame(0, Product::count());
     }
 
+    public function test_the_create_form_goes_step_by_step_and_stops_on_a_step_with_a_mistake(): void
+    {
+        $form = $this->createForm()->set('nameExtra', 'Test Roll')->assertSet('step', 1);
+
+        // Forward only through Next: a step number sent by the client is ignored.
+        $form->call('goToStep', 5)->assertSet('step', 1);
+
+        $form->call('submit')->assertHasNoErrors()->assertSet('step', 2)
+            ->call('submit')->assertSet('step', 3)
+            ->call('submit')->assertHasErrors(['pcsPrice'])->assertSet('step', 3);
+        $this->assertSame(0, Product::count());
+
+        $form->set('pcsPrice', '1500')->call('submit')->assertHasNoErrors()->assertSet('step', 4)
+            ->call('goToStep', 2)->assertSet('step', 2);
+
+        // Create called early still checks everything and shows the step with the mistake.
+        $form->set('pcsPrice', '')->call('save')->assertHasErrors(['pcsPrice'])->assertSet('step', 3);
+        $this->assertSame(0, Product::count());
+
+        // Last step: the address the system made is only shown; Create stores the one it composes itself.
+        $form->set('pcsPrice', '1500')->call('submit')->assertSet('step', 4)
+            ->call('submit')->assertSet('step', 5)->assertSee('/products/test-roll')
+            ->assertSee(__('sellers.products.create.address_intro'));
+        $this->assertSame(0, Product::count());
+
+        $form->call('submit')->assertHasNoErrors();
+        $this->assertSame(1, Product::count());
+        $form->assertDontSeeHtml('wire:model="slug');
+    }
+
     public static function invalidPrices(): array
     {
         return [[null], ['0'], ['-5'], ['abc']];

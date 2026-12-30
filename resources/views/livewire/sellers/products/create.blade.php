@@ -7,9 +7,48 @@
         </x-slot:actions>
     </x-page-header>
 
-    <form wire:submit="save" class="space-y-6">
+    @php
+        $stepLabels = [
+            1 => __('sellers.products.create.section_details'),
+            2 => __('sellers.products.create.section_specifications'),
+            3 => __('sellers.products.create.section_price'),
+            4 => __('sellers.products.images.section_title'),
+            5 => __('sellers.products.create.section_address'),
+        ];
+    @endphp
+
+    {{-- Steps: one part of the form at a time. A passed step is a button back to it. --}}
+    <ol class="mb-6 grid grid-cols-5 gap-2" aria-label="{{ __('sellers.products.create.steps_label') }}">
+        @foreach ($stepLabels as $number => $label)
+            @php $state = $number < $step ? 'done' : ($number === $step ? 'current' : 'next'); @endphp
+            <li wire:key="step-{{ $number }}" @if ($state === 'current') aria-current="step" @endif>
+                <button type="button" wire:click="goToStep({{ $number }})" @disabled($state !== 'done')
+                    @class([
+                        'flex w-full flex-col items-start gap-1 border-t-[3px] pt-2 text-left sm:flex-row sm:items-center sm:gap-2',
+                        'border-accent-700' => $state !== 'next',
+                        'border-border-strong' => $state === 'next',
+                        'cursor-pointer hover:text-accent-700' => $state === 'done',
+                    ])>
+                    <span @class([
+                        'flex size-7 shrink-0 items-center justify-center rounded-full font-mono text-sm font-semibold',
+                        'bg-accent-700 text-white' => $state !== 'next',
+                        'border border-border-strong bg-surface text-text-secondary' => $state === 'next',
+                    ])>
+                        @if ($state === 'done') ✓ @else {{ $number }} @endif
+                    </span>
+                    <span @class([
+                        'text-xs leading-tight sm:text-sm',
+                        'font-semibold text-text-primary' => $state === 'current',
+                        'text-text-secondary' => $state !== 'current',
+                    ])>{{ $label }}</span>
+                </button>
+            </li>
+        @endforeach
+    </ol>
+
+    <form wire:submit="submit" class="space-y-6">
         {{-- Category & Details --}}
-        <div class="rounded-md border border-border bg-surface-raised">
+        <div @class(['rounded-md border border-border bg-surface-raised', 'hidden' => $step !== 1])>
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.create.section_details') }}</h2>
             </div>
@@ -73,7 +112,7 @@
         </div>
 
         {{-- Specifications --}}
-        <div class="rounded-md border border-border bg-surface-raised">
+        <div @class(['rounded-md border border-border bg-surface-raised', 'hidden' => $step !== 2])>
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.create.section_specifications') }}</h2>
             </div>
@@ -96,7 +135,7 @@
         </div>
 
         {{-- Required pcs price; pack and box are added on the edit page --}}
-        <div class="rounded-md border border-border bg-surface-raised">
+        <div @class(['rounded-md border border-border bg-surface-raised', 'hidden' => $step !== 3])>
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.create.section_price') }}</h2>
             </div>
@@ -127,7 +166,7 @@
         </div>
 
         {{-- Images (up to 4, attached once the product is created) --}}
-        <div class="rounded-md border border-border bg-surface-raised">
+        <div @class(['rounded-md border border-border bg-surface-raised', 'hidden' => $step !== 4])>
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.images.section_title') }}</h2>
             </div>
@@ -172,13 +211,51 @@
             </div>
         </div>
 
-        <div class="flex items-center justify-end gap-2">
+        {{-- Address: the system makes it from the name; the seller only sees it --}}
+        @if ($step === 5)
+            <div class="rounded-md border border-border bg-surface-raised">
+                <div class="border-b border-border bg-surface-subtle px-5 py-3">
+                    <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.create.section_address') }}</h2>
+                </div>
+                <div class="p-5">
+                    <p class="text-sm text-text-secondary">{{ __('sellers.products.create.address_intro') }}</p>
+
+                    <dl class="mt-4 space-y-3">
+                        <div>
+                            <dt class="text-xs font-medium text-text-secondary">{{ __('sellers.products.create.address_name') }}</dt>
+                            <dd class="mt-1 text-base font-semibold text-text-primary">{{ $this->previewName }}</dd>
+                        </div>
+                        @foreach ($this->previewSlugs as $slugLocale => $slug)
+                            <div wire:key="slug-{{ $slugLocale }}">
+                                <dt class="text-xs font-medium text-text-secondary">{{ __('sellers.products.create.address_link', ['language' => strtoupper($slugLocale)]) }}</dt>
+                                <dd class="mt-1 rounded-sm border border-border bg-surface-subtle px-3 py-2 font-mono text-sm break-all text-text-primary">{{ $slug !== '' ? route('storefront.products.show', ['productSlug' => $slug]) : '—' }}</dd>
+                            </div>
+                        @endforeach
+                    </dl>
+
+                    <p class="mt-4 text-xs text-text-muted">{{ __('sellers.products.create.address_note') }}</p>
+                </div>
+            </div>
+        @endif
+
+        <div class="flex items-center justify-between gap-2">
             <x-button tag="a" href="{{ route('seller.products.index') }}" wire:navigate variant="ghost">
                 {{ __('sellers.products.create.cancel_button') }}
             </x-button>
-            <x-button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="save, newImageUpload">
-                {{ __('sellers.products.create.submit_button') }}
-            </x-button>
+            <div class="flex items-center gap-2">
+                @if ($step > 1)
+                    <x-button type="button" variant="secondary" wire:click="goToStep({{ $step - 1 }})">
+                        ← {{ __('sellers.products.create.back_button') }}
+                    </x-button>
+                @endif
+                <x-button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="submit, newImageUpload">
+                    @if ($step < \App\Livewire\Sellers\Products\Create::STEPS)
+                        {{ __('sellers.products.create.next_button') }} →
+                    @else
+                        {{ __('sellers.products.create.submit_button') }}
+                    @endif
+                </x-button>
+            </div>
         </div>
     </form>
 </div>
