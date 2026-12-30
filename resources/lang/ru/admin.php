@@ -243,6 +243,8 @@ return [
     'ui.add_the_first_region_for_this_country' => 'Добавьте первый регион для этой страны.',
     'ui.address' => 'Адрес',
     'ui.admin_email' => 'Email администратора',
+    'ui.working_hours' => 'Время работы',
+    'ui.working_hours_hint' => 'Показывается покупателям в верхней строке и на странице контактов, одинаково на всех языках. Например: 24/7',
     'ui.admin_phone' => 'Телефон администратора',
     'ui.admin_tag' => 'Админ',
     'ui.all' => 'Все',

@@ -68,7 +68,8 @@ class Setting extends Model
      */
     public static function current(): self
     {
-        return static::query()->firstOrCreate(['id' => 1]);
+        // A new install starts with the owner's working hours, 24/7 (2026-12-30).
+        return static::query()->firstOrCreate(['id' => 1], ['working_hours' => array_fill_keys(config('ribbon.locales'), '24/7')]);
     }
 
     /**

@@ -100,4 +100,22 @@ class AdminSettingsTest extends TestCase
         $response->assertSee('+998901234567');
         $response->assertSee('hello@ribbon.uz');
     }
+
+    public function test_working_hours_default_to_24_7_and_can_be_changed_or_cleared(): void
+    {
+        config(['services.telegram.bot_token' => null]);
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::where('slug', 'super-admin')->firstOrFail());
+
+        $this->get('/')->assertOk()->assertSee('24/7');
+
+        $component = Livewire::actingAs($admin)->test(Show::class)->assertSet('workingHours', '24/7')
+            ->set('workingHours', '9:00-18:00')->call('save')->assertHasNoErrors();
+        $this->assertSame(['uz' => '9:00-18:00', 'ru' => '9:00-18:00', 'en' => '9:00-18:00'], Setting::current()->working_hours);
+        $this->get('/contact')->assertOk()->assertSee('9:00-18:00');
+
+        $component->set('workingHours', '')->call('save')->assertHasNoErrors();
+        $this->assertNull(Setting::current()->working_hours);
+        $this->get('/')->assertOk()->assertDontSee('bg-graphite-900 text-xs', false);
+    }
 }

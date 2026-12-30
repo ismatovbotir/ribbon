@@ -74,6 +74,15 @@
                         <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
                     @enderror
                 </div>
+
+                <div>
+                    <label for="field-workingHours" class="mb-1 block text-sm font-medium text-text-primary">{{ __('admin.ui.working_hours') }}</label>
+                    <x-input id="field-workingHours" type="text" wire:model="workingHours" maxlength="60" :error="$errors->has('workingHours')" placeholder="24/7" />
+                    <p class="mt-1 text-xs text-text-muted">{{ __('admin.ui.working_hours_hint') }}</p>
+                    @error('workingHours')
+                        <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                    @enderror
+                </div>
             </div>
             <p class="px-5 pb-5 text-xs text-text-muted">{{ __('admin.ui.shown_in_the_storefront_footer_when_set') }}</p>
         </div>

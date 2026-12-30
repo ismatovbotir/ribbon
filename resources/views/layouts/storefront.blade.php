@@ -176,7 +176,7 @@
                 'icon' => 'document',
             ];
         }
-        $contentLinks[] = ['label' => __('storefront.nav.contact'), 'url' => route('storefront.contact'), 'active' => request()->routeIs('storefront.contact'), 'icon' => 'email', 'iconOnly' => true];
+        $contentLinks[] = ['label' => __('storefront.nav.contact'), 'url' => route('storefront.contact'), 'active' => request()->routeIs('storefront.contact'), 'icon' => 'email', 'iconOnly' => true, 'key' => 'contact'];
         $stripLinks = [['label' => __('storefront.nav.home'), 'url' => route('storefront.home'), 'active' => request()->routeIs('storefront.home'), 'icon' => 'home', 'iconOnly' => true], ...$contentLinks];
 
         $forSellersPublished = \App\Models\Page::query()->isPublished()->where('key', 'for-sellers')->exists();
@@ -199,6 +199,8 @@
     >
         <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-(--z-toast) focus:rounded-sm focus:border focus:border-accent-700 focus:bg-surface focus:px-4 focus:py-3">{{ __('storefront.nav.skip') }}</a>
 
+        <x-storefront.top-line :settings="$settings" />
+
         <header
             class="sticky top-0 z-(--z-sticky) border-b border-border bg-surface transition-shadow motion-reduce:transition-none"
             x-bind:class="scrolled ? 'elev-1 border-border-strong!' : ''"
@@ -216,14 +218,10 @@
                     <x-storefront.icon name="menu" class="size-6" />
                 </button>
 
-                {{-- Logo and Catalog sit together. No `relative` here: the sticky header positions the mega panel. --}}
-                <div class="flex shrink-0 items-center gap-3 lg:gap-8">
-                    <a href="{{ route('storefront.home') }}" wire:navigate class="flex h-11 shrink-0 items-center px-2 md:px-0">
-                        <x-logo size="md" class="lg:text-3xl" />
-                    </a>
-
-                    <x-storefront.mega-panel :mega="$mega" :catalog-active="$catalogActive" />
-                </div>
+                {{-- The Catalog menu lives in the content strip below, next to Home. --}}
+                <a href="{{ route('storefront.home') }}" wire:navigate class="flex h-11 shrink-0 items-center px-2 md:px-0 lg:mr-4">
+                    <x-logo size="md" class="lg:text-3xl" />
+                </a>
 
                 <x-storefront.search-form id="sf-search-d" :value="$searchQuery" class="hidden min-w-0 flex-1 md:block" />
 
@@ -253,7 +251,7 @@
         </header>
 
         @unless ($hideContentNav)
-            <x-storefront.content-strip :links="$stripLinks" :for-sellers-url="$forSellersUrl" :for-sellers-active="$forSellersActive" />
+            <x-storefront.content-strip :mega="$mega" :catalog-active="$catalogActive" :links="$stripLinks" :for-sellers-url="$forSellersUrl" :for-sellers-active="$forSellersActive" />
         @endunless
 
             <div class="border-b border-border bg-surface px-4 py-2 md:hidden">

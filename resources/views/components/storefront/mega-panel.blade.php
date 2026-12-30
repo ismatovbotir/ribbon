@@ -1,7 +1,7 @@
 @props(['mega', 'catalogActive' => false])
 
-{{-- Catalog mega menu, two-pane (spec 22). lg+ only. A plain wrapper without `relative`: the sticky <header> is the
-     positioning parent of the panel. Disclosure, not an ARIA menu. Every category and pane link is in the DOM at
+{{-- Catalog mega menu, two-pane (spec 22). lg+ only. A plain wrapper without `relative`: the content strip is the
+     positioning parent of the panel and its scrim. Disclosure, not an ARIA menu. Every category and pane link is in the DOM at
      render (crawlable); panes are only shown/hidden. --}}
 @php
     $cats = $mega['categories'];
@@ -12,7 +12,7 @@
 @endphp
 <div
     x-data="megaMenu(@js($startId))"
-    class="hidden lg:block"
+    {{ $attributes->class(['hidden shrink-0 lg:block']) }}
     x-on:pointerenter="hoverOpen($event)"
     x-on:pointerleave="hoverClose($event)"
     x-on:focusout="focusOut($event)"
@@ -29,7 +29,7 @@
         aria-controls="mega-catalog"
         @if ($catalogActive) aria-current="true" @endif
         x-bind:class="open ? 'border-accent-800! bg-accent-800!' : ''"
-        class="hit inline-flex h-11 items-center gap-2 rounded-sm border border-accent-700 bg-accent-700 px-4 text-sm font-semibold whitespace-nowrap text-white hover:border-accent-800 hover:bg-accent-800"
+        class="hit inline-flex h-9 items-center gap-2 rounded-sm border border-accent-700 bg-accent-700 px-4 text-sm font-semibold whitespace-nowrap text-white hover:border-accent-800 hover:bg-accent-800"
     >
         <x-storefront.icon name="catalog-grid" class="size-5" />
         {{ __('storefront.nav.catalog') }}
@@ -43,7 +43,7 @@
         x-bind:class="pinned ? 'pointer-events-auto' : 'pointer-events-none'"
         x-on:click="close()"
         aria-hidden="true"
-        class="fixed inset-x-0 top-(--spacing-storefront-header) bottom-0 bg-scrim motion-reduce:transition-none"
+        class="absolute inset-x-0 top-full h-screen bg-scrim motion-reduce:transition-none"
     ></div>
 
     <nav

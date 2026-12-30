@@ -13,7 +13,7 @@ class StorefrontBalanceTest extends TestCase
 
     public function test_the_contact_page_has_no_empty_details_heading_when_nothing_is_set(): void
     {
-        Setting::current()->update(['admin_phone' => '', 'admin_email' => '']);
+        Setting::current()->update(['admin_phone' => '', 'admin_email' => '', 'working_hours' => null]);
 
         $this->get('/contact')->assertOk()
             ->assertDontSee('id="contact-details"', false)
@@ -57,5 +57,18 @@ class StorefrontBalanceTest extends TestCase
             ->assertSee('grid-balanced', false)
             ->assertSee('Printers')
             ->assertDontSee(trans_choice('storefront.home.tile_count', 0, ['count' => 0]));
+    }
+
+    public function test_the_top_line_shows_only_the_contacts_that_are_set(): void
+    {
+        Setting::current()->update(['working_hours' => null]);
+        $this->get('/')->assertOk()->assertDontSee('bg-graphite-900 text-xs', false);
+
+        Setting::current()->update(['admin_phone' => '+998 71 200 00 00', 'admin_email' => 'info@example.test']);
+
+        $this->get('/')->assertOk()
+            ->assertSee('bg-graphite-900 text-xs', false)
+            ->assertSee('href="tel:+998712000000"', false)
+            ->assertSee('href="mailto:info@example.test"', false);
     }
 }

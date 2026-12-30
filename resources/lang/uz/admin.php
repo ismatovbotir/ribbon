@@ -243,6 +243,8 @@ return [
     'ui.add_the_first_region_for_this_country' => 'Bu davlat uchun birinchi viloyatni qoʻshing.',
     'ui.address' => 'Manzil',
     'ui.admin_email' => 'Administrator emaili',
+    'ui.working_hours' => 'Ish vaqti',
+    'ui.working_hours_hint' => 'Xaridorlarga yuqori qatorda va Aloqa sahifasida ko‘rsatiladi, barcha tillarda bir xil. Masalan: 24/7',
     'ui.admin_phone' => 'Administrator telefoni',
     'ui.admin_tag' => 'Admin',
     'ui.all' => 'Hammasi',

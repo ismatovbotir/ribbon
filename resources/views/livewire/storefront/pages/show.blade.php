@@ -16,6 +16,13 @@
             @if ($lead !== '')
                 <p class="mt-2 text-base text-text-secondary md:text-lg">{{ $lead }}</p>
             @endif
+            @if ($showSellersCta)
+                {{-- Sign up and log in right under the title; repeated after the text for those who read it all. --}}
+                <div class="mt-4 flex flex-col gap-3 sm:flex-row">
+                    <x-button tag="a" variant="primary" href="{{ route('sellers.register') }}" wire:navigate>{{ __('storefront.nav.become_seller') }}</x-button>
+                    <x-button tag="a" variant="secondary" href="{{ route('login') }}" wire:navigate>{{ __('storefront.nav.seller_login') }}</x-button>
+                </div>
+            @endif
         </header>
     </div>
 

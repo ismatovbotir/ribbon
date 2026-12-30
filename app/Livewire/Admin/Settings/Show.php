@@ -28,6 +28,9 @@ class Show extends Component
 
     public ?string $adminEmail = null;
 
+    /** One text for all three languages, for example "24/7" or "9:00-18:00". */
+    public ?string $workingHours = null;
+
     public ?string $telegramBotToken = null;
 
     public ?string $subscriptionPrice = null;
@@ -48,6 +51,7 @@ class Show extends Component
     {
         $this->adminPhone = $this->setting->admin_phone;
         $this->adminEmail = $this->setting->admin_email;
+        $this->workingHours = $this->setting->working_hours[config('ribbon.locales')[0]] ?? null;
         $this->telegramBotToken = $this->setting->telegram_bot_token;
         $this->subscriptionPrice = $this->setting->subscription_price_uzs !== null ? (string) $this->setting->subscription_price_uzs : null;
         $this->graceDays = (string) $this->setting->graceDays();
@@ -121,6 +125,7 @@ class Show extends Component
         $this->validate([
             'adminPhone' => ['nullable', 'string', 'max:32'],
             'adminEmail' => ['nullable', 'email', 'max:255'],
+            'workingHours' => ['nullable', 'string', 'max:60'],
             'subscriptionPrice' => ['nullable', 'integer', 'min:0', 'max:2000000000'],
             'graceDays' => ['required', 'integer', 'min:0', 'max:60'],
             'reminderDays' => ['required', 'integer', 'min:0', 'max:30'],
@@ -129,6 +134,7 @@ class Show extends Component
         $this->setting->update([
             'admin_phone' => $this->adminPhone,
             'admin_email' => $this->adminEmail,
+            'working_hours' => filled($this->workingHours) ? array_fill_keys(config('ribbon.locales'), trim($this->workingHours)) : null,
             'subscription_price_uzs' => filled($this->subscriptionPrice) ? (int) $this->subscriptionPrice : null,
             'subscription_grace_days' => (int) $this->graceDays,
             'subscription_reminder_days' => (int) $this->reminderDays,
