@@ -322,7 +322,12 @@ return [
     'products.core_width_too_narrow' => 'Vtulka ribbondan tor bo\'lishi mumkin emas.',
     'products.create.section_price' => 'Narx',
     'products.create.price_label' => 'Bir dona narxi (dona)',
-    'products.create.price_caption' => 'Qadoq va quti narxlarini saqlagandan keyin qo\'shishingiz mumkin.',
+    'products.create.box_add' => "Quti qo'shish",
+    'products.create.box_remove' => "Qutini olib tashlash",
+    'products.create.box_qty_label' => "Qutidagi donalar soni",
+    'products.create.box_price_label' => "Quti narxi",
+    'products.create.box_price_caption' => "Bo'sh qoldirsangiz, dona narxi × soni olinadi (maydonda ko'rsatilgan).",
+    'products.create.price_caption' => "Bir dona uchun majburiy narx. Qadoq narxini saqlagandan keyin qo'shishingiz mumkin.",
 
     'products.moq_label' => 'Minimal buyurtma',
     'products.moq_unit' => 'dona',

@@ -322,7 +322,12 @@ return [
     'products.core_width_too_narrow' => 'Втулка не может быть уже риббона.',
     'products.create.section_price' => 'Цена',
     'products.create.price_label' => 'Цена за штуку (шт)',
-    'products.create.price_caption' => 'Цены за упаковку и коробку можно добавить после сохранения.',
+    'products.create.box_add' => "Добавить коробку",
+    'products.create.box_remove' => "Убрать коробку",
+    'products.create.box_qty_label' => "Штук в коробке",
+    'products.create.box_price_label' => "Цена за коробку",
+    'products.create.box_price_caption' => "Оставьте пустым, чтобы взять цену за штуку × количество (показано в поле).",
+    'products.create.price_caption' => "Обязательная цена за одну штуку. Цену за упаковку можно добавить после сохранения.",
 
     'products.moq_label' => 'Минимальный заказ',
     'products.moq_unit' => 'шт.',

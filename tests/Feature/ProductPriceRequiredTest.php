@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\Admin\Products\Show as AdminProductShow;
 use App\Livewire\Sellers\Products\Create;
+use App\Livewire\Sellers\Products\Edit;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\City;
@@ -100,6 +101,36 @@ class ProductPriceRequiredTest extends TestCase
         $form->call('submit')->assertHasNoErrors();
         $this->assertSame(1, Product::count());
         $form->assertDontSeeHtml('wire:model="slug');
+    }
+
+    public function test_a_box_can_be_added_while_creating_and_an_empty_box_price_is_the_multiple(): void
+    {
+        // A box price without the quantity makes no sense.
+        $this->createForm()->set('pcsPrice', '1500')->set('boxPrice', '30000')->call('save')->assertHasErrors(['boxQty']);
+        $this->assertSame(0, Product::count());
+
+        $this->createForm()->set('pcsPrice', '1500')->set('boxQty', '24')->call('save')->assertHasNoErrors();
+        $product = Product::sole();
+        $box = $product->prices()->where('unit', 'box')->sole();
+        $this->assertSame(24, (int) $box->qty_in_pcs);
+        $this->assertEquals(36000, $box->price);
+        $this->assertFalse($box->is_vitrin);
+        $this->assertTrue($product->prices()->where('unit', 'pcs')->sole()->is_vitrin);
+
+        // The edit page does the same when a unit is added with the price left empty.
+        Livewire::actingAs($this->seller->users()->firstOrFail())->test(Edit::class, ['product' => $product])
+            ->call('startEnable', 'pack')
+            ->set('newRowForm.pack.qty_in_pcs', 6)
+            ->call('saveEnable', 'pack')
+            ->assertHasNoErrors();
+        $this->assertEquals(9000, $product->prices()->where('unit', 'pack')->sole()->price);
+    }
+
+    public function test_a_box_price_typed_by_the_seller_is_kept(): void
+    {
+        $this->createForm()->set('pcsPrice', '1500')->set('boxQty', '24')->set('boxPrice', '33000')->call('save')->assertHasNoErrors();
+
+        $this->assertEquals(33000, Product::sole()->prices()->where('unit', 'box')->sole()->price);
     }
 
     public static function invalidPrices(): array

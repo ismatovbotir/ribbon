@@ -58,6 +58,11 @@ class Create extends Component
     /** Required pcs price in UZS. Pack and box prices are added on the edit page. */
     public ?string $pcsPrice = null;
 
+    /** Optional box: how many pcs it holds and its price (empty price = pcs price × quantity). */
+    public ?string $boxQty = null;
+
+    public ?string $boxPrice = null;
+
     /** Minimum order quantity in pcs. */
     public $moqPcs = 1;
 
@@ -340,6 +345,8 @@ class Create extends Component
             2 => $this->selectedCategory ? $this->parameterRules($this->selectedCategory) : [],
             3 => [
                 'pcsPrice' => ['required', 'numeric', 'min:0.01'],
+                'boxQty' => ['nullable', 'required_with:boxPrice', 'integer', 'min:2', 'max:1000000'],
+                'boxPrice' => ['nullable', 'numeric', 'min:0.01'],
                 'moqPcs' => ['required', 'integer', 'min:1', 'max:1000000'],
             ],
             default => [],
@@ -419,6 +426,17 @@ class Create extends Component
             ]);
 
             $product->prices()->where('unit', 'pcs')->firstOrFail()->update(['price' => $this->pcsPrice]);
+
+            // The box the seller added on the price step. A box price left
+            // empty is the suggested one: pcs price × pcs in the box.
+            if ((int) $this->boxQty > 0) {
+                $product->prices()->create([
+                    'unit' => 'box',
+                    'qty_in_pcs' => (int) $this->boxQty,
+                    'price' => is_numeric($this->boxPrice) ? $this->boxPrice : round((float) $this->pcsPrice * (int) $this->boxQty, 2),
+                    'is_vitrin' => false,
+                ]);
+            }
 
             foreach ($category->parameters as $parameter) {
                 $this->persistParameterValue($product, $parameter);

@@ -322,7 +322,12 @@ return [
     'products.core_width_too_narrow' => 'The core cannot be narrower than the ribbon.',
     'products.create.section_price' => 'Price',
     'products.create.price_label' => 'Price per piece (pcs)',
-    'products.create.price_caption' => 'You can add pack and box prices after saving.',
+    'products.create.box_add' => "Add a box",
+    'products.create.box_remove' => "Remove box",
+    'products.create.box_qty_label' => "Pieces in a box",
+    'products.create.box_price_label' => "Price per box",
+    'products.create.box_price_caption' => "Leave empty to use the piece price × the quantity shown in the field.",
+    'products.create.price_caption' => "The required price for one piece. A pack price can be added after saving.",
 
     'products.moq_label' => 'Minimum order',
     'products.moq_unit' => 'pcs',

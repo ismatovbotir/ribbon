@@ -502,6 +502,16 @@ class Edit extends Component
             return;
         }
 
+        // A price left empty is the suggested one shown in the field: pcs price × quantity.
+        $pcsPrice = (float) $this->product->prices()->where('unit', 'pcs')->value('price');
+        $quantity = $this->newRowForm[$unit]['qty_in_pcs'] ?? null;
+
+        if (($this->newRowForm[$unit]['price'] ?? '') === '' || ($this->newRowForm[$unit]['price'] ?? null) === null) {
+            if ($pcsPrice > 0 && is_numeric($quantity) && (int) $quantity > 0) {
+                $this->newRowForm[$unit]['price'] = (string) round($pcsPrice * (int) $quantity, 2);
+            }
+        }
+
         $this->validate([
             "newRowForm.{$unit}.qty_in_pcs" => ['required', 'integer', 'min:1'],
             "newRowForm.{$unit}.price" => ['required', 'numeric', 'min:0.01'],

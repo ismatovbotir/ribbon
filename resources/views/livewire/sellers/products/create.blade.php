@@ -151,6 +151,41 @@
                     <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
                 @enderror
 
+                {{-- Optional box: pcs in the box, then its price (suggested: pcs price × quantity) --}}
+                <div class="mt-4 rounded-sm border border-border p-4" x-data="{ open: @js($boxQty !== null && $boxQty !== '' || $errors->has('boxQty') || $errors->has('boxPrice')) }">
+                    <button type="button" x-show="! open" x-on:click="open = true" class="text-sm font-medium text-accent-700 hover:underline">+ {{ __('sellers.products.create.box_add') }}</button>
+                    <div x-show="open" x-cloak>
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-sm font-semibold text-text-primary">{{ __('sellers.products.unit.box') }}</p>
+                            <button type="button" x-on:click="open = false; $wire.boxQty = null; $wire.boxPrice = null" class="text-xs text-text-secondary underline hover:text-text-primary">{{ __('sellers.products.create.box_remove') }}</button>
+                        </div>
+                        <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label for="box-qty" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.create.box_qty_label') }}</label>
+                                <div class="flex items-center gap-2">
+                                    <x-input id="box-qty" type="number" min="2" step="1" wire:model="boxQty" class="w-44 text-right" :error="$errors->has('boxQty')" />
+                                    <span class="text-sm text-text-secondary">{{ __('sellers.products.moq_unit') }}</span>
+                                </div>
+                                @error('boxQty')
+                                    <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+                            <div>
+                                <label for="box-price" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.create.box_price_label') }}</label>
+                                <div class="flex items-center gap-2">
+                                    <x-input id="box-price" type="number" min="0.01" step="0.01" wire:model="boxPrice" class="w-44 text-right" :error="$errors->has('boxPrice')" aria-describedby="box-price-hint"
+                                        x-bind:placeholder="(Number($wire.boxQty) > 0 && Number($wire.pcsPrice) > 0) ? Math.round(Number($wire.boxQty) * Number($wire.pcsPrice) * 100) / 100 : ''" />
+                                    <span class="text-sm text-text-secondary">UZS</span>
+                                </div>
+                                <p id="box-price-hint" class="mt-1 text-xs text-text-muted">{{ __('sellers.products.create.box_price_caption') }}</p>
+                                @error('boxPrice')
+                                    <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="mt-4">
                     <label for="moq-pcs" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.moq_label') }} <span class="text-danger-600">*</span></label>
                     <div class="flex items-center gap-2">

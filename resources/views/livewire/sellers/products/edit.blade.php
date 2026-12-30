@@ -283,7 +283,8 @@
                                     <div>
                                         <div class="flex items-center gap-2">
                                             <label for="new-price-{{ $unit }}" class="relative text-sm text-text-secondary">{{ __('sellers.products.edit.pricing.price_label') }}<span class="sr-only"> {{ __('sellers.products.unit.'.$unit) }}</span></label>
-                                            <x-input id="new-price-{{ $unit }}" type="number" min="0" step="0.01" wire:model="newRowForm.{{ $unit }}.price" class="h-9 w-36 text-right text-base" :error="$errors->has('newRowForm.'.$unit.'.price')" />
+                                            <x-input id="new-price-{{ $unit }}" type="number" min="0" step="0.01" wire:model="newRowForm.{{ $unit }}.price" class="h-9 w-36 text-right text-base" :error="$errors->has('newRowForm.'.$unit.'.price')"
+                                                x-bind:placeholder="(Number($wire.newRowForm['{{ $unit }}']?.qty_in_pcs) > 0 && Number($wire.priceForm.pcs?.price) > 0) ? Math.round(Number($wire.newRowForm['{{ $unit }}']?.qty_in_pcs) * Number($wire.priceForm.pcs.price) * 100) / 100 : ''" />
                                             <span class="text-sm text-text-secondary">UZS</span>
                                         </div>
                                         @error('newRowForm.'.$unit.'.price')

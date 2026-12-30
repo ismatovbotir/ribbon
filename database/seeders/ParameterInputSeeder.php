@@ -56,6 +56,7 @@ class ParameterInputSeeder extends Seeder
                     'Green' => '#2E7D32', 'Yellow' => '#E9C21B', 'Silver' => '#B9BDC3', 'Gold' => '#C9A227',
                 ]],
                 'Printhead type' => ['input' => 'buttons', 'default' => 'Flat head'],
+                'Application / industry' => ['active' => false],
             ],
             'TT labels' => [
                 'Gap' => ['default' => 3],
