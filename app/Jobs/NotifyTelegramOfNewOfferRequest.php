@@ -4,14 +4,12 @@ namespace App\Jobs;
 
 use App\Models\OfferRequest;
 use App\Models\Setting;
-use App\Services\TelegramBotService;
+use App\Models\TelegramOutboxMessage;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Mirrors NotifyTelegramOfNewSeller exactly (same bot/chat config, same
- * fire-and-forget-with-logging error handling, and deliberately NOT
- * ShouldQueue for the same reason — see that class's docblock) — this is
+ * Mirrors NotifyTelegramOfNewSeller (same bot/chat config, sent by cron) — this is
  * the Super-Admin-only counterpart for buyers' Commercial Offer requests,
  * which is why admin/offers is itself gated behind EnsureUserIsSuperAdmin:
  * whoever gets this Telegram message is the only staff role that can act
@@ -31,7 +29,7 @@ class NotifyTelegramOfNewOfferRequest
     /**
      * Execute the job.
      */
-    public function handle(TelegramBotService $telegram): void
+    public function handle(): void
     {
         $botToken = Setting::current()->effectiveTelegramBotToken();
         $chatId = config('services.telegram.super_admin_chat_id');
@@ -54,21 +52,21 @@ class NotifyTelegramOfNewOfferRequest
 
         $lines = [
             '<b>New commercial offer request</b>',
-            "Phone: {$this->offerRequest->phone}",
+            'Phone: '.e($this->offerRequest->phone),
         ];
 
         if ($this->offerRequest->company_name) {
-            $lines[] = "Company: {$this->offerRequest->company_name}";
+            $lines[] = 'Company: '.e($this->offerRequest->company_name);
         }
 
         if ($this->offerRequest->email) {
-            $lines[] = "Email: {$this->offerRequest->email}";
+            $lines[] = 'Email: '.e($this->offerRequest->email);
         }
 
-        $lines[] = "Items: {$itemCount} across {$sellerNames->count()} seller(s) (".$sellerNames->implode(', ').')';
+        $lines[] = "Items: {$itemCount} across {$sellerNames->count()} seller(s) (".e($sellerNames->implode(', ')).')';
         $lines[] = 'Total: '.number_format($grandTotal).' UZS';
         $lines[] = route('admin.offers.show', $this->offerRequest);
 
-        $telegram->sendMessage($botToken, $chatId, implode("\n", $lines), 'HTML');
+        TelegramOutboxMessage::add($chatId, implode("\n", $lines));
     }
 }

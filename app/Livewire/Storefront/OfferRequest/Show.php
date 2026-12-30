@@ -206,11 +206,9 @@ class Show extends Component
         // Dispatched after the transaction commits (not from inside the
         // closure) so the job — and whoever reads its Telegram message and
         // clicks straight through to /admin/offers — never race a
-        // not-yet-committed row.
+        // not-yet-committed row. Both only store the alerts; cron sends them.
         NotifyTelegramOfNewOfferRequest::dispatch($offerRequest);
-
-        // After the response: the buyer's confirmation never waits on Telegram.
-        NotifySellersOfOfferRequest::dispatchAfterResponse($offerRequest);
+        NotifySellersOfOfferRequest::dispatch($offerRequest);
 
         $this->submitted = true;
     }

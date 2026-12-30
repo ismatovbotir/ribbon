@@ -331,4 +331,20 @@ class MvpBuyerAndSellerInfoTest extends TestCase
         $brand->update(['logo_path' => null]);
         $this->get($url)->assertOk()->assertSee('Logo Brand')->assertDontSee('data-brand-logo', false);
     }
+
+    public function test_a_seller_without_a_phone_has_no_show_phone_button_and_can_add_one_later(): void
+    {
+        $seller = $this->seller();
+        $seller->update(['phone' => '']);
+        $product = $this->product($seller);
+        $url = route('storefront.products.show', ['productSlug' => $product->slug['uz']]);
+
+        $this->get($url)->assertOk()->assertDontSee('revealPhone', false);
+
+        Livewire::actingAs($seller->users()->first())->test(Profile::class)
+            ->set('phone', 'abc')->call('saveBusinessInfo')->assertHasErrors('phone')
+            ->set('phone', '+998901234567')->call('saveBusinessInfo')->assertHasNoErrors();
+
+        $this->get($url)->assertOk()->assertSee('revealPhone', false)->assertDontSee('+998901234567');
+    }
 }

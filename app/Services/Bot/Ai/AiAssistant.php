@@ -11,9 +11,9 @@ use Anthropic\Core\Exceptions\RateLimitException;
 use Anthropic\Messages\Message;
 use App\Models\ChatSession;
 use App\Models\Setting;
+use App\Models\TelegramOutboxMessage;
 use App\Services\Bot\BotReply;
 use App\Services\Bot\BotText;
-use App\Services\TelegramBotService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -85,7 +85,6 @@ PROMPT;
     public function __construct(
         private readonly ClaudeClient $client,
         private readonly KnowledgeTools $tools,
-        private readonly TelegramBotService $telegram,
     ) {}
 
     public function isAvailable(): bool
@@ -572,16 +571,15 @@ PROMPT;
         }
     }
 
-    /** Same delivery path as `chat-messages:send`: effective bot token to the Super Admin chat. */
+    /** Sent by cron, see TelegramOutboxMessage. */
     private function alertSuperAdmin(string $reason): void
     {
-        $token = Setting::current()->effectiveTelegramBotToken();
         $chatId = config('services.telegram.super_admin_chat_id');
 
-        if (! $token || ! $chatId) {
+        if (! $chatId || ! Setting::current()->effectiveTelegramBotToken()) {
             return;
         }
 
-        $this->telegram->sendMessage($token, $chatId, "AI assistant paused: {$reason}. Rule bot is answering.");
+        TelegramOutboxMessage::add($chatId, e("AI assistant paused: {$reason}. Rule bot is answering."));
     }
 }

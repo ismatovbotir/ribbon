@@ -9,6 +9,9 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+// Telegram alerts (new sellers, requests, decisions). First, so nothing delays them.
+Schedule::command('telegram:send')->everyMinute()->withoutOverlapping(5);
+
 // Shared hosting runs only `schedule:run` from cron; the command is
 // idempotent (see seller_subscription_reminders), so overlapping/repeated
 // runs are safe.

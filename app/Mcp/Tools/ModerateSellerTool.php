@@ -17,6 +17,7 @@ class ModerateSellerTool extends RibbonTool
         $data = $request->validate([
             'seller_id' => ['required', 'integer'],
             'decision' => ['required', 'in:approve,reject,suspend'],
+            'inn' => ['required_if:decision,approve', 'nullable', 'string'],
             'reason' => ['required_unless:decision,approve', 'nullable', 'string', 'max:1000'],
         ]);
 
@@ -24,6 +25,11 @@ class ModerateSellerTool extends RibbonTool
 
         if (! $seller) {
             return Response::error('No seller with id '.$data['seller_id'].'.');
+        }
+
+        // The seller can correct the INN during review, so the check may be out of date.
+        if (filled($data['inn'] ?? null) && $data['inn'] !== $seller->vat_number) {
+            return Response::error('The INN of this seller is now '.$seller->vat_number.', not '.$data['inn'].'. Check the company again first.');
         }
 
         if ($data['decision'] === 'suspend' && $seller->status !== 'approved') {
@@ -48,6 +54,7 @@ class ModerateSellerTool extends RibbonTool
         return [
             'seller_id' => $schema->integer()->required(),
             'decision' => $schema->string()->enum(['approve', 'reject', 'suspend'])->required(),
+            'inn' => $schema->string()->description('Required for approve: the INN the owner checked.'),
             'reason' => $schema->string()->description('Required for reject and suspend; shown to the seller.'),
         ];
     }

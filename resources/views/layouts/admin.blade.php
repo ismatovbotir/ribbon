@@ -27,6 +27,11 @@
 
         <x-panel.shell :tag="__('admin.ui.admin_tag')" :logout-label="__('admin.ui.log_out')" :open-label="__('admin.ui.open_navigation')" :close-label="__('admin.ui.close_navigation')" :user-name="Auth::user()->name" :user-sub="$adminRole->name" :breadcrumb="$breadcrumb ?? []">
             <x-slot:nav><x-admin.nav /></x-slot:nav>
+            @can('super-admin')
+                @if (\App\Models\TelegramOutboxMessage::isStuck())
+                    <x-alert variant="warning">{{ __('admin.telegram_outbox_stuck') }}</x-alert>
+                @endif
+            @endcan
             {{ $slot }}
         </x-panel.shell>
 

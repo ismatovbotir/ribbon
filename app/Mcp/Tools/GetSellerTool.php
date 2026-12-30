@@ -37,6 +37,9 @@ class GetSellerTool extends RibbonTool
             'status' => $seller->status,
             'rejected_or_suspended_reason' => $seller->rejected_reason,
             'is_vat_payer' => $seller->is_vat_payer,
+            'vat_reg_code' => $seller->vat_reg_code,
+            'district_code' => $seller->district_code,
+            'branches' => $seller->branches,
             'users' => $seller->users()->get()->map(fn (User $u) => ['name' => $u->name, 'email' => $u->email])->all(),
             'subscription' => [
                 'status' => $sub['status'],

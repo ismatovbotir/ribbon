@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'telegram_outbox_stuck' => 'Telegram xabarlari 15 daqiqadan beri yuborilmayapti. Cron har daqiqada «php artisan schedule:run»ni ishga tushirayotganini va bot Sozlamalarda ulanganini tekshiring.',
+    'sellers.inn_changed' => 'Bu sahifa ochiq turganda sotuvchi STIRni oʻzgartirdi. Quyidagi yangi kompaniya maʼlumotlarini tekshirib, qaror qiling.',
     'writer.title' => 'Claude yordamchi',
     'writer.subtitle' => 'Claude qoralama yozadi. Tekshirish va chop etish har doim insonda.',
     'writer.new_draft' => 'Yangi maqola qoralamasi',

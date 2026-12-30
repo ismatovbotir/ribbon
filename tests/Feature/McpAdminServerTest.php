@@ -101,7 +101,10 @@ class McpAdminServerTest extends TestCase
         RibbonAdminServer::actingAs($admin)->tool(ModerateSellerTool::class, ['seller_id' => $seller->id, 'decision' => 'reject'])
             ->assertHasErrors(); // reason required
 
-        RibbonAdminServer::actingAs($admin)->tool(ModerateSellerTool::class, ['seller_id' => $seller->id, 'decision' => 'approve'])
+        RibbonAdminServer::actingAs($admin)->tool(ModerateSellerTool::class, ['seller_id' => $seller->id, 'decision' => 'approve', 'inn' => '999999999'])
+            ->assertHasErrors();
+        $this->assertSame('pending', $seller->fresh()->status);
+        RibbonAdminServer::actingAs($admin)->tool(ModerateSellerTool::class, ['seller_id' => $seller->id, 'decision' => 'approve', 'inn' => $seller->vat_number])
             ->assertOk()->assertSee('pending → approved');
 
         $seller->refresh();

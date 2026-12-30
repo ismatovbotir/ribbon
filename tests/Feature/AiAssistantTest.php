@@ -83,6 +83,8 @@ class AiAssistantTest extends TestCase
     /** @return list<\Illuminate\Http\Client\Request> */
     private function alerts(): array
     {
+        $this->artisan('telegram:send')->run(); // sent by cron
+
         return collect(Http::recorded())->map(fn ($pair) => $pair[0])
             ->filter(fn ($r) => str_ends_with($r->url(), '/sendMessage') && (string) $r['chat_id'] === '777')
             ->values()->all();

@@ -29,6 +29,10 @@ class Show extends Component
     #[Locked]
     public Seller $seller;
 
+    /** The INN staff were shown: the seller can correct it during review. */
+    #[Locked]
+    public string $reviewedInn = '';
+
     public bool $showRejectForm = false;
 
     public string $rejectReason = '';
@@ -42,6 +46,29 @@ class Show extends Component
         $this->authorizeAdmin('sellers.moderate');
 
         $this->seller = $seller;
+        $this->reviewedInn = (string) $seller->vat_number;
+    }
+
+    /** Runs the decision only if it is about the company staff looked at. */
+    private function decide(callable $decision): bool
+    {
+        $this->resetErrorBag('reviewedInn');
+
+        return DB::transaction(function () use ($decision) {
+            $inn = (string) Seller::whereKey($this->seller->id)->lockForUpdate()->value('vat_number');
+
+            if ($inn !== $this->reviewedInn) {
+                $this->seller->refresh();
+                $this->reviewedInn = $inn;
+                $this->addError('reviewedInn', __('admin.sellers.inn_changed'));
+
+                return false;
+            }
+
+            $decision();
+
+            return true;
+        });
     }
 
     /**
@@ -77,7 +104,9 @@ class Show extends Component
     {
         $this->authorizeAdmin('sellers.moderate');
 
-        $this->seller->approve($this->actingAdmin());
+        if (! $this->decide(fn () => $this->seller->approve($this->actingAdmin()))) {
+            return;
+        }
 
         session()->flash('status', __('admin.ui.seller_approved'));
     }
@@ -106,9 +135,13 @@ class Show extends Component
             'rejectReason' => ['required', 'string', 'max:1000'],
         ]);
 
-        $this->seller->reject($this->actingAdmin(), $this->rejectReason);
-
+        $decided = $this->decide(fn () => $this->seller->reject($this->actingAdmin(), $this->rejectReason));
         $this->showRejectForm = false;
+
+        if (! $decided) {
+            return;
+        }
+
         $this->rejectReason = '';
 
         session()->flash('status', __('admin.ui.seller_rejected'));

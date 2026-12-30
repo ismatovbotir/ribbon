@@ -233,7 +233,7 @@
 
                     @if ($phoneRevealed && $revealedPhone)
                         <x-button tag="a" variant="secondary" href="tel:{{ $revealedPhone }}" class="mt-2 w-full font-mono" aria-live="polite">{{ $revealedPhone }}</x-button>
-                    @else
+                    @elseif ($sellerHasPhone)
                         <x-button variant="secondary" wire:click="revealPhone" wire:loading.attr="disabled" wire:target="revealPhone" class="mt-2 w-full">{{ __('storefront.product_detail.show_phone') }}</x-button>
                     @endif
                     @error('phone')
@@ -398,10 +398,10 @@
 
     {{-- Bottom bar, product mode (below lg). The only fixed element on this page; yellow CTA = "Request offer". --}}
     <div class="elev-up fixed inset-x-0 bottom-0 z-(--z-bar) border-t border-border-strong bg-surface px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] lg:hidden">
-        <div class="mx-auto grid max-w-xl gap-2 {{ $phoneRevealed && $revealedPhone ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-2' }}">
+        <div class="mx-auto grid max-w-xl gap-2 {{ ! $sellerHasPhone ? '' : ($phoneRevealed && $revealedPhone ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-2') }}">
             @if ($phoneRevealed && $revealedPhone)
                 <x-button tag="a" variant="secondary" href="tel:{{ $revealedPhone }}" class="min-h-12 px-3 font-mono" aria-live="polite">{{ $revealedPhone }}</x-button>
-            @else
+            @elseif ($sellerHasPhone)
                 <x-button variant="secondary" wire:click="revealPhone" wire:loading.attr="disabled" wire:target="revealPhone" class="min-h-12 px-3">{{ __('storefront.product_detail.show_phone') }}</x-button>
             @endif
             <x-button variant="cta" wire:click="requestOffer" wire:loading.attr="disabled" wire:target="requestOffer" class="min-h-12 px-3 font-semibold">{{ __('storefront.product_detail.request_offer') }}</x-button>

@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'telegram_outbox_stuck' => 'Telegram alerts have been waiting for more than 15 minutes. Check that cron runs “php artisan schedule:run” every minute and that the bot is connected in Settings.',
+    'sellers.inn_changed' => 'The seller changed the tax number while this page was open. Check the new company details below, then decide.',
     'writer.title' => 'Claude writer',
     'writer.subtitle' => 'Claude writes drafts. A person checks and publishes everything.',
     'writer.new_draft' => 'New article draft',

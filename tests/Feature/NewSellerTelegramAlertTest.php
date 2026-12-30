@@ -40,6 +40,7 @@ class NewSellerTelegramAlertTest extends TestCase
         Http::fake(['api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 1]])]);
 
         $seller = $this->register();
+        $this->artisan('telegram:send');
 
         Http::assertSentCount(1);
         Http::assertSent(function (Request $request) use ($seller) {
@@ -62,6 +63,7 @@ class NewSellerTelegramAlertTest extends TestCase
         Http::fake(['api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 1]])]);
 
         $seller = $this->register('Plain');
+        $this->artisan('telegram:send');
 
         Http::assertSent(fn (Request $request) => str_contains($request['text'], 'http://127.0.0.1:8000/admin/sellers/'.$seller->id)
             && ! isset($request['reply_markup']));
@@ -73,6 +75,7 @@ class NewSellerTelegramAlertTest extends TestCase
         Http::fake();
 
         $this->register('Quiet');
+        $this->artisan('telegram:send');
 
         Http::assertNothingSent();
     }

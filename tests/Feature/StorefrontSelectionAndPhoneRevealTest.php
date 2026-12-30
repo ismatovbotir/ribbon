@@ -182,12 +182,6 @@ class StorefrontSelectionAndPhoneRevealTest extends TestCase
 
     public function test_phone_is_absent_from_initial_html(): void
     {
-        // Auto-enables once the frontend engineer removes the always-rendered
-        // seller phone from the Blade view and wires revealPhone.
-        if (str_contains(file_get_contents(resource_path('views/livewire/storefront/products/show.blade.php')), 'seller->phone')) {
-            $this->markTestSkipped('products/show.blade.php still renders seller->phone; pending frontend wiring.');
-        }
-
         $this->makeProduct();
 
         $html = $this->get('/products/p1-uz')->assertOk()->getContent();

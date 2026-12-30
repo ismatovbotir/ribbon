@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 
-#[Fillable(['name', 'director', 'address', 'map_url', 'country_id', 'region_id', 'city_id', 'vat_number', 'phone', 'logo_path', 'is_vat_payer', 'payment_methods', 'warranty_info', 'status', 'approved_by', 'approved_at', 'rejected_reason', 'subscription_paid_until'])]
+#[Fillable(['name', 'director', 'address', 'map_url', 'country_id', 'region_id', 'city_id', 'vat_number', 'phone', 'logo_path', 'is_vat_payer', 'vat_reg_code', 'district_code', 'branches', 'payment_methods', 'warranty_info', 'status', 'approved_by', 'approved_at', 'rejected_reason', 'subscription_paid_until'])]
 class Seller extends Model
 {
     public const PAYMENT_METHODS = ['transfer', 'cash', 'card', 'installments'];
@@ -27,6 +27,7 @@ class Seller extends Model
         return [
             'approved_at' => 'datetime',
             'is_vat_payer' => 'boolean',
+            'branches' => 'array',
             'payment_methods' => 'array',
             'subscription_paid_until' => 'date:Y-m-d',
         ];
@@ -149,7 +150,8 @@ class Seller extends Model
     }
 
     /**
-     * Send a corrected application back for review. The old rejection reason
+     * Send a corrected application for review, after a rejection or while it
+     * is still waiting (wrong INN). The old rejection reason
      * is kept so staff can see what was wrong; approve() clears it.
      */
     public function resubmit(array $data): void
@@ -157,13 +159,15 @@ class Seller extends Model
         DB::transaction(function () use ($data) {
             $current = static::whereKey($this->id)->lockForUpdate()->firstOrFail();
 
-            abort_unless($current->status === 'rejected', 403);
+            abort_unless(in_array($current->status, ['pending', 'rejected'], true), 403);
+
+            $oldInn = $current->vat_number === $data['vat_number'] ? null : $current->vat_number;
 
             $this->fill($data);
             $this->status = 'pending';
             $this->save();
 
-            DB::afterCommit(fn () => NotifyTelegramOfNewSeller::dispatch($this));
+            DB::afterCommit(fn () => NotifyTelegramOfNewSeller::dispatch($this, $oldInn));
         });
     }
 

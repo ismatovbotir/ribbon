@@ -5,6 +5,7 @@ namespace App\Livewire\Sellers\Profile;
 use App\Livewire\Concerns\AuthorizesSeller;
 use App\Models\Seller;
 use App\Models\Setting;
+use App\Rules\PhoneNumber;
 use App\Rules\YandexMapUrl;
 use App\Services\SellerTelegramService;
 use Illuminate\Support\Facades\Auth;
@@ -48,6 +49,9 @@ class Index extends Component
 
     public string $mapUrl = '';
 
+    /** The company phone buyers see; optional. */
+    public string $phone = '';
+
     public function mount(): void
     {
         $seller = $this->seller();
@@ -61,6 +65,7 @@ class Index extends Component
         $this->paymentMethods = $seller->payment_methods ?? [];
         $this->warrantyInfo = (string) $seller->warranty_info;
         $this->mapUrl = (string) $seller->map_url;
+        $this->phone = (string) $seller->phone;
     }
 
     /** Each user links their own chat, so Employees can do this too. */
@@ -91,13 +96,16 @@ class Index extends Component
             'paymentMethods.*' => [Rule::in(Seller::PAYMENT_METHODS)],
             'warrantyInfo' => ['nullable', 'string', 'max:1000'],
             'mapUrl' => ['nullable', 'string', 'max:500', new YandexMapUrl],
+            'phone' => ['nullable', 'string', 'max:30', new PhoneNumber],
         ]);
 
         $this->seller()->update([
-            'is_vat_payer' => $this->vatPayer === '' ? null : $this->vatPayer === 'yes',
+            // With a VAT code from the register the status isn't the seller's to change.
+            'is_vat_payer' => $this->seller()->vat_reg_code ? true : ($this->vatPayer === '' ? null : $this->vatPayer === 'yes'),
             'payment_methods' => array_values($this->paymentMethods) ?: null,
             'warranty_info' => trim($this->warrantyInfo) ?: null,
             'map_url' => YandexMapUrl::normalize($this->mapUrl),
+            'phone' => trim($this->phone),
         ]);
 
         session()->flash('status', __('sellers.profile.business_saved'));

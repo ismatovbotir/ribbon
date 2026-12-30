@@ -21,8 +21,9 @@ use Livewire\WithFileUploads;
 /**
  * The only seller-panel page open before approval. The user enters an INN,
  * the company comes from the business register (hippo.uz) and can't be
- * edited; they add only what the register doesn't have: phone, city,
- * map link and logo. Read-only while under review, open again if rejected. Approved
+ * edited; they choose region and city and can add an address, phone,
+ * map link and logo. While under review the Owner can still correct a wrong INN;
+ * a rejected company can be sent again. Approved
  * sellers go to the dashboard. Every other seller page stays behind
  * {@see EnsureSellerIsAuthenticated}.
  */
@@ -36,14 +37,19 @@ class Index extends Component
     #[Locked]
     public ?array $company = null;
 
-    /** Set from the register; the user chooses only if we couldn't match it. */
+    /** The Owner pressed "Correct the INN" on a company under review. */
     #[Locked]
-    public ?int $registryRegionId = null;
+    public bool $correcting = false;
 
+    /** Filled in from the register when we can match it; the user can change it. */
     public ?int $regionId = null;
 
     public ?int $cityId = null;
 
+    /** Optional: where the company really works. Empty = the registered address. */
+    public string $address = '';
+
+    /** Optional; buyers see it after approval. */
     public string $phone = '';
 
     /** Optional Yandex Maps link. */
@@ -81,13 +87,34 @@ class Index extends Component
     private function canEdit(?Seller $seller): bool
     {
         return $seller === null
-            || ($seller->status === 'rejected' && Auth::user()->isOwnerOf($seller));
+            || (($seller->status === 'rejected' || ($seller->status === 'pending' && $this->correcting))
+                && Auth::user()->isOwnerOf($seller));
     }
 
-    /** The register's region wins over anything the client sends. */
-    private function region(): ?Region
+    private function canCorrect(?Seller $seller): bool
     {
-        return Region::find($this->registryRegionId ?? $this->regionId);
+        return $seller?->status === 'pending' && ! $this->correcting && Auth::user()->isOwnerOf($seller);
+    }
+
+    /** The company stays in review as it is until the corrected one is sent. */
+    public function startCorrection(): void
+    {
+        $seller = $this->seller();
+
+        abort_unless($this->canCorrect($seller), 403);
+
+        $this->changeInn();
+        $this->inn = $seller->vat_number;
+        $this->phone = $seller->phone;
+        $this->mapUrl = (string) $seller->map_url;
+        $this->correcting = true;
+    }
+
+    public function cancelCorrection(): void
+    {
+        $this->changeInn();
+        $this->logo = null;
+        $this->correcting = false;
     }
 
     #[Computed]
@@ -99,7 +126,7 @@ class Index extends Component
     #[Computed]
     public function cities()
     {
-        return City::where('region_id', $this->registryRegionId ?? $this->regionId)->orderBy('sort_order')->get();
+        return City::where('region_id', $this->regionId)->orderBy('sort_order')->get();
     }
 
     public function updatedRegionId(): void
@@ -146,10 +173,20 @@ class Index extends Component
         }
 
         $this->company = $company;
-        $this->registryRegionId = $registry->regionFor($company)?->id;
+        $this->regionId = $registry->regionFor($company)?->id;
+
+        // The same company again: keep what was entered for it.
+        $seller = $this->seller();
+
+        if ($seller?->vat_number === $company['inn']) {
+            $this->regionId = $seller->region_id;
+            $this->cityId = $seller->city_id;
+            $this->address = $seller->address === $company['address'] ? '' : $seller->address;
+        }
+
         unset($this->cities);
 
-        if ($this->cities->count() === 1) {
+        if (! $this->cityId && $this->cities->count() === 1) {
             $this->cityId = $this->cities->first()->id;
         }
     }
@@ -157,7 +194,7 @@ class Index extends Component
     /** Back to the INN step. */
     public function changeInn(): void
     {
-        $this->reset('company', 'registryRegionId', 'regionId', 'cityId');
+        $this->reset('company', 'regionId', 'cityId', 'address');
         $this->resetErrorBag();
         unset($this->cities);
     }
@@ -173,22 +210,21 @@ class Index extends Component
 
         abort_unless($this->canEdit($seller) && $this->company, 403);
 
-        $region = $this->region();
-
         $this->validate([
-            'regionId' => [Rule::requiredIf($this->registryRegionId === null), 'nullable', 'integer', 'exists:regions,id'],
-            'cityId' => ['required', 'integer', Rule::exists('cities', 'id')->where('region_id', $region?->id)],
-            'phone' => ['required', 'string', 'max:30', new PhoneNumber],
+            'regionId' => ['required', 'integer', 'exists:regions,id'],
+            'cityId' => ['required', 'integer', Rule::exists('cities', 'id')->where('region_id', $this->regionId)],
+            'address' => ['nullable', 'string', 'max:500'],
+            'phone' => ['nullable', 'string', 'max:30', new PhoneNumber],
             'mapUrl' => ['nullable', 'string', 'max:500', new YandexMapUrl],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:1024'],
         ], [
             'regionId.required' => __('sellers.validation.region_required'),
             'cityId.required' => __('sellers.validation.city_required'),
             'cityId.exists' => __('sellers.validation.city_invalid'),
-            'phone.required' => __('sellers.validation.phone_required'),
         ], [
             'regionId' => __('sellers.region_label'),
             'cityId' => __('sellers.city_label'),
+            'address' => __('sellers.company.address_label'),
             'phone' => __('sellers.phone_label'),
             'logo' => __('sellers.company_logo_label'),
         ]);
@@ -204,12 +240,17 @@ class Index extends Component
 
         RateLimiter::hit($throttleKey, 3600);
 
+        $region = Region::findOrFail($this->regionId);
+
         $data = [
             'name' => $this->company['name'],
             'vat_number' => $this->company['inn'],
             'director' => $this->company['director'],
-            'address' => $this->company['address'] ?? $region->name['uz'],
+            'address' => trim($this->address) ?: $this->company['address'] ?? $region->name['uz'],
             'is_vat_payer' => $this->company['vat_payer'],
+            'vat_reg_code' => $this->company['vat_code'],
+            'district_code' => $this->company['district'],
+            'branches' => $this->company['branches'],
             'country_id' => $region->country_id,
             'region_id' => $region->id,
             'city_id' => $this->cityId,
@@ -224,6 +265,7 @@ class Index extends Component
         $seller ? $seller->resubmit($data) : Seller::apply(Auth::user(), $data);
 
         $this->logo = null;
+        $this->correcting = false;
     }
 
     public function render()
@@ -233,7 +275,7 @@ class Index extends Component
         return view('livewire.sellers.company.index', [
             'seller' => $seller,
             'canEdit' => $this->canEdit($seller),
-            'registryRegion' => $this->registryRegionId ? $this->region() : null,
+            'canCorrect' => $this->canCorrect($seller),
         ])->layout('layouts.seller', [
             'title' => __('sellers.nav.section_company'),
             'breadcrumb' => [['label' => __('sellers.nav.section_company')]],

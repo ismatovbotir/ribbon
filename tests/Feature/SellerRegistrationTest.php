@@ -6,6 +6,7 @@ use App\Livewire\Admin\Sellers\Show as AdminSellerShow;
 use App\Livewire\Auth\Login;
 use App\Livewire\Sellers\Company\Index as CompanyIndex;
 use App\Livewire\Sellers\Products\Create as ProductCreate;
+use App\Livewire\Sellers\Profile\Index;
 use App\Livewire\Sellers\Profile\Index as ProfileIndex;
 use App\Livewire\Sellers\Register;
 use App\Models\City;
@@ -279,7 +280,7 @@ class SellerRegistrationTest extends TestCase
 
         $page()->set('inn', '399999999')->call('checkInn')->assertHasErrors(['inn' => __('sellers.company.inn_not_found')])->assertDontSeeHtml('id="field-phone"');
         $page()->set('inn', '300 123 456')->call('checkInn')->assertHasNoErrors()->assertSeeHtml('id="field-phone"')
-            ->call('submit')->assertHasErrors(['phone', 'cityId'])
+            ->call('submit')->assertHasErrors(['cityId'])->assertHasNoErrors(['phone'])
             ->call('changeInn')->assertDontSeeHtml('id="field-phone"');
 
         $this->assertSame(0, Seller::count());
@@ -342,5 +343,108 @@ class SellerRegistrationTest extends TestCase
         $page->set('mapUrl', 'New Co, Tashkent https://yandex.uz/maps/-/CDabc123')->call('submit')->assertHasNoErrors()
             ->assertSeeHtml('href="https://yandex.uz/maps/-/CDabc123"');
         $this->assertSame('https://yandex.uz/maps/-/CDabc123', Seller::sole()->map_url);
+    }
+
+    public function test_the_owner_can_correct_a_wrong_inn_while_the_company_is_under_review(): void
+    {
+        $user = User::factory()->create();
+        $this->fillCompany($user)->call('submit');
+        $adminPage = Livewire::actingAs($this->superAdmin())->test(AdminSellerShow::class, ['seller' => Seller::sole()]);
+
+        $page = Livewire::actingAs($user)->test(CompanyIndex::class)
+            ->assertSee(__('sellers.company.correct_inn'))
+            ->call('startCorrection')
+            ->assertSet('inn', '300123456')
+            ->set('inn', '399999999')->call('checkInn')->assertHasErrors('inn');
+        $this->assertSame('300123456', Seller::sole()->vat_number); // nothing lost by a failed check
+
+        $page->call('cancelCorrection')->assertSee('300123456')->call('checkInn')->assertForbidden();
+
+        Livewire::actingAs($user)->test(CompanyIndex::class)
+            ->call('startCorrection')->set('inn', '301111111')->call('checkInn')
+            ->set('cityId', $this->city->id)->call('submit')->assertHasNoErrors()
+            ->assertSet('correcting', false)->assertSee('301111111');
+
+        $seller = Seller::sole();
+        $this->assertSame(['301111111', 'pending'], [$seller->vat_number, $seller->status]);
+
+        $openTab = Livewire::actingAs($user)->test(CompanyIndex::class);
+
+        // Staff who had the old company open must look again before deciding.
+        $this->actingAs($this->superAdmin());
+        $adminPage = $adminPage->call('approve')->assertHasErrors('reviewedInn')->assertSee('301111111');
+        $this->assertSame('pending', $seller->fresh()->status);
+        $adminPage->call('approve')->assertHasNoErrors();
+        $this->assertSame('approved', $seller->fresh()->status);
+
+        // After approval the company is fixed.
+        $this->actingAs($user);
+        $openTab->call('startCorrection')->assertForbidden();
+    }
+
+    public function test_an_employee_cannot_correct_the_inn(): void
+    {
+        $this->fillCompany(User::factory()->create())->call('submit');
+        $employee = Seller::sole()->addEmployee(['name' => 'E', 'email' => 'e@example.test', 'password' => 'password123']);
+
+        Livewire::actingAs($employee)->test(CompanyIndex::class)
+            ->assertDontSee(__('sellers.company.correct_inn'))->call('startCorrection')->assertForbidden();
+    }
+
+    public function test_region_and_address_can_be_changed_and_the_phone_left_empty(): void
+    {
+        $other = Region::create(['country_id' => $this->region->country_id, 'name' => array_fill_keys(config('ribbon.locales'), 'Other')]);
+        $otherCity = City::create(['region_id' => $other->id, 'name' => array_fill_keys(config('ribbon.locales'), 'Other city')]);
+        $user = User::factory()->create();
+
+        $this->fillCompany($user)
+            ->assertSet('regionId', $this->region->id) // suggested by the register
+            ->set('regionId', $other->id)->set('cityId', $this->city->id)
+            ->call('submit')->assertHasErrors('cityId') // a city of another region
+            ->set('cityId', $otherCity->id)
+            ->set('phone', 'abc')->call('submit')->assertHasErrors('phone')
+            ->set('phone', '')->set('address', ' Shop 12, market ')
+            ->call('submit')->assertHasNoErrors();
+
+        $seller = Seller::sole();
+        $this->assertSame([$other->id, $otherCity->id, 'Shop 12, market', ''], [$seller->region_id, $seller->city_id, $seller->address, $seller->phone]);
+
+        // Checking the same INN again keeps what was entered.
+        Livewire::actingAs($user)->test(CompanyIndex::class)->call('startCorrection')->call('checkInn')
+            ->assertSet('regionId', $other->id)->assertSet('cityId', $otherCity->id)->assertSet('address', 'Shop 12, market');
+    }
+
+    public function test_vat_code_district_code_and_branches_are_saved_without_personal_numbers(): void
+    {
+        $branch = ['code' => '00001', 'name' => 'Shop', 'is_deleted' => false, 'director_pinfl' => '30000000000001', 'accountant_name' => 'Secret', 'account' => '2020', 'region_name' => 'Toshkent shahar', 'district_name' => 'Shayxontohur tumani', 'latitude' => '41.32', 'longitude' => '69.2', 'address' => 'Ko&#039;kcha 143'];
+        $this->fakeRegistry(['vat_reg_code' => '326070094084', 'branches' => [$branch, ['is_deleted' => true, 'name' => 'Closed'] + $branch, ['latitude' => 'x', 'name' => 'No map'] + $branch]]);
+        $user = User::factory()->create();
+
+        Livewire::actingAs($user)->test(CompanyIndex::class)->set('inn', '300123456')->call('checkInn')
+            ->assertSee('326070094084')->set('cityId', $this->city->id)->call('submit')->assertHasNoErrors();
+
+        $seller = Seller::sole();
+        $this->assertSame(['326070094084', true, '1417'], [$seller->vat_reg_code, $seller->is_vat_payer, $seller->district_code]);
+        $this->assertSame(['Shop', 'No map'], array_column($seller->branches, 'name'));
+        $this->assertSame([41.32, null], array_column($seller->branches, 'lat'));
+        $this->assertSame("Ko'kcha 143", $seller->branches[0]['address']);
+        $this->assertStringNotContainsString('30000000000001', json_encode($seller->branches));
+        $this->assertStringNotContainsString('Secret', json_encode($seller->branches));
+
+        Livewire::actingAs($this->superAdmin())->test(AdminSellerShow::class, ['seller' => $seller])
+            ->assertSee('Shayxontohur tumani')->assertSeeHtml('pt=69.2,41.32')->assertDontSee('Closed');
+
+        // The register decides the VAT status, not the seller.
+        $seller->approve($this->superAdmin());
+        Livewire::actingAs($user)->test(Index::class)->assertSee('326070094084')
+            ->set('vatPayer', 'no')->call('saveBusinessInfo')->assertHasNoErrors();
+        $this->assertTrue($seller->fresh()->is_vat_payer);
+    }
+
+    public function test_a_company_without_a_vat_code_is_not_a_vat_payer(): void
+    {
+        $this->fillCompany(User::factory()->create())->call('submit');
+
+        $this->assertFalse(Seller::sole()->is_vat_payer);
     }
 }

@@ -4,7 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Seller;
 use App\Models\Setting;
-use App\Services\TelegramBotService;
+use App\Models\TelegramOutboxMessage;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Facades\Log;
 
@@ -14,13 +14,7 @@ use Illuminate\Support\Facades\Log;
  * where it is approved (approval stays on the website, after the INN and
  * phone are checked).
  *
- * Deliberately NOT ShouldQueue — runs synchronously in-request when
- * dispatched. This app has no persistent queue worker guaranteed to be
- * running in every environment (no Supervisor/systemd/Horizon setup), so
- * queuing this silently stranded notifications in the `jobs` table with
- * nothing ever consuming them. A Telegram API call adds a small bit of
- * request latency, which is an acceptable tradeoff for a low-volume
- * "new seller applied" notification actually arriving.
+ * Sent by cron, see TelegramOutboxMessage.
  */
 class NotifyTelegramOfNewSeller
 {
@@ -28,9 +22,10 @@ class NotifyTelegramOfNewSeller
 
     public function __construct(
         public Seller $seller,
+        public ?string $oldInn = null,
     ) {}
 
-    public function handle(TelegramBotService $telegram): void
+    public function handle(): void
     {
         $botToken = Setting::current()->effectiveTelegramBotToken();
         $chatId = config('services.telegram.super_admin_chat_id');
@@ -51,10 +46,11 @@ class NotifyTelegramOfNewSeller
         $e = fn (?string $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         $lines = [
-            '<b>New seller application</b>',
+            $this->oldInn ? '<b>Seller changed their INN</b>' : '<b>New seller application</b>',
             'Company: '.$e($seller->name),
             'INN: <code>'.$e($seller->vat_number).'</code>',
-            'Phone: '.$e($seller->phone),
+            ...($this->oldInn ? ['Previous INN: <code>'.$e($this->oldInn).'</code>'] : []),
+            'Phone: '.($e($seller->phone) ?: '—'),
             'Address: '.$e(trim(($city ? $city.', ' : '').$seller->address)),
         ];
 
@@ -63,7 +59,7 @@ class NotifyTelegramOfNewSeller
         }
 
         if ($owner) {
-            $lines[] = 'Owner: '.$e($owner->name).' ('.$e($owner->email).')';
+            $lines[] = 'Owner: '.$e($owner->name).' ('.$e($owner->email).')'.($owner->mobile ? ', mobile '.$e($owner->mobile) : '');
         }
 
         $lines[] = 'Status: pending review';
@@ -75,11 +71,9 @@ class NotifyTelegramOfNewSeller
             $lines[] = $e($url);
         }
 
-        $telegram->sendMessage(
-            $botToken,
+        TelegramOutboxMessage::add(
             $chatId,
             implode("\n", $lines),
-            'HTML',
             $https ? ['inline_keyboard' => [[['text' => 'Open and approve', 'url' => $url]]]] : null,
         );
     }

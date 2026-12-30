@@ -26,14 +26,15 @@ class CompanyRegistry
     ];
 
     /**
-     * @return array{inn: string, name: string, director: ?string, address: ?string, district: ?string, vat_payer: ?bool}|null
-     *                                                                                                                         null when no company has this INN
+     * Null when no company has this INN.
+     *
+     * @return array{inn: string, name: string, director: ?string, address: ?string, district: ?string, vat_code: ?string, vat_payer: ?bool, branches: array<int, array<string, mixed>>}|null
      *
      * @throws CompanyRegistryUnavailable
      */
     public function find(string $inn): ?array
     {
-        $key = "hippo:company:{$inn}";
+        $key = "hippo:company:v2:{$inn}";
 
         if (($cached = Cache::get($key)) !== null) {
             return $cached ?: null;
@@ -103,7 +104,40 @@ class CompanyRegistry
             'director' => $text('director'),
             'address' => $text('address'),
             'district' => $text('district_id'),
-            'vat_payer' => $text('vat_reg_code') ? true : null,
+            // The code is the status: a company without one is not a VAT payer.
+            'vat_code' => $text('vat_reg_code'),
+            'vat_payer' => array_key_exists('vat_reg_code', $response->json()) ? $text('vat_reg_code') !== null : null,
+            'branches' => $this->branches($response->json('branches')),
         ];
+    }
+
+    /**
+     * Open branches: place and map point only, never the staff's personal numbers.
+     *
+     * @return array<int, array{code: ?string, name: ?string, region: ?string, district: ?string, address: ?string, lat: ?float, lng: ?float}>
+     */
+    private function branches(mixed $branches): array
+    {
+        $text = fn (mixed $value): ?string => is_scalar($value) ? (mb_substr(trim(html_entity_decode((string) $value, ENT_QUOTES)), 0, 255) ?: null) : null;
+
+        return collect(is_array($branches) ? $branches : [])
+            ->filter(fn ($branch) => is_array($branch) && ! ($branch['is_deleted'] ?? false))
+            ->take(50)
+            ->map(function (array $branch) use ($text) {
+                [$lat, $lng] = [$branch['latitude'] ?? null, $branch['longitude'] ?? null];
+                $onMap = is_numeric($lat) && is_numeric($lng) && abs((float) $lat) <= 90 && abs((float) $lng) <= 180 && (float) $lat != 0;
+
+                return [
+                    'code' => $text($branch['code'] ?? null),
+                    'name' => $text($branch['name'] ?? null),
+                    'region' => $text($branch['region_name'] ?? null),
+                    'district' => $text($branch['district_name'] ?? null),
+                    'address' => $text($branch['address'] ?? null),
+                    'lat' => $onMap ? (float) $lat : null,
+                    'lng' => $onMap ? (float) $lng : null,
+                ];
+            })
+            ->values()
+            ->all();
     }
 }

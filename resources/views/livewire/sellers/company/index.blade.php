@@ -22,14 +22,23 @@
                 @if ($seller->director)
                     <x-fact :label="__('sellers.company.director')">{{ $seller->director }}</x-fact>
                 @endif
+                @if ($seller->vat_reg_code)
+                    <x-fact :label="__('sellers.company.vat_code')" :mono="true">{{ $seller->vat_reg_code }}</x-fact>
+                @endif
                 <x-fact :label="__('sellers.address_label')">{{ $seller->address }}</x-fact>
                 <x-fact :label="__('sellers.region_label')">{{ $localeName($seller->region) }}</x-fact>
                 <x-fact :label="__('sellers.city_label')">{{ $localeName($seller->city) }}</x-fact>
-                <x-fact :label="__('sellers.phone_label')" :mono="true">{{ $seller->phone }}</x-fact>
+                <x-fact :label="__('sellers.phone_label')" :mono="true">{{ $seller->phone ?: '—' }}</x-fact>
                 @if ($seller->map_url)
                     <x-fact :label="__('sellers.map_url_label')"><a href="{{ $seller->map_url }}" target="_blank" rel="noopener nofollow" class="text-accent-700 hover:underline">{{ __('sellers.map_open') }}</a></x-fact>
                 @endif
             </dl>
+            @if ($canCorrect)
+                <div class="mt-5 border-t border-border pt-5">
+                    <p class="text-sm text-text-secondary">{{ __('sellers.company.wrong_inn') }}</p>
+                    <x-button type="button" variant="secondary" class="mt-3" wire:click="startCorrection" wire:loading.attr="disabled" wire:target="startCorrection">{{ __('sellers.company.correct_inn') }}</x-button>
+                </div>
+            @endif
         @elseif (! $company)
             {{-- Step 1: INN --}}
             <form wire:key="inn-step" wire:submit="checkInn" class="max-w-lg" novalidate>
@@ -42,6 +51,9 @@
                         </x-button>
                     </div>
                 </x-field>
+                @if ($correcting)
+                    <x-button type="button" variant="ghost" class="mt-3" wire:click="cancelCorrection">{{ __('sellers.company.cancel_correction') }}</x-button>
+                @endif
             </form>
         @else
             {{-- Step 2: register data (read-only) + what the register doesn't have --}}
@@ -53,14 +65,11 @@
                     </x-fact>
                     <x-fact :label="__('sellers.company_name_label')">{{ $company['name'] }}</x-fact>
                     <x-fact :label="__('sellers.company.director')">{{ $company['director'] ?? '—' }}</x-fact>
-                    <x-fact :label="__('sellers.address_label')">{{ $company['address'] ?? '—' }}</x-fact>
-                    @if ($registryRegion)
-                        <x-fact :label="__('sellers.region_label')">{{ $localeName($registryRegion) }}</x-fact>
-                    @endif
+                    <x-fact :label="__('sellers.company.vat_code')" :mono="true">{{ $company['vat_code'] ?? __('sellers.company.not_vat_payer') }}</x-fact>
+                    <x-fact :label="__('sellers.company.registered_address')">{{ $company['address'] ?? '—' }}</x-fact>
                 </dl>
 
                 <form wire:submit="submit" class="mt-6 grid grid-cols-1 gap-5 border-t border-border pt-5 lg:grid-cols-2" novalidate>
-                    @unless ($registryRegion)
                         <x-field :label="__('sellers.region_label')" for="field-regionId" :required="true" :error="$errors->first('regionId')">
                             <x-select id="field-regionId" wire:model.live="regionId" :error="$errors->has('regionId')">
                                 <option value="">{{ __('sellers.region_placeholder') }}</option>
@@ -69,10 +78,9 @@
                                 @endforeach
                             </x-select>
                         </x-field>
-                    @endunless
 
                     <x-field :label="__('sellers.city_label')" for="field-cityId" :required="true" :error="$errors->first('cityId')">
-                        <x-select id="field-cityId" wire:key="cities-{{ $registryRegion?->id ?? $regionId }}" wire:model="cityId" :error="$errors->has('cityId')" :disabled="$this->cities->isEmpty()">
+                        <x-select id="field-cityId" wire:key="cities-{{ $regionId }}" wire:model="cityId" :error="$errors->has('cityId')" :disabled="$this->cities->isEmpty()">
                             <option value="">{{ $this->cities->isEmpty() ? __('sellers.city_placeholder_disabled') : __('sellers.city_placeholder') }}</option>
                             @foreach ($this->cities as $city)
                                 <option value="{{ $city->id }}">{{ $localeName($city) }}</option>
@@ -80,7 +88,13 @@
                         </x-select>
                     </x-field>
 
-                    <x-field :label="__('sellers.phone_label')" for="field-phone" :required="true" :hint="__('sellers.company.phone_hint')" :error="$errors->first('phone')">
+                    <div class="lg:col-span-2">
+                        <x-field :label="__('sellers.company.address_label')" for="field-address" :hint="__('sellers.company.address_hint')" :error="$errors->first('address')">
+                            <x-input id="field-address" type="text" maxlength="500" autocomplete="street-address" wire:model="address" :error="$errors->has('address')" />
+                        </x-field>
+                    </div>
+
+                    <x-field :label="__('sellers.company.phone_optional')" for="field-phone" :hint="__('sellers.company.phone_hint')" :error="$errors->first('phone')">
                         <x-input id="field-phone" type="tel" autocomplete="tel" class="font-mono" wire:model="phone" :error="$errors->has('phone')" placeholder="{{ __('sellers.phone_placeholder') }}" />
                     </x-field>
 
@@ -101,7 +115,10 @@
                         @endif
                     </x-field>
 
-                    <div class="flex justify-end lg:col-span-2">
+                    <div class="flex justify-end gap-2 lg:col-span-2">
+                        @if ($correcting)
+                            <x-button type="button" variant="ghost" wire:click="cancelCorrection">{{ __('sellers.company.cancel_correction') }}</x-button>
+                        @endif
                         <x-button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="submit, logo">
                             {{ $seller ? __('sellers.company.resubmit') : __('sellers.company.submit') }}
                         </x-button>

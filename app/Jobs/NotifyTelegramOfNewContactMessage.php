@@ -4,15 +4,15 @@ namespace App\Jobs;
 
 use App\Models\ContactMessage;
 use App\Models\Setting;
-use App\Services\TelegramBotService;
+use App\Models\TelegramOutboxMessage;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
  * Super-Admin-only Telegram ping for a new /contact message — same shape
- * as NotifyTelegramOfNewOfferRequest (same bot/chat config, deliberately
- * not ShouldQueue). The text carries the buyer's phone and message, which
+ * as NotifyTelegramOfNewOfferRequest (same bot/chat config,
+ * sent by cron, see TelegramOutboxMessage). The text carries the buyer's phone and message, which
  * is acceptable only because the chat is the Super Admin's own; nothing
  * here, and nothing it logs, ever includes that PII. A failure must never
  * break the buyer's submit, so every error is swallowed and logged by id.
@@ -25,7 +25,7 @@ class NotifyTelegramOfNewContactMessage
         public ContactMessage $contactMessage,
     ) {}
 
-    public function handle(TelegramBotService $telegram): void
+    public function handle(): void
     {
         try {
             $botToken = Setting::current()->effectiveTelegramBotToken();
@@ -48,7 +48,7 @@ class NotifyTelegramOfNewContactMessage
 
             $lines[] = route('admin.contact-messages.index');
 
-            $telegram->sendMessage($botToken, $chatId, implode("\n", $lines), 'HTML');
+            TelegramOutboxMessage::add($chatId, implode("\n", $lines));
         } catch (Throwable $e) {
             Log::warning('Contact message Telegram notification failed.', [
                 'contact_message_id' => $this->contactMessage->id,

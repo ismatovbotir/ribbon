@@ -7,6 +7,9 @@
         </x-slot:meta>
     </x-page-header>
 
+    @error('reviewedInn')
+        <x-alert variant="warning">{{ $message }}</x-alert>
+    @enderror
     @if (session('status'))
         <x-alert variant="success">{{ session('status') }}</x-alert>
     @endif
@@ -54,8 +57,28 @@
                     <x-fact :label="__('sellers.map_url_label')"><a href="{{ $seller->map_url }}" target="_blank" rel="noopener nofollow" class="text-accent-700 hover:underline">{{ __('sellers.map_open') }}</a></x-fact>
                 @endif
                 <x-fact :label="__('admin.ui.vat_number')" :mono="true">{{ $seller->vat_number }}</x-fact>
-                <x-fact :label="__('admin.ui.phone')" :mono="true">{{ $seller->phone }}</x-fact>
+                <x-fact :label="__('admin.ui.phone')" :mono="true">{{ $seller->phone ?: '—' }}</x-fact>
                 <x-fact :label="__('storefront.seller.vat_payer')">{{ $seller->is_vat_payer === null ? '—' : ($seller->is_vat_payer ? __('storefront.seller.vat_payer_yes') : __('storefront.seller.vat_payer_no')) }}</x-fact>
+                @if ($seller->vat_reg_code)
+                    <x-fact :label="__('sellers.company.vat_code')" :mono="true">{{ $seller->vat_reg_code }}</x-fact>
+                @endif
+                @if ($seller->district_code)
+                    <x-fact :label="__('sellers.company.district_code')" :mono="true">{{ $seller->district_code }}</x-fact>
+                @endif
+                @if ($seller->branches)
+                    <x-fact :label="__('sellers.company.branches')">
+                        <ul class="space-y-2">
+                            @foreach ($seller->branches as $branch)
+                                <li>
+                                    {{ implode(', ', array_filter([$branch['name'], $branch['region'], $branch['district'], $branch['address']])) }}
+                                    @if ($branch['lat'] && $branch['lng'])
+                                        <a href="https://yandex.uz/maps/?pt={{ $branch['lng'] }},{{ $branch['lat'] }}&amp;z=17" target="_blank" rel="noopener nofollow" class="ml-1 text-accent-700 hover:underline">{{ __('sellers.map_open') }}</a>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    </x-fact>
+                @endif
                 <x-fact :label="__('storefront.seller.payment_methods')">{{ collect($seller->payment_methods ?? [])->map(fn ($method) => __('storefront.seller.payment_method.'.$method))->implode(', ') ?: '—' }}</x-fact>
                 <x-fact :label="__('storefront.seller.warranty')"><span class="whitespace-pre-line">{{ $seller->warranty_info ?: '—' }}</span></x-fact>
             </dl>

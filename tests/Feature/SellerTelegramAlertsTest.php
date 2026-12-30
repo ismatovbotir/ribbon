@@ -20,12 +20,12 @@ use App\Models\Setting;
 use App\Models\TelegramLink;
 use App\Models\TelegramLinkToken;
 use App\Models\TelegramMessage;
+use App\Models\TelegramOutboxMessage;
 use App\Models\User;
 use App\Services\OfferSelectionService;
 use App\Services\SellerTelegramService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
-use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
@@ -266,11 +266,19 @@ class SellerTelegramAlertsTest extends TestCase
 
     // ---- Alerts ----
 
+    /** Stores the alerts, then runs the cron task that sends them. */
+    private function alertSellers(): void
+    {
+        NotifySellersOfOfferRequest::dispatchSync($this->request);
+        Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/sendMessage'));
+        $this->artisan('telegram:send')->assertSuccessful();
+    }
+
     public function test_paid_seller_gets_full_details_only_about_their_own_items(): void
     {
         $this->link($this->owner($this->paid), '100');
 
-        NotifySellersOfOfferRequest::dispatchSync($this->request);
+        $this->alertSellers();
 
         $message = $this->sentMessages('100')[0];
         $this->assertStringContainsString('+998901112233', $message['text']);
@@ -286,7 +294,7 @@ class SellerTelegramAlertsTest extends TestCase
         $this->paid->forceFill(['subscription_paid_until' => today()->subDay()])->save();
         $this->link($this->owner($this->paid), '100');
 
-        NotifySellersOfOfferRequest::dispatchSync($this->request);
+        $this->alertSellers();
 
         $this->assertStringContainsString('+998901112233', $this->sentMessages('100')[0]['text']);
     }
@@ -297,7 +305,7 @@ class SellerTelegramAlertsTest extends TestCase
         $this->paid->forceFill(['subscription_paid_until' => today()->subYear()])->save();
         $this->link($this->owner($this->paid), '100');
 
-        NotifySellersOfOfferRequest::dispatchSync($this->request);
+        $this->alertSellers();
 
         foreach (['200', '100'] as $chat) {
             $message = $this->sentMessages($chat)[0];
@@ -317,7 +325,7 @@ class SellerTelegramAlertsTest extends TestCase
         $this->link($owner, '100');
         $this->link($employee, '101');
 
-        NotifySellersOfOfferRequest::dispatchSync($this->request);
+        $this->alertSellers();
 
         $this->assertStringContainsString(__('sellers.telegram.alert_title', [], 'en'), $this->sentMessages('100')[0]['text']);
         $this->assertStringContainsString(__('sellers.telegram.alert_title', [], 'ru'), $this->sentMessages('101')[0]['text']);
@@ -328,7 +336,7 @@ class SellerTelegramAlertsTest extends TestCase
         $this->paid->forceFill(['status' => 'suspended'])->save();
         $this->link($this->owner($this->paid), '100');
 
-        NotifySellersOfOfferRequest::dispatchSync($this->request);
+        $this->alertSellers();
 
         $this->assertSame([], $this->sentMessages('100'));
         Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/sendMessage'));
@@ -343,21 +351,26 @@ class SellerTelegramAlertsTest extends TestCase
         $this->link($this->owner($this->paid), '100');
         $this->link($this->owner($this->free), '200');
 
-        NotifySellersOfOfferRequest::dispatchSync($this->request);
+        $this->alertSellers();
 
         Http::assertSentCount(2);
     }
 
-    public function test_submitting_a_request_alerts_sellers_after_the_response(): void
+    public function test_submitting_a_request_stores_the_alerts_for_cron(): void
     {
-        Bus::fake();
+        $this->link($this->owner($this->paid), '100');
         OfferSelectionService::add($this->request->items()->where('seller_id', $this->paid->id)->first()->product, 'pcs', 1);
 
         $component = Livewire::test(OfferRequestShow::class)->set('phone', '+998901119999');
         $this->travel(5)->seconds();
         $component->call('submit')->assertHasNoErrors();
 
-        Bus::assertDispatchedAfterResponse(NotifySellersOfOfferRequest::class);
+        Http::assertNothingSent();
+        $this->assertTrue(TelegramOutboxMessage::where('chat_id', '100')->exists());
+
+        $this->artisan('telegram:send');
+        $this->assertStringContainsString('+998901119999', $this->sentMessages('100')[0]['text']);
+        $this->assertSame(0, TelegramOutboxMessage::count());
     }
 
     // ---- Buttons ----

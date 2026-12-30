@@ -234,7 +234,7 @@ class Show extends Component
     {
         $product = Product::query()->visibleOnStorefront()->with('seller')->find($this->product->id);
 
-        abort_unless($product, 404);
+        abort_unless($product && $product->seller->phone, 404);
 
         $ip = request()->ip();
         $rateKey = 'reveal-phone:ip:'.$ip;
@@ -488,6 +488,8 @@ class Show extends Component
             : __('storefront.product_detail.fits_ribbons_heading');
 
         return view('livewire.storefront.products.show', [
+            // Only whether there is one: the number itself stays out of the page.
+            'sellerHasPhone' => filled($this->product->seller->phone),
             'orderedPrices' => $orderedPrices,
             'specRows' => $specRows,
             'displayName' => $displayName,

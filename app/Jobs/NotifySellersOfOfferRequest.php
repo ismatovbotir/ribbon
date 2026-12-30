@@ -5,9 +5,9 @@ namespace App\Jobs;
 use App\Models\OfferRequest;
 use App\Models\Seller;
 use App\Models\Setting;
+use App\Models\TelegramOutboxMessage;
 use App\Models\User;
 use App\Services\SellerTelegramService;
-use App\Services\TelegramBotService;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -17,7 +17,8 @@ use Throwable;
  * Tells each seller's linked users about a new request, in their own language.
  * Subscribers get the buyer's details, their own items and outcome buttons.
  * Free sellers get a notification with no buyer details. A seller never sees
- * another seller's items. One failed delivery never affects the others.
+ * another seller's items. One failed alert never affects the others. Sent by
+ * cron, see TelegramOutboxMessage.
  */
 class NotifySellersOfOfferRequest
 {
@@ -29,17 +30,15 @@ class NotifySellersOfOfferRequest
         public OfferRequest $offerRequest,
     ) {}
 
-    public function handle(TelegramBotService $telegram, SellerTelegramService $sellerTelegram): void
+    public function handle(SellerTelegramService $sellerTelegram): void
     {
-        $token = Setting::current()->effectiveTelegramBotToken();
-
-        if (! $token) {
+        if (! Setting::current()->effectiveTelegramBotToken()) {
             return;
         }
 
         $this->offerRequest->items()->with(['seller', 'product'])->get()
             ->groupBy('seller_id')
-            ->each(function (Collection $items) use ($telegram, $sellerTelegram, $token) {
+            ->each(function (Collection $items) use ($sellerTelegram) {
                 $seller = $items->first()->seller;
 
                 if ($seller?->status !== 'approved') {
@@ -50,11 +49,9 @@ class NotifySellersOfOfferRequest
 
                 foreach ($this->recipients($seller) as $user) {
                     try {
-                        $telegram->sendMessage(
-                            $token,
+                        TelegramOutboxMessage::add(
                             $user->telegramLink->chat_id,
                             $full ? $this->fullText($items, $user) : $this->notificationText($user),
-                            'HTML',
                             $full ? SellerTelegramService::outcomeKeyboard($this->offerRequest->id, $user->locale) : null,
                         );
                     } catch (Throwable $e) {

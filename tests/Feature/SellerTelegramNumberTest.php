@@ -152,9 +152,11 @@ class SellerTelegramNumberTest extends TestCase
         $this->share('998901234567');
 
         $this->seller->reject($this->admin(), 'INN <wrong>');
+        $this->artisan('telegram:send');
         $this->assertBotSaid('<b>New &lt;Co&gt;</b> was not approved.'."\n".'Reason: INN &lt;wrong&gt;');
 
         $this->seller->approve($this->admin());
+        $this->artisan('telegram:send');
         $this->assertBotSaid('<b>New &lt;Co&gt;</b> is approved');
     }
 }

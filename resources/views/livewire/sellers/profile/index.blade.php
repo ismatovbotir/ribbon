@@ -94,13 +94,20 @@
         <form wire:submit="saveBusinessInfo" class="space-y-5 p-5">
             <p class="text-xs text-text-muted">{{ __('sellers.profile.business_caption') }}</p>
             <fieldset @disabled(! $isOwner) class="space-y-5">
-                <x-field :label="__('sellers.profile.vat_payer_label')" for="vat-payer" :error="$errors->first('vatPayer')">
-                    <x-select id="vat-payer" wire:model="vatPayer" class="max-w-xs" :error="$errors->has('vatPayer')">
-                        <option value="">{{ __('sellers.profile.vat_payer_unset') }}</option>
-                        <option value="yes">{{ __('sellers.profile.vat_payer_yes') }}</option>
-                        <option value="no">{{ __('sellers.profile.vat_payer_no') }}</option>
-                    </x-select>
-                </x-field>
+                @if ($seller->vat_reg_code)
+                    <div>
+                        <p class="mb-1 text-sm font-medium text-text-primary">{{ __('sellers.company.vat_code') }}</p>
+                        <p class="font-mono text-sm text-text-primary">{{ $seller->vat_reg_code }}</p>
+                    </div>
+                @else
+                    <x-field :label="__('sellers.profile.vat_payer_label')" for="vat-payer" :error="$errors->first('vatPayer')">
+                        <x-select id="vat-payer" wire:model="vatPayer" class="max-w-xs" :error="$errors->has('vatPayer')">
+                            <option value="">{{ __('sellers.profile.vat_payer_unset') }}</option>
+                            <option value="yes">{{ __('sellers.profile.vat_payer_yes') }}</option>
+                            <option value="no">{{ __('sellers.profile.vat_payer_no') }}</option>
+                        </x-select>
+                    </x-field>
+                @endif
 
                 <fieldset>
                     <legend class="mb-1.5 text-sm font-medium text-text-primary">{{ __('sellers.profile.payment_methods_label') }}</legend>
@@ -116,6 +123,10 @@
                         <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
                     @enderror
                 </fieldset>
+
+                <x-field :label="__('sellers.company.phone_optional')" for="field-phone" :hint="__('sellers.company.phone_hint')" :error="$errors->first('phone')">
+                    <x-input id="field-phone" type="tel" autocomplete="tel" class="font-mono" wire:model="phone" :error="$errors->has('phone')" placeholder="{{ __('sellers.phone_placeholder') }}" />
+                </x-field>
 
                 <x-field :label="__('sellers.map_url_label')" for="field-mapUrl" :hint="__('sellers.map_url_hint')" :error="$errors->first('mapUrl')">
                     <x-input id="field-mapUrl" type="text" inputmode="url" autocomplete="off" wire:model="mapUrl" :error="$errors->has('mapUrl')" placeholder="https://yandex.uz/maps/..." />
