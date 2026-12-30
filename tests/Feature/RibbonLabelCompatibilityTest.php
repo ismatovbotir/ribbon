@@ -18,7 +18,9 @@ use App\Models\Role;
 use App\Models\Seller;
 use App\Models\User;
 use App\Services\RibbonLabelCompatibilityService;
+use Database\Seeders\TextileCompatibilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -157,6 +159,60 @@ class RibbonLabelCompatibilityTest extends TestCase
         $this->assertNotContains($wrongMaterial->id, $ids);
         $this->assertNotContains($tooWide->id, $ids);
         $this->assertNotContains($pending->id, $ids);
+    }
+
+    public function test_textile_labels_have_their_own_materials_and_share_the_places(): void
+    {
+        $textile = $this->category('textile', true);
+        $textileMaterial = $this->parameter($textile, CategoryParameter::CODE_TEXTILE_MATERIAL, 'select_single', ['Nylon', 'Satin']);
+        $textileWidth = $this->parameter($textile, CategoryParameter::CODE_TEXTILE_WIDTH, 'number');
+
+        // Starting pairs: Resin with every textile material, only while there are none.
+        TextileCompatibilitySeeder::apply();
+        $this->assertSame(2, DB::table('ribbon_label_compatibility')->count());
+        TextileCompatibilitySeeder::apply();
+        $this->assertSame(2, DB::table('ribbon_label_compatibility')->count());
+
+        RibbonLabelCompatibilityService::sync([
+            $this->opt['Resin']->id.':'.$this->opt['Nylon']->id,
+            $this->opt['Resin']->id.':'.$this->opt['PET']->id,
+            // A material is never a ribbon type.
+            $this->opt['Nylon']->id.':'.$this->opt['Satin']->id,
+        ]);
+        $this->assertSame(2, DB::table('ribbon_label_compatibility')->count());
+
+        $resin = $this->product($this->ribbons, 'resin-60', $this->type, 'Resin', $this->ribbonWidth, 60);
+        $wax = $this->product($this->ribbons, 'wax-60', $this->type, 'Wax', $this->ribbonWidth, 60);
+        $narrow = $this->product($this->ribbons, 'resin-20', $this->type, 'Resin', $this->ribbonWidth, 20);
+        $nylon = $this->product($textile, 'nylon-30', $textileMaterial, 'Nylon', $textileWidth, 30);
+        $satin = $this->product($textile, 'satin-30', $textileMaterial, 'Satin', $textileWidth, 30);
+        $wideNylon = $this->product($textile, 'nylon-80', $textileMaterial, 'Nylon', $textileWidth, 80);
+        $pet = $this->product($this->labels, 'pet-58', $this->material, 'PET', $this->labelWidth, 58);
+
+        // The ribbon page lists both kinds, TT labels first.
+        $this->assertSame([$pet->id, $nylon->id], RibbonLabelCompatibilityService::labelsFor($resin)->pluck('id')->all());
+        $this->assertSame([], RibbonLabelCompatibilityService::labelsFor($wax)->pluck('id')->all());
+
+        // The textile label page lists ribbons of an allowed type that are wide enough.
+        $ids = RibbonLabelCompatibilityService::ribbonsFor($nylon)->pluck('id')->all();
+        $this->assertContains($resin->id, $ids);
+        $this->assertNotContains($wax->id, $ids);
+        $this->assertNotContains($narrow->id, $ids);
+        $this->assertSame([], RibbonLabelCompatibilityService::ribbonsFor($satin)->pluck('id')->all());
+        $this->assertSame([], RibbonLabelCompatibilityService::ribbonsFor($wideNylon)->pluck('id')->all());
+
+        // With many of both, each kind gets half of the six places.
+        foreach (range(1, 5) as $n) {
+            $this->product($textile, "nylon-x$n", $textileMaterial, 'Nylon', $textileWidth, 25);
+            $this->product($this->labels, "pet-x$n", $this->material, 'PET', $this->labelWidth, 25);
+        }
+        $shown = RibbonLabelCompatibilityService::labelsFor($resin);
+        $this->assertSame([3, 3], [$shown->where('category_id', $this->labels->id)->count(), $shown->where('category_id', $textile->id)->count()]);
+
+        // The admin page has one table per label category.
+        Livewire::actingAs($this->superAdmin())->test(CompatibilityShow::class)
+            ->assertSee('Nylon')->assertSee('PET')
+            ->assertSee(__('admin.compatibility.matrix_heading_for', ['category' => $textile->name[app()->getLocale()]]));
     }
 
     public function test_label_lists_fitting_ribbons_as_inverse(): void

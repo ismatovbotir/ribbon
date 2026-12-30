@@ -9,12 +9,12 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Ribbon ↔ TT label compatibility, decided by the Super Admin as one matrix
- * of ribbon Type options × label Material options (table
- * `ribbon_label_compatibility`), never by sellers.
+ * Ribbon ↔ label compatibility, decided by the Super Admin, never by sellers:
+ * ribbon Type options × Material options of every label category (TT labels
+ * and Textile labels), all in the table `ribbon_label_compatibility`.
  *
  * A label fits a ribbon when:
- *  - the matrix allows the ribbon's Type with the label's Material, and
+ *  - the table allows the ribbon's Type with the label's Material, and
  *  - the label is not wider than the ribbon (when both widths are set).
  *
  * Parameters are found by stable code (CategoryParameter::CODE_*), never by
@@ -31,9 +31,23 @@ class RibbonLabelCompatibilityService
         return CategoryParameter::with('options')->where('code', CategoryParameter::CODE_RIBBON_TYPE)->first();
     }
 
-    public static function materialParameter(): ?CategoryParameter
+    /** Material parameter code => width parameter code, one pair per label category, in display order. */
+    public const LABEL_KINDS = [
+        CategoryParameter::CODE_LABEL_MATERIAL => CategoryParameter::CODE_LABEL_WIDTH,
+        CategoryParameter::CODE_TEXTILE_MATERIAL => CategoryParameter::CODE_TEXTILE_WIDTH,
+    ];
+
+    /**
+     * The Material parameter of every label category that exists, TT labels first.
+     *
+     * @return Collection<int, CategoryParameter>
+     */
+    public static function materialParameters(): Collection
     {
-        return CategoryParameter::with('options')->where('code', CategoryParameter::CODE_LABEL_MATERIAL)->first();
+        $codes = array_keys(self::LABEL_KINDS);
+
+        return CategoryParameter::with(['options', 'category'])->whereIn('code', $codes)->get()
+            ->sortBy(fn (CategoryParameter $parameter) => array_search($parameter->code, $codes, true))->values();
     }
 
     /**
@@ -51,7 +65,7 @@ class RibbonLabelCompatibilityService
 
     /**
      * Replaces the whole matrix. Pairs whose ids aren't options of the coded
-     * Type / Material parameters are dropped, so a tampered request can't
+     * Type parameter and of a label Material parameter are dropped, so a tampered request can't
      * link arbitrary options.
      *
      * @param  array<int, string>  $pairKeys  "typeOptionId:materialOptionId"
@@ -59,7 +73,7 @@ class RibbonLabelCompatibilityService
     public static function sync(array $pairKeys): void
     {
         $typeIds = self::typeParameter()?->options->pluck('id')->all() ?? [];
-        $materialIds = self::materialParameter()?->options->pluck('id')->all() ?? [];
+        $materialIds = self::materialParameters()->flatMap(fn (CategoryParameter $parameter) => $parameter->options->pluck('id'))->all();
         $now = now();
 
         $rows = collect($pairKeys)
@@ -86,59 +100,82 @@ class RibbonLabelCompatibilityService
     }
 
     /**
-     * Visible TT labels that fit this ribbon. Empty when the product isn't a
-     * ribbon or the Super Admin hasn't allowed any material for its type.
+     * Visible labels (TT and textile) that fit this ribbon. Empty when the
+     * product isn't a ribbon or the Super Admin hasn't allowed any material
+     * for its type. When both kinds fit, each gets half of the places.
      *
      * @return Collection<int, Product>
      */
     public static function labelsFor(Product $ribbon, int $limit = 6): Collection
     {
         $type = self::typeParameter();
-        $material = self::materialParameter();
 
-        if (! $type || ! $material || $ribbon->category_id !== $type->category_id) {
+        if (! $type || $ribbon->category_id !== $type->category_id) {
             return collect();
         }
 
-        $typeOptionIds = self::selectedOptionIds($ribbon, $type->id);
-
-        $materialOptionIds = DB::table(self::TABLE)
-            ->whereIn('ribbon_type_option_id', $typeOptionIds)
+        $allowedIds = DB::table(self::TABLE)
+            ->whereIn('ribbon_type_option_id', self::selectedOptionIds($ribbon, $type->id))
             ->pluck('label_material_option_id')
+            ->map(fn ($id) => (int) $id)
             ->all();
 
-        if ($materialOptionIds === []) {
+        if ($allowedIds === []) {
             return collect();
         }
 
-        $query = self::listQuery($material->category_id, $ribbon->id)
-            ->whereHas('parameterValues', fn (Builder $value) => $value
-                ->where('category_parameter_id', $material->id)
-                ->whereHas('options', fn (Builder $option) => $option->whereIn('category_parameter_option_id', $materialOptionIds)));
-
         $ribbonWidth = self::numberValue($ribbon, CategoryParameter::CODE_RIBBON_WIDTH);
-        $labelWidthParameterId = CategoryParameter::where('code', CategoryParameter::CODE_LABEL_WIDTH)->value('id');
+        $groups = [];
 
-        if ($ribbonWidth !== null && $labelWidthParameterId) {
-            $query->whereHas('parameterValues', fn (Builder $value) => $value
-                ->where('category_parameter_id', $labelWidthParameterId)
-                ->where('value_number', '<=', $ribbonWidth));
+        foreach (self::materialParameters() as $material) {
+            $materialOptionIds = array_values(array_intersect($material->options->pluck('id')->all(), $allowedIds));
+
+            if ($materialOptionIds === []) {
+                continue;
+            }
+
+            $query = self::listQuery($material->category_id, $ribbon->id)
+                ->whereHas('parameterValues', fn (Builder $value) => $value
+                    ->where('category_parameter_id', $material->id)
+                    ->whereHas('options', fn (Builder $option) => $option->whereIn('category_parameter_option_id', $materialOptionIds)));
+
+            $widthParameterId = CategoryParameter::where('code', self::LABEL_KINDS[$material->code])->value('id');
+
+            if ($ribbonWidth !== null && $widthParameterId) {
+                $query->whereHas('parameterValues', fn (Builder $value) => $value
+                    ->where('category_parameter_id', $widthParameterId)
+                    ->where('value_number', '<=', $ribbonWidth));
+            }
+
+            $found = $query->limit($limit)->get();
+
+            if ($found->isNotEmpty()) {
+                $groups[] = $found;
+            }
         }
 
-        return $query->limit($limit)->get();
+        if (count($groups) < 2) {
+            return $groups[0] ?? collect();
+        }
+
+        // Both kinds fit: share the places, and let one kind use what the other leaves free.
+        $half = intdiv($limit, 2);
+        $first = $groups[0]->take(max($half, $limit - $groups[1]->count()));
+
+        return $first->concat($groups[1]->take($limit - $first->count()))->values();
     }
 
     /**
-     * Visible ribbons that fit this TT label (the inverse of labelsFor()).
+     * Visible ribbons that fit this TT or textile label (the inverse of labelsFor()).
      *
      * @return Collection<int, Product>
      */
     public static function ribbonsFor(Product $label, int $limit = 6): Collection
     {
         $type = self::typeParameter();
-        $material = self::materialParameter();
+        $material = self::materialParameters()->firstWhere('category_id', $label->category_id);
 
-        if (! $type || ! $material || $label->category_id !== $material->category_id) {
+        if (! $type || ! $material) {
             return collect();
         }
 
@@ -158,7 +195,7 @@ class RibbonLabelCompatibilityService
                 ->where('category_parameter_id', $type->id)
                 ->whereHas('options', fn (Builder $option) => $option->whereIn('category_parameter_option_id', $typeOptionIds)));
 
-        $labelWidth = self::numberValue($label, CategoryParameter::CODE_LABEL_WIDTH);
+        $labelWidth = self::numberValue($label, self::LABEL_KINDS[$material->code]);
         $ribbonWidthParameterId = CategoryParameter::where('code', CategoryParameter::CODE_RIBBON_WIDTH)->value('id');
 
         if ($labelWidth !== null && $ribbonWidthParameterId) {

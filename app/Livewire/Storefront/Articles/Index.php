@@ -4,6 +4,7 @@ namespace App\Livewire\Storefront\Articles;
 
 use App\Models\Article;
 use App\Models\Category;
+use App\Support\LocaleUrl;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
 use Livewire\Component;
@@ -107,7 +108,7 @@ class Index extends Component
                         return [
                             '@type' => 'ListItem',
                             'position' => (($page - 1) * self::PER_PAGE) + $index + 1,
-                            'url' => route(static::ROUTE_PREFIX.'.show', ['articleSlug' => $article->slug[$locale] ?? ($article->slug[$defaultLocale] ?? $article->id)]),
+                            'url' => LocaleUrl::keep(route(static::ROUTE_PREFIX.'.show', ['articleSlug' => $article->slug[$locale] ?? ($article->slug[$defaultLocale] ?? $article->id)]), $locale),
                             'name' => $article->title[$locale] ?? ($article->title[$defaultLocale] ?? ''),
                         ];
                     })

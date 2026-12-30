@@ -4,6 +4,7 @@ use App\Http\Middleware\CaptureAttribution;
 use App\Http\Middleware\EnsureAdminIsAuthenticated;
 use App\Http\Middleware\EnsureSellerIsAuthenticated;
 use App\Http\Middleware\EnsureUserIsSuperAdmin;
+use App\Http\Middleware\KeepLocaleInLinks;
 use App\Http\Middleware\RecordAiBotVisit;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
@@ -30,6 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(SecurityHeaders::class);
 
         $middleware->appendToGroup('web', SetLocale::class);
+        // After SetLocale, so it sees the page's language when the response comes back.
+        $middleware->appendToGroup('web', KeepLocaleInLinks::class);
         $middleware->appendToGroup('web', CaptureAttribution::class);
         $middleware->appendToGroup('web', RecordAiBotVisit::class);
 

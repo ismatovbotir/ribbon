@@ -12,6 +12,7 @@ use App\Models\Product;
 use App\Models\ProductParameterValue;
 use App\Models\ProductPrice;
 use App\Services\ProductAnalyticsService;
+use App\Support\LocaleUrl;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Url;
@@ -684,7 +685,7 @@ class Show extends Component
         $name = $product->localizedName($locale);
         $name = $name !== '' ? $name : $product->name;
 
-        $productUrl = route('storefront.products.show', ['productSlug' => $product->slug[$locale] ?? $product->id]);
+        $productUrl = LocaleUrl::keep(route('storefront.products.show', ['productSlug' => $product->slug[$locale] ?? $product->id]), $locale);
 
         $coverImage = $product->images->first();
         $vitrinPrice = $product->prices->firstWhere('is_vitrin', true);

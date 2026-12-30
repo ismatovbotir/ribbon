@@ -51,7 +51,7 @@ class Show extends Component
     {
         return view('livewire.admin.compatibility.show', [
             'typeParameter' => RibbonLabelCompatibilityService::typeParameter(),
-            'materialParameter' => RibbonLabelCompatibilityService::materialParameter(),
+            'materialParameters' => RibbonLabelCompatibilityService::materialParameters(),
         ])->layout('layouts.admin', [
             'title' => __('admin.compatibility.title'),
             'breadcrumb' => [

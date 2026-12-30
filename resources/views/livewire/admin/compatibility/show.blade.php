@@ -7,7 +7,7 @@
 
 <div class="w-full">
     <x-page-header :title="__('admin.compatibility.title')" :subtitle="__('admin.compatibility.subtitle')">
-        @if ($typeParameter && $materialParameter)
+        @if ($typeParameter && $materialParameters->isNotEmpty())
             <x-slot:actions>
                 <x-button variant="primary" wire:click="save" wire:loading.attr="disabled" wire:target="save">
                     {{ __('admin.compatibility.save') }}
@@ -22,13 +22,16 @@
         </div>
     @endif
 
-    @if (! $typeParameter || ! $materialParameter)
+    @if (! $typeParameter || $materialParameters->isEmpty())
         <x-empty-state :title="__('admin.compatibility.missing_title')" :description="__('admin.compatibility.missing_body')" />
     @else
-        <x-section :title="__('admin.compatibility.matrix_heading')" flush>
+        {{-- One table per label category: TT labels, Textile labels. All ticks are saved together. --}}
+        @foreach ($materialParameters as $materialParameter)
+        @php $categoryName = $materialParameter->category?->name[$locale] ?? ($materialParameter->category?->name[$fallback] ?? ''); @endphp
+        <x-section :title="__('admin.compatibility.matrix_heading_for', ['category' => $categoryName])" flush class="mb-6" wire:key="matrix-{{ $materialParameter->id }}">
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[32rem] text-sm">
-                    <caption class="sr-only">{{ __('admin.compatibility.matrix_heading') }}</caption>
+                    <caption class="sr-only">{{ __('admin.compatibility.matrix_heading_for', ['category' => $categoryName]) }}</caption>
                     <thead>
                         <tr class="border-b border-border bg-surface-subtle">
                             <th scope="col" class="px-4 py-3 text-left font-medium text-text-secondary">{{ __('admin.compatibility.ribbon_type') }}</th>
@@ -39,7 +42,7 @@
                     </thead>
                     <tbody>
                         @foreach ($typeParameter->options as $type)
-                            <tr class="border-b border-border last:border-b-0" wire:key="type-{{ $type->id }}">
+                            <tr class="border-b border-border last:border-b-0" wire:key="type-{{ $materialParameter->id }}-{{ $type->id }}">
                                 <th scope="row" class="px-4 py-2 text-left font-semibold text-text-primary">{{ $label($type) }}</th>
                                 @foreach ($materialParameter->options as $material)
                                     <td class="px-3 py-1 text-center">
@@ -58,6 +61,7 @@
                 </table>
             </div>
         </x-section>
+        @endforeach
         <p class="mt-3 text-xs text-text-muted">{{ __('admin.compatibility.width_note') }}</p>
     @endif
 </div>

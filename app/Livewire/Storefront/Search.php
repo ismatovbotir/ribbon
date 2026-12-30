@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\SearchQueryEvent;
 use App\Models\Setting;
 use App\Services\ProductAnalyticsService;
+use App\Support\LocaleUrl;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -283,7 +284,7 @@ class Search extends Component
                         return [
                             '@type' => 'ListItem',
                             'position' => (($page - 1) * self::PER_PAGE) + $index + 1,
-                            'url' => route('storefront.products.show', ['productSlug' => $product->slug[$locale] ?? ($product->slug[$defaultLocale] ?? $product->id)]),
+                            'url' => LocaleUrl::keep(route('storefront.products.show', ['productSlug' => $product->slug[$locale] ?? ($product->slug[$defaultLocale] ?? $product->id)]), $locale),
                             'name' => $name !== '' ? $name : (string) $product->name,
                         ];
                     })

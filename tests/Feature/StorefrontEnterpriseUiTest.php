@@ -124,12 +124,13 @@ class StorefrontEnterpriseUiTest extends TestCase
 
         $this->assertStringContainsString('aria-controls="mega-catalog"', $html);
         $this->assertStringContainsString('id="mega-catalog"', $html);
-        $this->assertStringContainsString(url('/news').'"', $html);
-        $this->assertStringContainsString(url('/contact').'"', $html);
-        $this->assertMatchesRegularExpression('#href="[^"]*/privacy"#', $html);
-        $this->assertMatchesRegularExpression('#href="[^"]*/terms"#', $html);
+        // On an English page every internal link carries the language (KeepLocaleInLinks).
+        $this->assertStringContainsString(url('/news').'?lang=en"', $html);
+        $this->assertStringContainsString(url('/contact').'?lang=en"', $html);
+        $this->assertMatchesRegularExpression('#href="[^"]*/privacy\?lang=en"#', $html);
+        $this->assertMatchesRegularExpression('#href="[^"]*/terms\?lang=en"#', $html);
         // Category links exist in the mega panel, the chip row and the footer.
-        $this->assertGreaterThanOrEqual(3, substr_count($html, 'href="'.url('/catalog/ribbons').'"'));
+        $this->assertGreaterThanOrEqual(3, substr_count($html, 'href="'.url('/catalog/ribbons').'?lang=en"'));
     }
 
     public function test_request_page_hides_the_content_strip(): void
