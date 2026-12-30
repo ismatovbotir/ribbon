@@ -86,7 +86,13 @@
                 @endif
             </p>
         @endif
-        <h1 class="mt-1 text-xl font-semibold text-balance text-text-primary lg:text-2xl">{{ $displayName }}</h1>
+        <div class="mt-1 flex items-start justify-between gap-4">
+            <h1 class="min-w-0 text-xl font-semibold text-balance text-text-primary lg:text-2xl">{{ $displayName }}</h1>
+            {{-- The product's maker, not a partner claim about the seller: it stays with the title, away from the seller line. The name is in the text below, so alt is empty. --}}
+            @if ($brandName && $product->brand->logo_path)
+                <img src="{{ Storage::disk('public')->url($product->brand->logo_path) }}" alt="" width="128" height="64" data-brand-logo class="h-10 w-20 shrink-0 rounded-sm border border-border bg-white object-contain md:h-16 md:w-32">
+            @endif
+        </div>
         <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-secondary">
             @if ($brandName)
                 <span>{{ $brandName }}</span>

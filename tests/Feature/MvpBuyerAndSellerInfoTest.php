@@ -317,4 +317,18 @@ class MvpBuyerAndSellerInfoTest extends TestCase
             ->assertSee(__('storefront.seller.payment_method.cash', [], 'uz'))
             ->assertDontSee('<script>alert(1)</script>', false);
     }
+
+    public function test_product_page_shows_the_brand_logo_only_when_there_is_one(): void
+    {
+        Brand::create(['name' => 'No Brand']); // id 1 is the "no brand" placeholder
+        $brand = Brand::create(['name' => 'Logo Brand', 'logo_path' => 'logos/brands/logo-brand.png']);
+        $product = $this->product($this->seller(), ['brand_id' => $brand->id]);
+        $url = route('storefront.products.show', ['productSlug' => $product->slug['uz']]);
+
+        $this->get($url)->assertOk()->assertSee('data-brand-logo', false)
+            ->assertSee('"logo":', false)->assertSee('logos/brands/logo-brand.png', false);
+
+        $brand->update(['logo_path' => null]);
+        $this->get($url)->assertOk()->assertSee('Logo Brand')->assertDontSee('data-brand-logo', false);
+    }
 }

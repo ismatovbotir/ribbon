@@ -433,7 +433,11 @@ class Show extends Component
             'sku' => (string) $this->product->id,
             'category' => $categoryName !== '' ? $categoryName : null,
             'brand' => ($this->product->brand && $this->product->brand->id !== 1)
-                ? ['@type' => 'Brand', 'name' => $this->product->brand->name]
+                ? array_filter([
+                    '@type' => 'Brand',
+                    'name' => $this->product->brand->name,
+                    'logo' => $this->product->brand->logo_path ? Storage::disk('public')->url($this->product->brand->logo_path) : null,
+                ])
                 : null,
             'image' => $this->product->images->map(fn ($image) => Storage::disk('public')->url($image->path))->values()->all() ?: null,
             // Surfaces every filled spec (width, core size, material,
