@@ -95,6 +95,31 @@ class SellerSubscriptionTest extends TestCase
         ]);
     }
 
+    public function test_blocking_a_seller_hides_everything_even_in_free_categories_and_unblocking_restores_it(): void
+    {
+        $seller = $this->seller(today()->addMonth()->toDateString());
+        $ribbon = $this->product($seller, $this->category(false));
+        $printer = $this->product($seller, $this->category(true));
+        $admin = $this->superAdmin();
+        $url = route('storefront.products.show', ['productSlug' => $ribbon->slug['uz']]);
+
+        $this->assertTrue($this->visible($ribbon) && $this->visible($printer));
+        $this->get($url)->assertOk();
+
+        $seller->suspend($admin, 'Fraud report');
+
+        $this->assertFalse($this->visible($ribbon));
+        $this->assertFalse($this->visible($printer));
+        $this->get($url)->assertNotFound();
+        // The seller's people can no longer use the panel.
+        $this->actingAs($seller->users()->first())->get('/seller/dashboard')->assertRedirect();
+        $this->assertGuest();
+
+        // Nothing was changed on the products: unblocking brings them back.
+        $seller->approve($admin);
+        $this->assertTrue($this->visible($ribbon->fresh()) && $this->visible($printer->fresh()));
+    }
+
     // ---- one-time free period ----
 
     public function test_the_free_period_counts_six_calendar_months_by_the_fifth_day_rule(): void

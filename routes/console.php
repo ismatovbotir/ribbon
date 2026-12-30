@@ -23,6 +23,12 @@ Schedule::command('chat-messages:send')->everyMinute()->withoutOverlapping();
 // Clears old bot Unanswered questions (see BotUnanswered::prunable).
 Schedule::command('model:prune', ['--model' => [BotUnanswered::class]])->dailyAt('03:30');
 
+// Speed on shared hosting (see WarmSite): compiled caches are built when
+// missing and the home page is requested so PHP stays awake; every evening
+// the caches are rebuilt and all main pages are requested.
+Schedule::command('site:warm --home')->everyFiveMinutes()->withoutOverlapping(5);
+Schedule::command('site:warm --rebuild')->dailyAt('21:00')->withoutOverlapping(30);
+
 // Claude writing jobs from the admin panel. Last, because one run can take
 // minutes. The lock expires on its own if the host kills the process.
 Schedule::command('content:write')->everyMinute()->withoutOverlapping(20);
