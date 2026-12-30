@@ -2,10 +2,10 @@
     Single form editing the one sitewide Setting row — see
     Livewire\Admin\Settings\Show's docblock.
 --}}
-<div class="mx-auto w-full max-w-4xl">
-    <x-page-header :title="__('admin.ui.settings')" :subtitle="__('admin.ui.contact_info_telegram_bot_and_default_seo_tags')">
+<div class="w-full">
+    <x-page-header :title="__('admin.ui.settings')" :subtitle="__('admin.ui.settings_subtitle')">
         <x-slot:actions>
-            <x-button variant="primary" wire:click="save" wire:loading.attr="disabled" wire:target="save, ogImageUpload">
+            <x-button variant="primary" wire:click="save" wire:loading.attr="disabled" wire:target="save">
                 {{ __('admin.ui.save_settings') }}
             </x-button>
         </x-slot:actions>
@@ -17,7 +17,7 @@
         </div>
     @endif
 
-    <div class="flex flex-col gap-6">
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
         {{-- Telegram bot --}}
         <div class="rounded-md border border-border-strong bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
@@ -79,7 +79,7 @@
         </div>
 
         {{-- Subscriptions --}}
-        <div class="rounded-md border border-border-strong bg-surface-raised">
+        <div class="xl:col-span-2 rounded-md border border-border-strong bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('admin.settings.subscriptions') }}</h2>
             </div>
@@ -96,73 +96,8 @@
             </div>
         </div>
 
-        {{-- Sitemap --}}
-        <div class="rounded-md border border-border-strong bg-surface-raised">
-            <div class="border-b border-border bg-surface-subtle px-5 py-3">
-                <h2 class="text-lg font-semibold text-text-primary">{{ __('admin.ui.sitemap') }}</h2>
-            </div>
-            <div class="flex items-center justify-between px-5 py-5">
-                <div>
-                    <p class="text-sm text-text-primary">
-                        @if ($sitemapGeneratedAt)
-                            {{ __('admin.ui.last_generated', ['when' => $sitemapGeneratedAt->diffForHumans()]) }}
-                        @else
-                            {{ __('admin.ui.never_generated') }}
-                        @endif
-                    </p>
-                    @if ($sitemapGeneratedAt)
-                        <a href="{{ route('sitemap.xml') }}" target="_blank" rel="noopener" class="mt-1 inline-block text-xs text-accent-600 hover:underline">{{ __('admin.ui.view_live_sitemap_xml') }}</a>
-                    @endif
-                </div>
-                <x-button type="button" variant="primary" wire:click="regenerateSitemap" wire:loading.attr="disabled" wire:target="regenerateSitemap" class="shrink-0">
-                    <span wire:loading.remove wire:target="regenerateSitemap">{{ __('admin.ui.regenerate_now') }}</span>
-                    <span wire:loading wire:target="regenerateSitemap">{{ __('admin.ui.regenerating') }}</span>
-                </x-button>
-            </div>
-        </div>
-
-        {{-- SEO defaults --}}
-        <div class="rounded-md border border-border-strong bg-surface-raised">
-            <div class="border-b border-border bg-surface-subtle px-5 py-3">
-                <h2 class="text-lg font-semibold text-text-primary">{{ __('admin.ui.seo_defaults') }}</h2>
-            </div>
-            <div class="px-5 py-5">
-                <label for="field-defaultMetaDescription" class="mb-1 block text-sm font-medium text-text-primary">{{ __('admin.ui.default_meta_description') }}</label>
-                <textarea id="field-defaultMetaDescription"
-                    wire:model="defaultMetaDescription"
-                    rows="3"
-                    placeholder="{{ __('admin.ui.fallback_description_used_when_a_page_doesn_t_set_its_own') }}"
-                    class="block w-full rounded-sm border bg-surface px-3 py-2 text-base text-text-primary placeholder:text-text-muted focus:border-accent-500 {{ $errors->has('defaultMetaDescription') ? 'border-danger-600' : 'border-border' }}"
-                ></textarea>
-                @error('defaultMetaDescription')
-                    <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
-                @enderror
-                <p class="mt-1 text-xs text-text-muted">{{ __('admin.ui.used_only_when_a_storefront_page_doesn_t_supply_its_own_meta') }}</p>
-
-                <label for="field-ogImageUpload" class="mt-5 mb-1 block text-sm font-medium text-text-primary">{{ __('admin.ui.default_share_image') }}</label>
-                @if ($ogImageUpload)
-                    <img src="{{ $ogImageUpload->temporaryUrl() }}" alt="{{ __('admin.ui.new_default_share_image_preview') }}" class="mb-2 h-40 w-full max-w-md rounded-sm border border-border object-cover">
-                @elseif ($existingOgImagePath)
-                    <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($existingOgImagePath) }}" alt="{{ __('admin.ui.current_default_share_image') }}" class="mb-2 h-40 w-full max-w-md rounded-sm border border-border object-cover">
-                @endif
-
-                <input id="field-ogImageUpload" type="file" wire:model="ogImageUpload" accept="image/*" class="block w-full max-w-md text-sm text-text-secondary file:mr-3 file:rounded-sm file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-text-primary hover:file:bg-surface-hover">
-
-                <div wire:loading wire:target="ogImageUpload" class="mt-1 text-xs text-text-muted">{{ __('admin.ui.uploading') }}</div>
-
-                @error('ogImageUpload')
-                    <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
-                @enderror
-                <p class="mt-1 text-xs text-text-muted">{{ __('admin.ui.used_for_social_share_previews_open_graph_twitter_when_a_pag') }}</p>
-
-                @if ($existingOgImagePath || $ogImageUpload)
-                    <button type="button" wire:click="removeOgImage" class="mt-1 text-xs text-danger-600 hover:underline">{{ __('admin.ui.remove_image') }}</button>
-                @endif
-            </div>
-        </div>
-
-        <div class="flex items-center justify-end gap-2">
-            <x-button variant="primary" wire:click="save" wire:loading.attr="disabled" wire:target="save, ogImageUpload">
+        <div class="flex items-center justify-end gap-2 xl:col-span-2">
+            <x-button variant="primary" wire:click="save" wire:loading.attr="disabled" wire:target="save">
                 {{ __('admin.ui.save_settings') }}
             </x-button>
         </div>

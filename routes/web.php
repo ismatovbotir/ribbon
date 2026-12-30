@@ -29,6 +29,7 @@ use App\Livewire\Admin\Products\Index as AdminProductsIndex;
 use App\Livewire\Admin\Products\Show as AdminProductsShow;
 use App\Livewire\Admin\Sellers\Index as AdminSellersIndex;
 use App\Livewire\Admin\Sellers\Show as AdminSellersShow;
+use App\Livewire\Admin\Seo\Show as AdminSeoShow;
 use App\Livewire\Admin\Settings\Show as AdminSettingsShow;
 use App\Livewire\Admin\Telegram\Show as AdminTelegramShow;
 use App\Livewire\Auth\Login;
@@ -63,7 +64,7 @@ Route::post('/telegram/webhook', TelegramWebhookController::class)->name('telegr
 
 // Public, unauthenticated — search engines only. The file itself is a
 // plain public/sitemap.xml written by SitemapGeneratorService::
-// generateAndStore() (via `sitemap:generate` or the admin Settings button),
+// generateAndStore() (via `sitemap:generate` or the admin SEO page button),
 // not rendered per-request, so this route just serves whatever was last
 // generated straight off disk. 404s with a helpful message rather than an
 // empty/broken sitemap if nothing has been generated yet.
@@ -71,7 +72,7 @@ Route::get('/sitemap.xml', function () {
     $path = public_path('sitemap.xml');
 
     if (! File::exists($path)) {
-        abort(404, 'Sitemap has not been generated yet — run `php artisan sitemap:generate` or use the admin Settings page.');
+        abort(404, 'Sitemap has not been generated yet — run `php artisan sitemap:generate` or use the admin SEO page.');
     }
 
     return response(File::get($path), 200, ['Content-Type' => 'application/xml']);
@@ -326,9 +327,10 @@ Route::prefix('admin')->name('admin.')->middleware('admin.auth')->group(function
         ->name('contact-messages.index')
         ->middleware('super_admin');
 
-    // Sitewide config (analytics IDs, verification tokens, contact info,
-    // default SEO tags) — Super Admin only, same reasoning as admin/offers.
+    // Sitewide config (Telegram bot, contact info, subscriptions) and SEO
+    // defaults (meta description, share image, sitemap) — Super Admin only, same reasoning as admin/offers.
     Route::get('/settings', AdminSettingsShow::class)->name('settings.show')->middleware('super_admin');
+    Route::get('/seo', AdminSeoShow::class)->name('seo.show')->middleware('super_admin');
 
     // Telegram inbox — Super Admin only, same reasoning as admin/offers
     // (whoever can see buyer/contact conversations should be the same

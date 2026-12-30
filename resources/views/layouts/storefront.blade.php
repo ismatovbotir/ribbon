@@ -21,12 +21,12 @@
             (filters/sort/pagination) canonicalization rules.
 
             $effectiveMetaDescription/$effectiveOgImage fall back to the
-            sitewide Setting row (admin.settings.show) when a page doesn't
+            sitewide Setting row (admin.seo.show) when a page doesn't
             supply its own — $settings itself comes from AppServiceProvider's
             layouts.storefront view composer, not any individual page.
         --}}
         @php
-            $effectiveMetaDescription = $metaDescription ?? $settings->default_meta_description ?? null;
+            $effectiveMetaDescription = $metaDescription ?? $settings->metaDescriptionFor(app()->getLocale());
             $effectiveOgImage = $ogImage ?? ($settings->default_og_image_path
                 ? \Illuminate\Support\Facades\Storage::disk('public')->url($settings->default_og_image_path)
                 : null);

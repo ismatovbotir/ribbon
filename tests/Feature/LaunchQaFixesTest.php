@@ -248,7 +248,7 @@ class LaunchQaFixesTest extends TestCase
 
     public function test_admin_form_pages_are_centred(): void
     {
-        foreach (['settings/show', 'offers/show', 'products/show', 'articles/form', 'banners/form', 'sellers/show', 'pages/form'] as $view) {
+        foreach (['offers/show', 'products/show', 'articles/form', 'banners/form', 'sellers/show', 'pages/form'] as $view) {
             $this->assertStringContainsString('mx-auto w-full max-w-4xl', file_get_contents(resource_path("views/livewire/admin/{$view}.blade.php")), $view);
         }
     }

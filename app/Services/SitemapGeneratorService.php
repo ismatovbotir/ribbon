@@ -39,7 +39,7 @@ class SitemapGeneratorService
 {
     /**
      * Full sitemap XML as a string — the one method a caller (e.g. the
-     * admin Settings "regenerate" button, or generateAndStore() below)
+     * admin SEO "regenerate" button, or generateAndStore() below)
      * needs to get the current sitemap content.
      */
     public function generate(): string

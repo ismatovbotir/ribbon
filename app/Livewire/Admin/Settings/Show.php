@@ -4,12 +4,9 @@ namespace App\Livewire\Admin\Settings;
 
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Setting;
-use App\Services\SitemapGeneratorService;
 use App\Services\TelegramBotService;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Livewire\Component;
-use Livewire\WithFileUploads;
 
 /**
  * Single form editing the one sitewide Setting row (see Setting::current())
@@ -25,19 +22,11 @@ class Show extends Component
         return 'super-admin';
     }
 
-    use WithFileUploads;
-
     public Setting $setting;
 
     public ?string $adminPhone = null;
 
     public ?string $adminEmail = null;
-
-    public ?string $defaultMetaDescription = null;
-
-    public $ogImageUpload = null;
-
-    public ?string $existingOgImagePath = null;
 
     public ?string $telegramBotToken = null;
 
@@ -46,8 +35,6 @@ class Show extends Component
     public ?string $graceDays = null;
 
     public ?string $reminderDays = null;
-
-    public ?Carbon $sitemapGeneratedAt = null;
 
     public function mount(): void
     {
@@ -61,22 +48,10 @@ class Show extends Component
     {
         $this->adminPhone = $this->setting->admin_phone;
         $this->adminEmail = $this->setting->admin_email;
-        $this->defaultMetaDescription = $this->setting->default_meta_description;
-        $this->ogImageUpload = null;
-        $this->existingOgImagePath = $this->setting->default_og_image_path;
         $this->telegramBotToken = $this->setting->telegram_bot_token;
         $this->subscriptionPrice = $this->setting->subscription_price_uzs !== null ? (string) $this->setting->subscription_price_uzs : null;
         $this->graceDays = (string) $this->setting->graceDays();
         $this->reminderDays = (string) $this->setting->reminderDays();
-        $this->sitemapGeneratedAt = $this->setting->sitemap_generated_at;
-    }
-
-    public function removeOgImage(): void
-    {
-        $this->authorizeSuperAdmin();
-
-        $this->ogImageUpload = null;
-        $this->existingOgImagePath = null;
     }
 
     /**
@@ -139,17 +114,6 @@ class Show extends Component
         session()->flash('status', __('admin.ui.telegram_bot_disconnected'));
     }
 
-    public function regenerateSitemap(SitemapGeneratorService $sitemap): void
-    {
-        $this->authorizeSuperAdmin();
-
-        $urlCount = $sitemap->generateAndStore();
-
-        $this->sitemapGeneratedAt = $this->setting->fresh()->sitemap_generated_at;
-
-        session()->flash('status', "Sitemap regenerated — {$urlCount} URLs written.");
-    }
-
     public function save(): void
     {
         $this->authorizeSuperAdmin();
@@ -157,22 +121,14 @@ class Show extends Component
         $this->validate([
             'adminPhone' => ['nullable', 'string', 'max:32'],
             'adminEmail' => ['nullable', 'email', 'max:255'],
-            'defaultMetaDescription' => ['nullable', 'string', 'max:300'],
-            'ogImageUpload' => ['nullable', 'image', 'max:4096'],
             'subscriptionPrice' => ['nullable', 'integer', 'min:0', 'max:2000000000'],
             'graceDays' => ['required', 'integer', 'min:0', 'max:60'],
             'reminderDays' => ['required', 'integer', 'min:0', 'max:30'],
         ]);
 
-        $ogImagePath = $this->ogImageUpload
-            ? $this->ogImageUpload->store('settings', 'public')
-            : $this->existingOgImagePath;
-
         $this->setting->update([
             'admin_phone' => $this->adminPhone,
             'admin_email' => $this->adminEmail,
-            'default_meta_description' => $this->defaultMetaDescription,
-            'default_og_image_path' => $ogImagePath,
             'subscription_price_uzs' => filled($this->subscriptionPrice) ? (int) $this->subscriptionPrice : null,
             'subscription_grace_days' => (int) $this->graceDays,
             'subscription_reminder_days' => (int) $this->reminderDays,

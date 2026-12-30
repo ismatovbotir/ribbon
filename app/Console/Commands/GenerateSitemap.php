@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 
 /**
  * Regenerates public/sitemap.xml on demand — the same
- * SitemapGeneratorService::generateAndStore() call the admin Settings
+ * SitemapGeneratorService::generateAndStore() call the admin SEO
  * "regenerate sitemap" button uses, exposed here so it can also be cron'd
  * (not wired to a schedule yet — see the task this shipped under).
  */

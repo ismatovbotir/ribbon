@@ -9,12 +9,13 @@ use Illuminate\Database\Eloquent\Model;
  * Singleton — always exactly one row, fetched/created on demand via
  * current() rather than looked up by a route-bound ID anywhere (there is
  * no "settings list", just the one sitewide record Super Admin edits at
- * admin.settings.show).
+ * admin.settings.show and admin.seo.show).
  */
 #[Fillable([
     'admin_phone',
     'admin_email',
     'default_meta_description',
+    'seo_descriptions',
     'default_og_image_path',
     'telegram_bot_token',
     'telegram_bot_username',
@@ -46,7 +47,8 @@ class Setting extends Model
             'subscription_price_uzs' => 'integer',
             'subscription_grace_days' => 'integer',
             'subscription_reminder_days' => 'integer',
-            // JSON keyed by locale, multiline strings.
+            // JSON keyed by locale.
+            'seo_descriptions' => 'array',
             'working_hours' => 'array',
             'office_address' => 'array',
             'bot_web_enabled' => 'boolean',
@@ -75,6 +77,12 @@ class Setting extends Model
     public function effectiveTelegramBotToken(): ?string
     {
         return $this->telegram_bot_token ?: config('services.telegram.bot_token');
+    }
+
+    /** Default meta description for pages without their own. */
+    public function metaDescriptionFor(string $locale): ?string
+    {
+        return ($this->seo_descriptions[$locale] ?? null) ?: $this->default_meta_description;
     }
 
     public function graceDays(): int

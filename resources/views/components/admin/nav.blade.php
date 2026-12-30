@@ -31,5 +31,6 @@
     <x-panel.nav-item :href="route('admin.telegram.show')" :active="request()->routeIs('admin.telegram.*')" :label="__('admin.ui.telegram_inbox')" icon="chat" />
     <x-panel.nav-item :href="route('admin.chat-sessions.index')" :active="request()->routeIs('admin.chat-sessions.*')" :label="__('admin.chat_sessions.nav')" icon="mail" />
     <x-panel.nav-item :href="route('admin.analytics.show')" :active="request()->routeIs('admin.analytics.*')" :label="__('admin.ui.analytics')" icon="chart" />
+    <x-panel.nav-item :href="route('admin.seo.show')" :active="request()->routeIs('admin.seo.*')" label="SEO" icon="search" />
     <x-panel.nav-item :href="route('admin.settings.show')" :active="request()->routeIs('admin.settings.*')" :label="__('admin.ui.settings')" icon="settings" />
 @endif
