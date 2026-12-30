@@ -81,6 +81,39 @@ class CategoryParameter extends Model
     /** TT label Width: must not exceed the ribbon width to be compatible. */
     public const CODE_LABEL_WIDTH = 'label_width';
 
+    // The parameters a label's drawing is made from (see App\Support\LabelPicture).
+    public const CODE_LABEL_HEIGHT = 'label_height';
+
+    public const CODE_LABEL_PER_ROLL = 'label_per_roll';
+
+    public const CODE_LABEL_GAP = 'label_gap';
+
+    public const CODE_LABEL_BLACK_MARK = 'label_black_mark';
+
+    public const CODE_LABEL_CORE = 'label_core';
+
+    public const CODE_LABEL_LINER = 'label_liner';
+
+    public const CODE_LABEL_ACROSS = 'label_across';
+
+    public const CODE_LABEL_ROW_GAP = 'label_row_gap';
+
+    public const CODE_TEXTILE_MATERIAL = 'textile_material';
+
+    public const CODE_TEXTILE_WIDTH = 'textile_width';
+
+    public const CODE_TEXTILE_LENGTH = 'textile_length';
+
+    public const CODE_TEXTILE_CORE = 'textile_core';
+
+    public const CODE_TEXTILE_COLOUR = 'textile_colour';
+
+    public const LABEL_PICTURE_CODES = [
+        self::CODE_LABEL_WIDTH, self::CODE_LABEL_HEIGHT, self::CODE_LABEL_PER_ROLL, self::CODE_LABEL_GAP, self::CODE_LABEL_BLACK_MARK,
+        self::CODE_LABEL_CORE, self::CODE_LABEL_MATERIAL, self::CODE_LABEL_LINER, self::CODE_LABEL_ACROSS, self::CODE_LABEL_ROW_GAP,
+        self::CODE_TEXTILE_MATERIAL, self::CODE_TEXTILE_WIDTH, self::CODE_TEXTILE_LENGTH, self::CODE_TEXTILE_CORE, self::CODE_TEXTILE_COLOUR,
+    ];
+
     use FlushesNavMenu;
 
     /**

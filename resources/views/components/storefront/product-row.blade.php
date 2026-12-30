@@ -56,8 +56,8 @@
         })
         ->filter()
         ->take($card ? 2 : 3);
-    // Ribbons without a photo get a drawing made from their own parameters.
-    $ribbonPicture = \App\Support\RibbonPicture::for($product);
+    // Ribbons and labels without a photo get a drawing made from their own parameters.
+    $ribbonPicture = \App\Support\ProductPicture::for($product);
     $imageUrl = $coverImage ? \Illuminate\Support\Facades\Storage::disk('public')->url($coverImage->path) : null;
 @endphp
 

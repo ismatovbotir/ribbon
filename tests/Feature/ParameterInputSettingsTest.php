@@ -14,6 +14,7 @@ use App\Models\Seller;
 use App\Models\User;
 use App\Support\UzbekRibbonTerm;
 use Database\Seeders\CatalogSeeder;
+use Database\Seeders\LabelRfidSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -119,6 +120,29 @@ class ParameterInputSettingsTest extends TestCase
 
         $component->set("parameterValues.{$rowGap->id}", '-1')->call('nextStep')->assertHasErrors(["parameterValues.{$rowGap->id}"]);
         $component->set("parameterValues.{$rowGap->id}", '5')->call('nextStep')->assertHasNoErrors(["parameterValues.{$rowGap->id}"]);
+    }
+
+    public function test_labels_and_textile_labels_ask_rfid_yes_or_no_with_no_by_default(): void
+    {
+        $this->seed(CatalogSeeder::class);
+        // Running it again adds nothing.
+        LabelRfidSeeder::apply();
+
+        $seller = $this->sellerOwner();
+
+        foreach (['TT labels', 'Textile labels', 'Barcode scanners', 'PDA / mobile computers'] as $name) {
+            $rfid = $this->parameter($name, 'RFID');
+            $this->assertSame(['select_single', 'buttons', false, true], [$rfid->type, $rfid->input_style, $rfid->is_required, $rfid->is_filterable], $name);
+            $this->assertSame(['Yes', 'No'], $rfid->options()->orderBy('sort_order')->get()->map(fn ($o) => $o->value['en'])->all(), $name);
+
+            Livewire::actingAs($seller)->test(Create::class)
+                ->set('categoryId', Category::where('name->en', $name)->firstOrFail()->id)
+                ->assertSet("parameterValues.{$rfid->id}", $this->optionId($rfid, 'No'));
+        }
+
+        // One RFID question per category, the printers' own included.
+        $this->assertSame(5, CategoryParameter::where('name->en', 'RFID')->count());
+        $this->assertSame(5, CategoryParameter::where('name->en', 'RFID')->distinct()->count('category_id'));
     }
 
     public function test_a_number_below_the_minimum_is_refused_and_a_hidden_field_is_not_required_or_stored(): void

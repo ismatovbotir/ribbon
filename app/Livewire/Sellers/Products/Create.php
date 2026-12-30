@@ -11,6 +11,7 @@ use App\Models\ProductParameterValue;
 use App\Models\Seller;
 use App\Rules\CoreWidthFitsRibbon;
 use App\Services\SubscriptionService;
+use App\Support\ProductPicture;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -297,6 +298,13 @@ class Create extends Component
     {
         $this->authorizeSeller();
 
+        // No photos in this form for a drawn category, whatever the client sends.
+        if ($this->skipsPhotos()) {
+            $this->reset('newImageUpload');
+
+            return;
+        }
+
         $this->validateOnly('newImageUpload', [
             'newImageUpload' => ['image', 'mimes:jpg,jpeg,png', 'max:1024'],
         ]);
@@ -417,6 +425,24 @@ class Create extends Component
         }
 
         $this->step = min(self::STEPS, $this->step + 1);
+
+        if ($this->step === self::PHOTO_STEP && $this->skipsPhotos()) {
+            $this->step++;
+        }
+    }
+
+    /** The photo step. */
+    public const PHOTO_STEP = 4;
+
+    /**
+     * Ribbons and labels are drawn from their parameters, so the form does
+     * not ask for photos there. They can still be added on the product's
+     * page afterwards.
+     */
+    #[Computed]
+    public function skipsPhotos(): bool
+    {
+        return ProductPicture::drawsCategory($this->selectedCategory);
     }
 
     /** Back, or a click on a step already passed. Going forward is only through nextStep(). */

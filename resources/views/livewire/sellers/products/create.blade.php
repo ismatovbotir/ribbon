@@ -15,10 +15,15 @@
             4 => __('sellers.products.images.section_title'),
             5 => __('sellers.products.create.section_address'),
         ];
+
+        // Ribbons and labels are drawn from their parameters: no photo step.
+        if ($this->skipsPhotos) {
+            unset($stepLabels[\App\Livewire\Sellers\Products\Create::PHOTO_STEP]);
+        }
     @endphp
 
     {{-- Steps: one part of the form at a time. A passed step is a button back to it. --}}
-    <ol class="mb-6 grid grid-cols-5 gap-2" aria-label="{{ __('sellers.products.create.steps_label') }}">
+    <ol class="mb-6 grid {{ count($stepLabels) === 4 ? 'grid-cols-4' : 'grid-cols-5' }} gap-2" aria-label="{{ __('sellers.products.create.steps_label') }}">
         @foreach ($stepLabels as $number => $label)
             @php $state = $number < $step ? 'done' : ($number === $step ? 'current' : 'next'); @endphp
             <li wire:key="step-{{ $number }}" @if ($state === 'current') aria-current="step" @endif>
@@ -34,7 +39,7 @@
                         'bg-accent-700 text-white' => $state !== 'next',
                         'border border-border-strong bg-surface text-text-secondary' => $state === 'next',
                     ])>
-                        @if ($state === 'done') ✓ @else {{ $number }} @endif
+                        @if ($state === 'done') ✓ @else {{ $loop->iteration }} @endif
                     </span>
                     <span @class([
                         'text-xs leading-tight sm:text-sm',
@@ -228,6 +233,7 @@
         </div>
 
         {{-- Images (up to 4, attached once the product is created) --}}
+        @unless ($this->skipsPhotos)
         <div @class(['rounded-md border border-border bg-surface-raised', 'hidden' => $step !== 4])>
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.images.section_title') }}</h2>
@@ -272,6 +278,7 @@
                 <p class="mt-2 text-xs text-text-muted">{{ __('sellers.products.images.count_caption', ['count' => count($stagedImages)]) }}</p>
             </div>
         </div>
+        @endunless
 
         {{-- Address: the system makes it from the name; the seller only sees it --}}
         @if ($step === 5)
@@ -306,7 +313,7 @@
             </x-button>
             <div class="flex items-center gap-2">
                 @if ($step > 1)
-                    <x-button type="button" variant="secondary" wire:click="goToStep({{ $step - 1 }})">
+                    <x-button type="button" variant="secondary" wire:click="goToStep({{ $step - 1 === \App\Livewire\Sellers\Products\Create::PHOTO_STEP && $this->skipsPhotos ? $step - 2 : $step - 1 }})">
                         ← {{ __('sellers.products.create.back_button') }}
                     </x-button>
                 @endif

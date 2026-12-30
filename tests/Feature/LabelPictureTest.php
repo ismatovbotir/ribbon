@@ -1,0 +1,150 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Livewire\Sellers\Products\Create;
+use App\Models\Brand;
+use App\Models\Category;
+use App\Models\CategoryParameter;
+use App\Models\City;
+use App\Models\Country;
+use App\Models\Product;
+use App\Models\ProductParameterValue;
+use App\Models\Region;
+use App\Models\Seller;
+use App\Models\User;
+use App\Support\LabelPicture;
+use App\Support\ProductPicture;
+use Database\Seeders\CatalogSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** TT labels and textile labels without a photo get a drawing; the add form asks for no photo there. */
+class LabelPictureTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Seller $seller;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(CatalogSeeder::class);
+
+        $t = fn (string $v) => array_fill_keys(config('ribbon.locales'), $v);
+        $country = Country::create(['name' => $t('UZ')]);
+        $region = Region::create(['country_id' => $country->id, 'name' => $t('R')]);
+        $city = City::create(['region_id' => $region->id, 'name' => $t('C')]);
+        $this->seller = Seller::register(
+            ['name' => 'S', 'address' => 'A', 'country_id' => $country->id, 'region_id' => $region->id, 'city_id' => $city->id, 'vat_number' => '123456789', 'phone' => '+998901234567'],
+            ['name' => 'Owner', 'email' => 'owner@example.test', 'password' => 'password', 'locale' => 'en'],
+        );
+        $this->seller->forceFill(['status' => 'approved', 'subscription_paid_until' => today()->addMonth()])->save();
+        Brand::firstOrCreate(['name' => Brand::NO_BRAND]);
+    }
+
+    /**
+     * @param  array<string, int|float|string>  $values  by parameter code: a number, or an option's English value
+     */
+    private function product(string $category, array $values): Product
+    {
+        static $n = 0;
+        $n++;
+        $category = Category::where('name->en', $category)->firstOrFail();
+        $product = Product::create([
+            'seller_id' => $this->seller->id, 'category_id' => $category->id, 'brand_id' => Brand::noBrandId(),
+            'name' => "Label $n", 'slug' => ['uz' => "l$n-uz", 'ru' => "l$n-ru", 'en' => "l$n-en"], 'status' => 'approved',
+        ]);
+        $product->prices()->updateOrCreate(['unit' => 'pcs'], ['qty_in_pcs' => 1, 'price' => 1000, 'is_vitrin' => true]);
+
+        foreach ($values as $code => $value) {
+            $parameter = CategoryParameter::where('category_id', $category->id)->where('code', $code)->firstOrFail();
+            $row = ProductParameterValue::create(['product_id' => $product->id, 'category_parameter_id' => $parameter->id, 'value_number' => is_string($value) ? null : $value]);
+
+            if (is_string($value)) {
+                $row->options()->create(['category_parameter_option_id' => $parameter->options()->where('value->en', $value)->firstOrFail()->id]);
+            }
+        }
+
+        return $product->load(['images', 'parameterValues.categoryParameter', 'parameterValues.options.categoryParameterOption']);
+    }
+
+    public function test_a_tt_label_is_drawn_from_its_size_rows_gap_and_black_mark(): void
+    {
+        $label = $this->product('TT labels', [
+            CategoryParameter::CODE_LABEL_WIDTH => 30, CategoryParameter::CODE_LABEL_HEIGHT => 20, CategoryParameter::CODE_LABEL_PER_ROLL => 4000,
+            CategoryParameter::CODE_LABEL_GAP => 3, CategoryParameter::CODE_LABEL_CORE => '40 mm', CategoryParameter::CODE_LABEL_LINER => 'Yellow',
+            CategoryParameter::CODE_LABEL_ACROSS => '2', CategoryParameter::CODE_LABEL_ROW_GAP => 3, CategoryParameter::CODE_LABEL_BLACK_MARK => 'With black mark',
+        ]);
+
+        $picture = ProductPicture::for($label);
+        $this->assertInstanceOf(LabelPicture::class, $picture);
+        $this->assertStringContainsString('30 × 20 mm', $picture->thumb());
+
+        $detail = $picture->detail('Title <b>');
+        foreach (['30 mm', '20 mm', '4000', '⌀ 40 mm', '#F2D64B', 'data-black-mark', 'aria-label="Title &lt;b&gt;"'] as $expected) {
+            $this->assertStringContainsString($expected, $detail);
+        }
+        // Two labels side by side in every drawn row.
+        $this->assertSame(0, substr_count($detail, 'data-label') % 2);
+        $this->assertGreaterThanOrEqual(4, substr_count($detail, 'data-label'));
+
+        // One across: the row gap is not mentioned, and there is no black mark unless the product says so.
+        $single = ProductPicture::for($this->product('TT labels', [CategoryParameter::CODE_LABEL_WIDTH => 100, CategoryParameter::CODE_LABEL_HEIGHT => 150, CategoryParameter::CODE_LABEL_ROW_GAP => 0]))->detail('x');
+        $this->assertStringNotContainsString('data-black-mark', $single);
+        $this->assertStringNotContainsString(CategoryParameter::where('code', CategoryParameter::CODE_LABEL_ROW_GAP)->sole()->name['uz'], $single);
+    }
+
+    public function test_a_textile_label_is_drawn_as_a_roll_of_tape_in_its_colour(): void
+    {
+        $picture = ProductPicture::for($this->product('Textile labels', [
+            CategoryParameter::CODE_TEXTILE_WIDTH => 25, CategoryParameter::CODE_TEXTILE_LENGTH => 200,
+            CategoryParameter::CODE_TEXTILE_CORE => '40 mm', CategoryParameter::CODE_TEXTILE_COLOUR => 'Black',
+        ]));
+
+        $this->assertStringContainsString('25 mm × 200 m', $picture->thumb());
+        $this->assertStringContainsString('#26282B', $picture->detail('x'));
+        $this->assertStringNotContainsString('data-label', $picture->detail('x'));
+    }
+
+    public function test_no_drawing_with_a_photo_without_the_size_or_in_other_categories(): void
+    {
+        $this->assertNull(ProductPicture::for($this->product('TT labels', [CategoryParameter::CODE_LABEL_WIDTH => 100])));
+        $this->assertNull(ProductPicture::for($this->product('Barcode scanners', [])));
+
+        $withPhoto = $this->product('TT labels', [CategoryParameter::CODE_LABEL_WIDTH => 100, CategoryParameter::CODE_LABEL_HEIGHT => 150]);
+        $withPhoto->images()->create(['path' => 'products/x.jpg', 'sort_order' => 0]);
+        $this->assertNull(ProductPicture::for($withPhoto->load('images')));
+    }
+
+    public function test_the_storefront_shows_the_drawing_for_a_label_without_a_photo(): void
+    {
+        $label = $this->product('TT labels', [CategoryParameter::CODE_LABEL_WIDTH => 58, CategoryParameter::CODE_LABEL_HEIGHT => 40]);
+
+        $this->get(route('storefront.products.show', ['productSlug' => $label->slug['uz']]))->assertOk()
+            ->assertSee('data-label', false)
+            ->assertSee(__('storefront.ribbon_picture.caption'));
+    }
+
+    public function test_the_add_form_has_no_photo_step_for_drawn_categories(): void
+    {
+        $owner = User::where('email', 'owner@example.test')->firstOrFail();
+
+        foreach (['TT labels' => true, 'Textile labels' => true, 'Thermal transfer ribbons' => true, 'Barcode scanners' => false] as $name => $drawn) {
+            $category = Category::where('name->en', $name)->firstOrFail();
+
+            $form = Livewire::actingAs($owner)->test(Create::class)->set('categoryId', $category->id);
+            $this->assertSame($drawn, $form->instance()->skipsPhotos(), $name);
+            $this->assertSame($drawn, ProductPicture::drawsCategory($category->load('parameters')), $name);
+
+            // From the price step, Next lands on the address step where photos are skipped.
+            $form->set('step', 3)->set('pcsPrice', '1500')->call('nextStep')->assertSet('step', $drawn ? 5 : 4);
+
+            if ($drawn) {
+                $form->assertDontSee(__('sellers.products.images.caption'));
+            }
+        }
+    }
+}

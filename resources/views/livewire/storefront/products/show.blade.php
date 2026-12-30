@@ -123,7 +123,7 @@
                             >
                         </div>
                     @empty
-                        @if ($ribbonPicture = \App\Support\RibbonPicture::for($product))
+                        @if ($ribbonPicture = \App\Support\ProductPicture::for($product))
                             {{-- No photo: a drawing made from this ribbon's own parameters, labelled as a drawing. --}}
                             <figure class="flex aspect-square w-full flex-col bg-surface">
                                 <div class="min-h-0 flex-1 p-2">{!! $ribbonPicture->detail(__('storefront.ribbon_picture.caption').': '.$displayName) !!}</div>
