@@ -1,5 +1,11 @@
 {{-- Seller navigation, defined once (sidebar + drawer). Employees: Owner only (existing gate, unchanged). --}}
-@php($seller = Auth::user()->sellerOrFail())
+{{-- Until the company is approved, its page is the only item. --}}
+@php($seller = Auth::user()->sellers()->first())
+
+@if ($seller?->status !== 'approved')
+    <x-panel.nav-group :label="__('sellers.nav.section_company')" :first="true" />
+    <x-panel.nav-item :href="route('seller.company')" :active="request()->routeIs('seller.company')" :label="__('sellers.nav.section_company')" icon="building" />
+@else
 
 <x-panel.nav-group :label="__('sellers.nav.section_overview')" :first="true" />
 <x-panel.nav-item :href="route('seller.dashboard')" :active="request()->routeIs('seller.dashboard')" :label="__('sellers.nav.dashboard')" icon="dashboard" />
@@ -15,4 +21,5 @@
 @if (Auth::user()->isOwnerOf($seller))
     <x-panel.nav-group :label="__('sellers.nav.section_team')" />
     <x-panel.nav-item :href="route('seller.employees')" :active="request()->routeIs('seller.employees')" :label="__('sellers.nav.employees')" icon="users" />
+@endif
 @endif

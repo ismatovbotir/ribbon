@@ -58,4 +58,15 @@ return [
         'session_turns' => 20,
         'timeout_seconds' => 8,
     ],
+
+    // Claude as a writing assistant in the admin panel (Services\Content\ContentWriter),
+    // run from cron. If you change the model, change its prices too: the
+    // monthly limit is counted with them.
+    'content_ai' => [
+        'model' => env('CONTENT_AI_MODEL', 'claude-haiku-5-5'),
+        'usd_per_million_input' => 0.10,
+        'usd_per_million_output' => 0.50,
+        'max_tokens' => 32000,
+        'timeout_seconds' => 300,
+    ],
 ];

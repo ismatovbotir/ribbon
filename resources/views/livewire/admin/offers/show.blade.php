@@ -1,4 +1,4 @@
-<div class="mx-auto w-full max-w-4xl">
+<div class="w-full">
     <x-page-header :title="__('admin.ui.commercial_offer_n', ['id' => $offerRequest->id])" :subtitle="__('admin.ui.multi_seller_price_quote_request_submitted_by_a_buyer')" :back-url="route('admin.offers.index')" :back-label="__('admin.ui.all_requests')">
         <x-slot:meta>
             <x-status-badge type="offer" :status="$offerRequest->status" />

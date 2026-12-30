@@ -33,6 +33,10 @@
         <env name="YANDEX_METRICA_ID" value=""/>
         <env name="GOOGLE_SITE_VERIFICATION" value=""/>
         <env name="YANDEX_SITE_VERIFICATION" value=""/>
+        <env name="HIPPO_URL" value=""/>
+        <env name="HIPPO_TOKEN" value=""/>
+        <env name="HIPPO_USERNAME" value=""/>
+        <env name="HIPPO_PASSWORD" value=""/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

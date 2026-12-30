@@ -6,7 +6,6 @@ use App\Livewire\Admin\Sellers\Show as AdminSellerShow;
 use App\Livewire\Sellers\Products\Create;
 use App\Livewire\Sellers\Products\Edit;
 use App\Livewire\Sellers\Profile\Index as Profile;
-use App\Livewire\Sellers\Register;
 use App\Livewire\Storefront\OfferRequest\Show as OfferRequestShow;
 use App\Models\Brand;
 use App\Models\Category;
@@ -229,43 +228,6 @@ class MvpBuyerAndSellerInfoTest extends TestCase
     }
 
     // ---- Registration and tax number ----
-
-    private function registerForm()
-    {
-        return Livewire::test(Register::class)
-            ->set('ownerName', 'New Owner')
-            ->set('ownerEmail', 'new@example.test')
-            ->set('ownerPassword', 'password123')
-            ->set('ownerPasswordConfirmation', 'password123')
-            ->set('locale', 'uz')
-            ->set('companyName', 'New Co')
-            ->set('countryId', $this->country->id)
-            ->set('regionId', $this->region->id)
-            ->set('cityId', $this->city->id)
-            ->set('companyAddress', 'Addr')
-            ->set('companyVatNumber', '300123456')
-            ->set('companyPhone', '+998901234567');
-    }
-
-    public function test_registration_needs_no_certificate(): void
-    {
-        $this->registerForm()->call('register')->assertHasNoErrors();
-
-        $this->assertSame('pending', Seller::sole()->refresh()->status);
-    }
-
-    public function test_tax_number_must_be_9_to_14_digits(): void
-    {
-        foreach (['12345678', '123456789012345', '12345abcd', '123 456 789', '+123456789'] as $invalid) {
-            $this->registerForm()->set('companyVatNumber', $invalid)->call('register')->assertHasErrors(['companyVatNumber']);
-        }
-
-        $this->assertSame(0, Seller::count());
-
-        $this->registerForm()->set('companyVatNumber', '12345678901234')->call('register')->assertHasNoErrors();
-
-        $this->assertSame('12345678901234', Seller::sole()->vat_number);
-    }
 
     public function test_a_pending_seller_is_approved_with_only_a_tax_number(): void
     {

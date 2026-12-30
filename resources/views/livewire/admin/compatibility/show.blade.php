@@ -5,7 +5,7 @@
     $label = fn ($option) => $option->value[$locale] ?? ($option->value[$fallback] ?? '');
 @endphp
 
-<div class="mx-auto w-full max-w-4xl">
+<div class="w-full">
     <x-page-header :title="__('admin.compatibility.title')" :subtitle="__('admin.compatibility.subtitle')">
         @if ($typeParameter && $materialParameter)
             <x-slot:actions>

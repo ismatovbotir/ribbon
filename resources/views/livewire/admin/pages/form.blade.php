@@ -7,7 +7,7 @@
         ->all();
     $isSuperAdmin = Auth::user()->isSuperAdmin();
 @endphp
-<div class="mx-auto w-full max-w-4xl">
+<div class="w-full">
     <x-page-header :title="$page ? __('admin.cms.pages.form_edit') : __('admin.cms.pages.form_new')" :subtitle="__('admin.cms.pages.form_subtitle')">
         <x-slot:actions>
             <x-button tag="a" href="{{ route('admin.pages.index') }}" wire:navigate variant="ghost">← {{ __('admin.cms.pages.back') }}</x-button>
@@ -17,6 +17,8 @@
 
     <div class="flex flex-col gap-6">
         {{-- Content --}}
+        @include('livewire.admin.writer.panel')
+
         <div class="rounded-md border border-border-strong bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('admin.cms.pages.section_content') }}</h2>
@@ -48,7 +50,9 @@
                                 <p class="mb-1 block text-sm font-medium text-text-primary">
                                     {{ __('admin.cms.pages.field_body') }} <span class="text-danger-600">*</span>
                                 </p>
-                                <x-rich-text-editor name="body.{{ $locale }}" :value="$body[$locale]" :error="$errors->has('body.'.$locale)" />
+                                <div wire:key="editor-{{ $locale }}-{{ $editorVersion }}">
+                                    <x-rich-text-editor name="body.{{ $locale }}" :value="$body[$locale]" :error="$errors->has('body.'.$locale)" />
+                                </div>
                                 @error('body.'.$locale)
                                     <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
                                 @enderror

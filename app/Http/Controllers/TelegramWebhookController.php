@@ -59,6 +59,11 @@ class TelegramWebhookController extends Controller
         $from = $message['from'] ?? [];
 
         if (! $text) {
+            // A seller confirming their own mobile. Never saved to the inbox.
+            if ($sellerTelegram->handleContact($message)) {
+                return response()->json(['ok' => true]);
+            }
+
             // A shared contact during registration is handled by the bot; other non-text
             // messages in a buyer's private chat go to the staff inbox.
             if (! $botChat->handleMessage($message) && ($body = $botChat->handleMedia($message)) !== null) {

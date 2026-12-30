@@ -3,8 +3,10 @@
 namespace App\Livewire\Admin\Articles;
 
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Livewire\Concerns\WritesWithClaude;
 use App\Models\Article;
 use App\Models\Category;
+use App\Services\Content\ContentWriter;
 use App\Support\HtmlSanitizer;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
@@ -12,6 +14,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -33,7 +36,38 @@ class Form extends Component
     }
 
     use WithFileUploads;
+    use WritesWithClaude;
 
+    protected function writerFields(): array
+    {
+        return ['title' => 'title', 'excerpt' => 'excerpt', 'short_answer' => 'shortAnswer', 'body' => 'body', 'faq' => 'faq'];
+    }
+
+    protected function writerTarget(): string
+    {
+        return 'article';
+    }
+
+    protected function writerRecord(): ?Article
+    {
+        return $this->article?->exists ? $this->article : null;
+    }
+
+    protected function writerExtras(): array
+    {
+        return ['type' => $this->type, 'categoryIds' => $this->categoryIds];
+    }
+
+    public function improveWithClaude(ContentWriter $writer): void
+    {
+        $this->authorizeAdmin('content.manage');
+
+        if ($this->writerCheckSource()) {
+            $this->writerQueue($writer, 'improve', ['locale' => $this->writerLocale, 'editor_locale' => app()->getLocale()]);
+        }
+    }
+
+    #[Locked]
     public ?Article $article = null;
 
     public string $type = 'article';
@@ -92,6 +126,7 @@ class Form extends Component
             $this->existingCoverImagePath = $this->article->cover_image_path;
             $this->categoryIds = $this->article->categories()->pluck('categories.id')->map(fn ($id) => (string) $id)->all();
             $this->publishedAt = $this->article->published_at?->format('Y-m-d\TH:i');
+            $this->openWriterTask();
 
             return;
         }
@@ -101,6 +136,7 @@ class Form extends Component
         $this->body = array_fill_keys(config('ribbon.locales'), '');
         $this->shortAnswer = array_fill_keys(config('ribbon.locales'), '');
         $this->faq = array_fill_keys(config('ribbon.locales'), []);
+        $this->openWriterTask();
     }
 
     /**
@@ -220,6 +256,13 @@ class Form extends Component
 
         $this->validate($rules);
 
+        // A gap Claude left for a missing fact must not reach readers.
+        if ($this->publishedAt && str_contains(json_encode([$this->title, $this->excerpt, $this->shortAnswer, $this->body, $this->faq]), ContentWriter::GAP.'CHECK')) {
+            $this->addError('publishedAt', __('admin.writer.error.gaps_left'));
+
+            return;
+        }
+
         $coverImagePath = $this->coverImageUpload
             ? $this->coverImageUpload->store('articles', 'public')
             : $this->existingCoverImagePath;
@@ -264,7 +307,7 @@ class Form extends Component
 
     public function render()
     {
-        return view('livewire.admin.articles.form')->layout('layouts.admin', [
+        return view('livewire.admin.articles.form', $this->writerViewData())->layout('layouts.admin', [
             'title' => $this->article ? __('admin.ui.edit_article') : __('admin.ui.new_article'),
             'breadcrumb' => [
                 ['label' => __('admin.ui.articles'), 'url' => route('admin.articles.index')],

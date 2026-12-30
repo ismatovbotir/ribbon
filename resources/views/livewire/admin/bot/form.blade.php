@@ -3,7 +3,7 @@
     $ui = app()->getLocale();
     $label = 'mb-1 block text-sm font-medium text-text-primary';
 @endphp
-<div class="mx-auto w-full max-w-4xl">
+<div class="w-full">
     <x-page-header :title="$answer ? __('admin.bot.edit') : __('admin.bot.new')" :subtitle="__('admin.bot.subtitle')">
         <x-slot:actions>
             <x-button tag="a" href="{{ route('admin.bot.index') }}" wire:navigate variant="ghost">{{ __('admin.ui.cancel') }}</x-button>

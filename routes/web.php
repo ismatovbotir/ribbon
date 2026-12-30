@@ -32,8 +32,10 @@ use App\Livewire\Admin\Sellers\Show as AdminSellersShow;
 use App\Livewire\Admin\Seo\Show as AdminSeoShow;
 use App\Livewire\Admin\Settings\Show as AdminSettingsShow;
 use App\Livewire\Admin\Telegram\Show as AdminTelegramShow;
+use App\Livewire\Admin\Writer\Index as AdminWriterIndex;
 use App\Livewire\Auth\Login;
 use App\Livewire\Sellers\Analytics\Show as SellerAnalyticsShow;
+use App\Livewire\Sellers\Company\Index as SellerCompanyIndex;
 use App\Livewire\Sellers\Dashboard as SellerDashboard;
 use App\Livewire\Sellers\Employees\Index as SellerEmployeesIndex;
 use App\Livewire\Sellers\Products\Create as SellerProductsCreate;
@@ -157,10 +159,8 @@ Route::get('/search', StorefrontSearch::class)->name('storefront.search');
 // the buyer's "cart", not an account.
 Route::get('/request', StorefrontOfferRequestShow::class)->name('storefront.offer-request.show');
 
-// Public seller registration — no login/session system exists yet in this
-// app, and this flow doesn't add one. It only submits an application
-// (Seller::register()); the applicant is left on a static "under review"
-// confirmation, not signed in.
+// Public seller sign-up: creates the person's account, signs them in and
+// sends them to /seller/company to enter their company.
 Route::get('/sellers/register', SellerRegister::class)->name('sellers.register');
 
 // Unified login — session-based (`web` guard), same `User` model/table for
@@ -184,6 +184,9 @@ Route::post('/logout', function () {
 // Seller dashboard — the real seller-panel shell (layouts.seller), gated
 // behind `seller.auth` (see EnsureSellerIsAuthenticated).
 Route::prefix('seller')->name('seller.')->group(function () {
+    // The only page open before approval, so `auth` instead of `seller.auth`.
+    Route::get('/company', SellerCompanyIndex::class)->middleware('auth')->name('company');
+
     Route::get('/dashboard', SellerDashboard::class)
         ->middleware('seller.auth')
         ->name('dashboard');
@@ -297,6 +300,10 @@ Route::prefix('admin')->name('admin.')->middleware('admin.auth')->group(function
         Route::get('/create', AdminArticlesForm::class)->name('create');
         Route::get('/{article}/edit', AdminArticlesForm::class)->name('edit');
     });
+
+    // Claude writing assistant. `content.manage` is re-checked in the component;
+    // the switch, limit and posting to the channel are Super Admin only.
+    Route::get('/writer', AdminWriterIndex::class)->name('writer.index');
 
     // CMS pages. `pages.manage` gates the whole area inside each
     // component; legal-column pages (Privacy, Terms) are additionally

@@ -16,6 +16,9 @@ final class SdkClaudeClient implements ClaudeClient
 {
     private ?Client $client = null;
 
+    /** Null = the buyer chat's short timeout. */
+    public function __construct(private ?float $timeout = null) {}
+
     public function create(array $params): Message
     {
         return $this->client()->messages->create(...$params);
@@ -23,7 +26,7 @@ final class SdkClaudeClient implements ClaudeClient
 
     private function client(): Client
     {
-        $timeout = (float) config('ribbon.ai.timeout_seconds', 8);
+        $timeout = $this->timeout ?? (float) config('ribbon.ai.timeout_seconds', 8);
 
         return $this->client ??= new Client(
             apiKey: (string) config('services.anthropic.key'),

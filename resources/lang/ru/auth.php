@@ -17,9 +17,7 @@ return [
     'login.dev_seller_employee' => 'Продавец, сотрудник',
     'login.dev_missing' => 'Демо-аккаунта :email нет в базе. Запустите демо-сидеры.',
     'login.invalid_credentials' => 'Неверный email или пароль.',
-    'login.pending' => 'Ваша заявка ещё на рассмотрении. Мы сообщим вам, когда она будет одобрена.',
     'login.inactive' => 'Ваш аккаунт неактивен. Обратитесь в службу поддержки.',
-    'login.no_access' => 'У вас нет доступа к системе. Обратитесь к администратору.',
 
     'validation.email_required' => 'Укажите email.',
     'validation.email_invalid' => 'Некорректный email.',

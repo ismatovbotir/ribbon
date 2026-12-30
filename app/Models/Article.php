@@ -92,6 +92,12 @@ class Article extends Model
         return $this->published_at !== null && ! $this->published_at->isFuture();
     }
 
+    /** Absolute storefront address in one language. */
+    public function publicUrl(string $locale): string
+    {
+        return route($this->type === 'news' ? 'storefront.news.show' : 'storefront.articles.show', $this->slug[$locale] ?? $this->slug[config('ribbon.locales')[0]]);
+    }
+
     /**
      * Derive a per-locale slug from a title, automatically disambiguating
      * against any existing collision for that locale by appending -2, -3,

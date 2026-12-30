@@ -788,7 +788,7 @@ trix-editor:focus {
     box-shadow: 0 0 0 2px var(--color-accent-100);
 }
 
-trix-editor h1 {
+trix-editor h2 {
     font-size: 1.25rem;
     font-weight: 600;
     margin: 0.75rem 0 0.5rem;

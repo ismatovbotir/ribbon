@@ -1,4 +1,4 @@
-<div class="mx-auto w-full max-w-3xl">
+<div class="w-full">
     <x-page-header :title="__('admin.bot.title')" :subtitle="__('admin.bot.test_hint')" />
 
     @include('livewire.admin.bot.tabs', ['current' => 'test'])

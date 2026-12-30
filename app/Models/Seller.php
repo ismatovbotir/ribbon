@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Jobs\NotifySellerOfDecision;
 use App\Jobs\NotifyTelegramOfNewSeller;
 use Illuminate\Database\Eloquent\Attributes\Boot;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 
-#[Fillable(['name', 'address', 'country_id', 'region_id', 'city_id', 'vat_number', 'phone', 'logo_path', 'is_vat_payer', 'payment_methods', 'warranty_info', 'status', 'approved_by', 'approved_at', 'rejected_reason', 'subscription_paid_until'])]
+#[Fillable(['name', 'director', 'address', 'map_url', 'country_id', 'region_id', 'city_id', 'vat_number', 'phone', 'logo_path', 'is_vat_payer', 'payment_methods', 'warranty_info', 'status', 'approved_by', 'approved_at', 'rejected_reason', 'subscription_paid_until'])]
 class Seller extends Model
 {
     public const PAYMENT_METHODS = ['transfer', 'cash', 'card', 'installments'];
@@ -114,33 +115,21 @@ class Seller extends Model
     }
 
     /**
-     * Register a new seller company together with its Owner user, in a
-     * single transaction: creates the Seller (status left unset so the
-     * migration's `pending` DB default applies), the User (password is
-     * expected plain-text — the model's `password` => `hashed` cast hashes
-     * it on save), and the seller_user pivot row linking them under the
-     * seeded `owner` role. $sellerData carries the full company-details
-     * step (name, address, country_id/region_id/city_id service territory,
-     * vat_number, phone) — all required, since a Seller row is only ever
-     * created once both registration steps are complete. `logo_path` is the
-     * one optional key in $sellerData — a seller may skip uploading a logo
-     * at registration and add one later from their dashboard.
+     * Create a `pending` company for a signed-up user and make them its
+     * Owner. $data: name, address, country_id/region_id/city_id, vat_number,
+     * phone and optionally director, map_url, is_vat_payer and logo_path. A user has at most one company, so a
+     * double submit returns the one that already exists.
      */
-    public static function register(array $sellerData, array $ownerData): self
+    public static function apply(User $owner, array $data): self
     {
-        return DB::transaction(function () use ($sellerData, $ownerData) {
-            $seller = static::create([
-                'name' => $sellerData['name'],
-                'address' => $sellerData['address'],
-                'country_id' => $sellerData['country_id'],
-                'region_id' => $sellerData['region_id'],
-                'city_id' => $sellerData['city_id'],
-                'vat_number' => $sellerData['vat_number'],
-                'phone' => $sellerData['phone'],
-                'logo_path' => $sellerData['logo_path'] ?? null,
-            ]);
+        return DB::transaction(function () use ($owner, $data) {
+            User::whereKey($owner->id)->lockForUpdate()->firstOrFail();
 
-            $owner = User::create($ownerData);
+            if ($existing = $owner->sellers()->first()) {
+                return $existing;
+            }
+
+            $seller = static::create($data);
 
             $ownerRole = Role::where('type', 'seller')->where('slug', 'owner')->first();
 
@@ -148,6 +137,40 @@ class Seller extends Model
 
             return $seller;
         });
+    }
+
+    /**
+     * Create the Owner's account and their company in one go (seeders,
+     * tests). The password is plain text; User's `hashed` cast hashes it.
+     */
+    public static function register(array $sellerData, array $ownerData): self
+    {
+        return DB::transaction(fn () => static::apply(User::create($ownerData), $sellerData));
+    }
+
+    /**
+     * Send a corrected application back for review. The old rejection reason
+     * is kept so staff can see what was wrong; approve() clears it.
+     */
+    public function resubmit(array $data): void
+    {
+        DB::transaction(function () use ($data) {
+            $current = static::whereKey($this->id)->lockForUpdate()->firstOrFail();
+
+            abort_unless($current->status === 'rejected', 403);
+
+            $this->fill($data);
+            $this->status = 'pending';
+            $this->save();
+
+            DB::afterCommit(fn () => NotifyTelegramOfNewSeller::dispatch($this));
+        });
+    }
+
+    /** Other companies registered with the same INN, for the approval check. */
+    public function sameTaxNumber()
+    {
+        return static::where('vat_number', $this->vat_number)->whereKeyNot($this->id)->get(['id', 'name', 'status']);
     }
 
     /**
@@ -183,6 +206,8 @@ class Seller extends Model
         $this->approved_at = now();
         $this->rejected_reason = null;
         $this->save();
+
+        $this->notifyDecision();
     }
 
     /**
@@ -199,6 +224,13 @@ class Seller extends Model
         $this->approved_at = now();
         $this->rejected_reason = $reason;
         $this->save();
+
+        $this->notifyDecision();
+    }
+
+    private function notifyDecision(): void
+    {
+        DB::afterCommit(fn () => NotifySellerOfDecision::dispatch($this));
     }
 
     /**

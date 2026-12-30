@@ -3,7 +3,7 @@
     Every field keeps the exact same wire:model binding regardless of mode —
     see Form::class docblock.
 --}}
-<div class="mx-auto w-full max-w-4xl">
+<div class="w-full">
     <x-page-header :title="$article ? __('admin.ui.edit_article') : __('admin.ui.new_article')" :subtitle="__('admin.ui.educational_content_shown_on_the_storefront_s_articles_secti')">
         <x-slot:actions>
             <x-button tag="a" href="{{ route('admin.articles.index') }}" wire:navigate variant="ghost">
@@ -130,6 +130,8 @@
             </div>
         </div>
 
+        @include('livewire.admin.writer.panel')
+
         {{-- Content --}}
         <div class="rounded-md border border-border-strong bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
@@ -179,7 +181,9 @@
                                 <label id="field-body-{{ $locale }}" class="mb-1 block text-sm font-medium text-text-primary">
                                     {{ __('admin.ui.body') }} <span class="text-danger-600">*</span>
                                 </label>
-                                <x-rich-text-editor labelled-by="field-body-{{ $locale }}" name="body.{{ $locale }}" :value="$body[$locale]" :error="$errors->has('body.'.$locale)" />
+                                <div wire:key="editor-{{ $locale }}-{{ $editorVersion }}">
+                                    <x-rich-text-editor labelled-by="field-body-{{ $locale }}" name="body.{{ $locale }}" :value="$body[$locale]" :error="$errors->has('body.'.$locale)" />
+                                </div>
                                 @error('body.'.$locale)
                                     <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
                                 @enderror

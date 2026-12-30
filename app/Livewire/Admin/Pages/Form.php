@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin\Pages;
 
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Livewire\Concerns\WritesWithClaude;
 use App\Models\Page;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -23,6 +24,22 @@ use Livewire\Component;
 class Form extends Component
 {
     use AuthorizesAdmin;
+    use WritesWithClaude;
+
+    protected function writerFields(): array
+    {
+        return ['title' => 'title', 'lead' => 'lead', 'body' => 'body', 'meta_description' => 'metaDescription'];
+    }
+
+    protected function writerTarget(): string
+    {
+        return 'page';
+    }
+
+    protected function writerRecord(): ?Page
+    {
+        return $this->page;
+    }
 
     protected function adminAccess(): ?string
     {
@@ -73,6 +90,7 @@ class Form extends Component
             $this->showInFooter = $page->show_in_footer;
             $this->footerColumn = $page->footer_column;
             $this->sortOrder = $page->sort_order;
+            $this->openWriterTask();
 
             return;
         }
@@ -80,6 +98,7 @@ class Form extends Component
         foreach (['title', 'lead', 'body', 'metaDescription'] as $field) {
             $this->{$field} = array_fill_keys($locales, '');
         }
+        $this->openWriterTask();
     }
 
     /**
@@ -195,7 +214,7 @@ class Form extends Component
 
     public function render()
     {
-        return view('livewire.admin.pages.form')->layout('layouts.admin', [
+        return view('livewire.admin.pages.form', $this->writerViewData())->layout('layouts.admin', [
             'title' => $this->page ? __('admin.ui.edit_page') : __('admin.ui.new_page'),
             'breadcrumb' => [
                 ['label' => __('admin.ui.pages'), 'url' => route('admin.pages.index')],

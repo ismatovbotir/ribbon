@@ -1,5 +1,5 @@
 {{-- Transcript of one registered chat session. Buyer PII: Super Admin only, enforced by the component. --}}
-<div class="mx-auto w-full max-w-3xl">
+<div class="w-full">
     <x-page-header :title="trim($session->first_name.' '.$session->surname)" :subtitle="__('admin.chat_sessions.pii_note')">
         <x-slot:actions>
             <x-button tag="a" href="{{ route('admin.chat-sessions.index') }}" wire:navigate variant="ghost">{{ __('admin.chat_sessions.back') }}</x-button>

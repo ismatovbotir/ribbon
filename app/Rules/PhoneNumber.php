@@ -39,6 +39,14 @@ class PhoneNumber implements ValidationRule
         return $digits >= self::MIN_DIGITS && $digits <= self::MAX_DIGITS;
     }
 
+    /** Digits only with a country code; a 9-digit local number is Uzbek. */
+    public static function normalize(string $value): string
+    {
+        $digits = self::digits($value);
+
+        return strlen($digits) === 9 ? '998'.$digits : $digits;
+    }
+
     public static function digits(string $value): string
     {
         return preg_replace('/\D+/', '', $value);

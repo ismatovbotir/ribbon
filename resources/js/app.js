@@ -1,8 +1,12 @@
 // Registers the <trix-editor>/<trix-toolbar> custom elements globally as an
-// import side effect — used by resources/views/components/rich-text-editor.blade.php
-// (admin Article body field). No explicit API surface needed here; the
+// import — used by resources/views/components/rich-text-editor.blade.php
+// (admin Article body field). The
 // component wires to it via native `trix-*` DOM events.
-import 'trix';
+import Trix from 'trix';
+
+// Trix only knows h1 and would turn the h2 headings in our articles into plain
+// text on the first edit. The page title is the h1, so the editor makes h2.
+Trix.config.blockAttributes.heading1.tagName = 'h2';
 
 // Storefront catalog mega menu (spec 19 section 3.4). Alpine ships with Livewire,
 // so we only register a component on its init event (no second Alpine).

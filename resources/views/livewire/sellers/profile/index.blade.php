@@ -117,6 +117,10 @@
                     @enderror
                 </fieldset>
 
+                <x-field :label="__('sellers.map_url_label')" for="field-mapUrl" :hint="__('sellers.map_url_hint')" :error="$errors->first('mapUrl')">
+                    <x-input id="field-mapUrl" type="text" inputmode="url" autocomplete="off" wire:model="mapUrl" :error="$errors->has('mapUrl')" placeholder="https://yandex.uz/maps/..." />
+                </x-field>
+
                 <x-field :label="__('sellers.profile.warranty_label')" for="warranty-info" :hint="__('sellers.profile.warranty_caption')" :error="$errors->first('warrantyInfo')">
                     <x-textarea id="warranty-info" rows="3" wire:model="warrantyInfo" :error="$errors->has('warrantyInfo')" />
                 </x-field>

@@ -246,10 +246,10 @@ class LaunchQaFixesTest extends TestCase
 
     // ---- Owner's layout note
 
-    public function test_admin_form_pages_are_centred(): void
+    public function test_admin_pages_use_the_full_width(): void
     {
-        foreach (['offers/show', 'products/show', 'articles/form', 'banners/form', 'sellers/show', 'pages/form'] as $view) {
-            $this->assertStringContainsString('mx-auto w-full max-w-4xl', file_get_contents(resource_path("views/livewire/admin/{$view}.blade.php")), $view);
+        foreach (['offers/show', 'products/show', 'articles/form', 'banners/form', 'sellers/show', 'pages/form', 'bot/form', 'compatibility/show'] as $view) {
+            $this->assertStringNotContainsString('mx-auto w-full max-w-', file_get_contents(resource_path("views/livewire/admin/{$view}.blade.php")), $view);
         }
     }
 }

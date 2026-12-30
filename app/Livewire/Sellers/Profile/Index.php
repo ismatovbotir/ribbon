@@ -5,6 +5,7 @@ namespace App\Livewire\Sellers\Profile;
 use App\Livewire\Concerns\AuthorizesSeller;
 use App\Models\Seller;
 use App\Models\Setting;
+use App\Rules\YandexMapUrl;
 use App\Services\SellerTelegramService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -45,6 +46,8 @@ class Index extends Component
 
     public string $warrantyInfo = '';
 
+    public string $mapUrl = '';
+
     public function mount(): void
     {
         $seller = $this->seller();
@@ -57,6 +60,7 @@ class Index extends Component
         };
         $this->paymentMethods = $seller->payment_methods ?? [];
         $this->warrantyInfo = (string) $seller->warranty_info;
+        $this->mapUrl = (string) $seller->map_url;
     }
 
     /** Each user links their own chat, so Employees can do this too. */
@@ -86,12 +90,14 @@ class Index extends Component
             'paymentMethods' => ['array'],
             'paymentMethods.*' => [Rule::in(Seller::PAYMENT_METHODS)],
             'warrantyInfo' => ['nullable', 'string', 'max:1000'],
+            'mapUrl' => ['nullable', 'string', 'max:500', new YandexMapUrl],
         ]);
 
         $this->seller()->update([
             'is_vat_payer' => $this->vatPayer === '' ? null : $this->vatPayer === 'yes',
             'payment_methods' => array_values($this->paymentMethods) ?: null,
             'warranty_info' => trim($this->warrantyInfo) ?: null,
+            'map_url' => YandexMapUrl::normalize($this->mapUrl),
         ]);
 
         session()->flash('status', __('sellers.profile.business_saved'));

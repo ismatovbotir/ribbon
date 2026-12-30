@@ -19,17 +19,15 @@
     </head>
     <body class="panel-seller bg-surface text-text-primary text-sm antialiased">
         @php
-            // This layout is only ever reached through the `seller.auth`
-            // middleware (see EnsureSellerIsAuthenticated), which already
-            // guarantees Auth::user() is set AND linked to an `approved`
-            // Seller, so sellerOrFail() is safe here.
-            $sellerCompany = Auth::user()->sellerOrFail();
+            // Null or not approved only on the company page (seller.company);
+            // every other page is behind `seller.auth`.
+            $sellerCompany = Auth::user()->sellers()->first();
         @endphp
 
         <x-panel.shell
             :tag="trim(\Illuminate\Support\Str::after(__('sellers.nav.brand'), 'Ribbon'))"
             :user-name="Auth::user()->name"
-            :user-sub="$sellerCompany->name"
+            :user-sub="$sellerCompany?->name"
             :breadcrumb="$breadcrumb ?? [['label' => __('sellers.nav.dashboard')]]"
             :logout-label="__('sellers.nav.logout')"
             :open-label="__('sellers.nav.open_menu')"
@@ -37,12 +35,14 @@
         >
             <x-slot:nav><x-seller.nav /></x-slot:nav>
             <x-slot:sidebarFooter>
-                <p class="truncate text-xs font-medium text-text-primary">{{ $sellerCompany->name }}</p>
+                @if ($sellerCompany)<p class="truncate text-xs font-medium text-text-primary">{{ $sellerCompany->name }}</p>@endif
                 <p class="text-xs text-text-muted">{{ __('sellers.nav.company_panel_label') }}</p>
             </x-slot:sidebarFooter>
             {{-- The seller's own moderation status stays persistently visible (design doc 02). --}}
             <x-slot:topbarExtra>
-                <span class="hidden sm:inline-flex"><x-status-badge :status="$sellerCompany->status">{{ __('sellers.status.'.$sellerCompany->status) }}</x-status-badge></span>
+                @if ($sellerCompany)
+                    <span class="hidden sm:inline-flex"><x-status-badge :status="$sellerCompany->status">{{ __('sellers.status.'.$sellerCompany->status) }}</x-status-badge></span>
+                @endif
             </x-slot:topbarExtra>
             {{ $slot }}
         </x-panel.shell>

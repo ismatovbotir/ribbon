@@ -58,6 +58,10 @@ class NotifyTelegramOfNewSeller
             'Address: '.$e(trim(($city ? $city.', ' : '').$seller->address)),
         ];
 
+        if ($seller->director) {
+            $lines[] = 'Director: '.$e($seller->director);
+        }
+
         if ($owner) {
             $lines[] = 'Owner: '.$e($owner->name).' ('.$e($owner->email).')';
         }

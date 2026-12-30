@@ -1,4 +1,4 @@
-<div class="mx-auto w-full max-w-4xl">
+<div class="w-full">
     <x-page-header :title="$seller->name" :subtitle="__('admin.ui.seller_application_review')" :back-url="route('admin.sellers.index')" :back-label="__('admin.ui.all_sellers')">
         <x-slot:meta>
             <x-status-badge :status="$seller->status" />
@@ -26,7 +26,7 @@
                         @if ($seller->approvedBy) {{ __('admin.ui.by_name', ['name' => $seller->approvedBy->name]) }} @endif
                     </x-fact>
                 @endif
-                @if (in_array($seller->status, ['rejected', 'suspended']) && $seller->rejected_reason)
+                @if ($seller->status !== 'approved' && $seller->rejected_reason)
                     <x-fact :label="$seller->status === 'suspended' ? __('admin.ui.suspension_reason') : __('admin.ui.rejection_reason')">
                         <blockquote class="border-l-[3px] border-border-strong pl-3 text-text-secondary">{{ $seller->rejected_reason }}</blockquote>
                     </x-fact>
@@ -35,9 +35,24 @@
         </x-section>
 
         <x-section :title="__('admin.ui.company_details')">
+            @php($duplicates = $seller->sameTaxNumber())
+            @if ($duplicates->isNotEmpty())
+                <x-alert variant="warning">
+                    {{ __('admin.sellers.duplicate_inn') }}
+                    @foreach ($duplicates as $other)
+                        <a href="{{ route('admin.sellers.show', $other->id) }}" wire:navigate class="font-medium underline">{{ $other->name }}</a> ({{ __('sellers.status.'.$other->status) }}){{ $loop->last ? '' : ',' }}
+                    @endforeach
+                </x-alert>
+            @endif
             <dl>
                 <x-fact :label="__('admin.ui.name')">{{ $seller->name }}</x-fact>
+                @if ($seller->director)
+                    <x-fact :label="__('sellers.company.director')">{{ $seller->director }}</x-fact>
+                @endif
                 <x-fact :label="__('admin.ui.address')">{{ $seller->address }}</x-fact>
+                @if ($seller->map_url)
+                    <x-fact :label="__('sellers.map_url_label')"><a href="{{ $seller->map_url }}" target="_blank" rel="noopener nofollow" class="text-accent-700 hover:underline">{{ __('sellers.map_open') }}</a></x-fact>
+                @endif
                 <x-fact :label="__('admin.ui.vat_number')" :mono="true">{{ $seller->vat_number }}</x-fact>
                 <x-fact :label="__('admin.ui.phone')" :mono="true">{{ $seller->phone }}</x-fact>
                 <x-fact :label="__('storefront.seller.vat_payer')">{{ $seller->is_vat_payer === null ? '—' : ($seller->is_vat_payer ? __('storefront.seller.vat_payer_yes') : __('storefront.seller.vat_payer_no')) }}</x-fact>
@@ -51,6 +66,14 @@
                 <dl>
                     <x-fact :label="__('admin.ui.name')">{{ $this->owner->name }}</x-fact>
                     <x-fact :label="__('admin.ui.email')">{{ $this->owner->email }}</x-fact>
+                    <x-fact :label="__('admin.sellers.owner_mobile')">
+                        @if ($this->owner->mobile)
+                            <span class="mr-2 font-mono">+{{ $this->owner->mobile }}</span>
+                            <x-badge :variant="$this->owner->mobile_verified_at ? 'success' : 'muted'">{{ $this->owner->mobile_verified_at ? __('admin.sellers.mobile_confirmed') : __('admin.sellers.mobile_unconfirmed') }}</x-badge>
+                        @else
+                            —
+                        @endif
+                    </x-fact>
                 </dl>
             @else
                 <p class="text-sm text-text-secondary">{{ __('admin.ui.no_owner_user_found_for_this_seller') }}</p>

@@ -10,6 +10,8 @@ use App\Models\Setting;
 use App\Models\TelegramLink;
 use App\Models\TelegramLinkToken;
 use App\Models\User;
+use App\Rules\PhoneNumber;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -64,16 +66,102 @@ class SellerTelegramService
     /** Handles "/start <token>" from a private chat. The token is never stored. */
     public function handleStart(string $token, int|string $chatId, ?string $username): void
     {
-        $user = $this->consumeToken($token, $chatId, $username);
+        $user = $this->consumeToken($token);
 
-        $this->send($chatId, $user
-            ? __('sellers.telegram.linked', ['name' => e($user->name)], $user->locale)
-            : __('sellers.telegram.link_invalid'));
+        if (! $user) {
+            $this->send($chatId, __('sellers.telegram.link_invalid'));
+
+            return;
+        }
+
+        // With a mobile on the account, the chat is connected only after it
+        // shares that same number. Accounts without one connect right away.
+        if ($user->mobile) {
+            Cache::put($this->pendingKey($chatId), $user->id, now()->addMinutes(self::TOKEN_MINUTES));
+            $this->send($chatId, __('sellers.telegram.share_number', ['name' => e($user->name)], $user->locale), [
+                'keyboard' => [[['text' => __('sellers.telegram.share_button', [], $user->locale), 'request_contact' => true]]],
+                'resize_keyboard' => true,
+                'one_time_keyboard' => true,
+            ]);
+
+            return;
+        }
+
+        $this->link($user, $chatId, $username);
+        $this->send($chatId, $this->linkedText($user));
     }
 
-    private function consumeToken(string $token, int|string $chatId, ?string $username): ?User
+    /**
+     * A contact shared by someone who has just opened their connect link.
+     * Returns false when no connection is waiting in this chat.
+     *
+     * @param  array<string, mixed>  $message
+     */
+    public function handleContact(array $message): bool
     {
-        return DB::transaction(function () use ($token, $chatId, $username) {
+        $chatId = $message['chat']['id'] ?? null;
+        $contact = $message['contact'] ?? null;
+
+        if (! $chatId || ! is_array($contact) || ($message['chat']['type'] ?? null) !== 'private') {
+            return false;
+        }
+
+        $user = ($userId = Cache::get($this->pendingKey($chatId))) ? User::find($userId) : null;
+
+        if (! $user?->mobile) {
+            return false;
+        }
+
+        $fromId = $message['from']['id'] ?? null;
+
+        // Telegram sets user_id to the sender only for their own number, so a
+        // forwarded or address-book contact is refused.
+        if (! $fromId || ($contact['user_id'] ?? null) !== $fromId) {
+            $this->send($chatId, __('sellers.telegram.not_own_number', [], $user->locale));
+
+            return true;
+        }
+
+        if (PhoneNumber::normalize((string) ($contact['phone_number'] ?? '')) !== $user->mobile) {
+            $this->send($chatId, __('sellers.telegram.number_mismatch', [], $user->locale));
+
+            return true;
+        }
+
+        Cache::forget($this->pendingKey($chatId));
+
+        $this->link($user, $chatId, $message['from']['username'] ?? null);
+        $user->forceFill(['mobile_verified_at' => now()])->save();
+
+        $this->send($chatId, $this->linkedText($user), ['remove_keyboard' => true]);
+
+        return true;
+    }
+
+    private function pendingKey(int|string $chatId): string
+    {
+        return 'seller-telegram-pending:'.$chatId;
+    }
+
+    private function linkedText(User $user): string
+    {
+        $approved = $user->sellers()->first()?->status === 'approved';
+
+        return __($approved ? 'sellers.telegram.linked' : 'sellers.telegram.linked_waiting', ['name' => e($user->name)], $user->locale);
+    }
+
+    /** A chat belongs to one user, and a user to one chat. */
+    private function link(User $user, int|string $chatId, ?string $username): void
+    {
+        DB::transaction(function () use ($user, $chatId, $username) {
+            TelegramLink::where('chat_id', (string) $chatId)->where('user_id', '!=', $user->id)->delete();
+            TelegramLink::updateOrCreate(['user_id' => $user->id], ['chat_id' => (string) $chatId, 'username' => $username]);
+        });
+    }
+
+    private function consumeToken(string $token): ?User
+    {
+        return DB::transaction(function () use ($token) {
             $row = TelegramLinkToken::where('token_hash', hash('sha256', $token))->lockForUpdate()->first();
 
             if (! $row) {
@@ -87,10 +175,6 @@ class SellerTelegramService
             if ($row->expires_at->isPast() || ! $user?->sellers()->exists()) {
                 return null;
             }
-
-            // A chat belongs to one user, and a user to one chat.
-            TelegramLink::where('chat_id', (string) $chatId)->where('user_id', '!=', $user->id)->delete();
-            TelegramLink::updateOrCreate(['user_id' => $user->id], ['chat_id' => (string) $chatId, 'username' => $username]);
 
             return $user;
         });
@@ -181,12 +265,12 @@ class SellerTelegramService
         return ['inline_keyboard' => array_chunk($buttons, 2)];
     }
 
-    private function send(int|string $chatId, string $text): void
+    private function send(int|string $chatId, string $text, ?array $replyMarkup = null): void
     {
         $token = Setting::current()->effectiveTelegramBotToken();
 
         if ($token) {
-            $this->telegram->sendMessage($token, $chatId, $text, 'HTML');
+            $this->telegram->sendMessage($token, $chatId, $text, 'HTML', $replyMarkup);
         }
     }
 }

@@ -5,7 +5,7 @@
     {{-- Header and tabs at full width like the other bot tabs (no sideways jump); only the reading column is narrowed. --}}
     @include('livewire.admin.bot.tabs', ['current' => 'guide'])
 
-    <div class="mx-auto w-full max-w-4xl">
+    <div class="w-full">
 
     <nav aria-labelledby="guide-contents" class="mb-6 rounded-md border border-border bg-surface-subtle p-4">
         <p id="guide-contents" class="text-xs font-semibold tracking-[0.04em] text-text-muted uppercase">{{ __('admin.bot.guide_contents') }}</p>

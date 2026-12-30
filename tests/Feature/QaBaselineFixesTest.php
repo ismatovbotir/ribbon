@@ -131,7 +131,7 @@ class QaBaselineFixesTest extends TestCase
         $this->assertStringContainsString('id="field-password"', $login);
 
         $register = $this->get('/sellers/register')->assertOk()->getContent();
-        foreach (['ownerName', 'ownerEmail', 'ownerPassword', 'ownerPasswordConfirmation', 'locale'] as $field) {
+        foreach (['firstName', 'surname', 'email', 'password', 'passwordConfirmation', 'locale'] as $field) {
             $this->assertStringContainsString('for="field-'.$field.'"', $register);
             $this->assertStringContainsString('id="field-'.$field.'"', $register);
         }

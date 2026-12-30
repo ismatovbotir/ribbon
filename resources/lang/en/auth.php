@@ -17,9 +17,7 @@ return [
     'login.dev_seller_employee' => 'Seller Employee',
     'login.dev_missing' => 'Demo account :email is not in the database. Run the demo seeders.',
     'login.invalid_credentials' => 'These credentials do not match our records.',
-    'login.pending' => "Your application is still under review. We'll notify you once it's approved.",
     'login.inactive' => 'Your account is not active. Please contact support.',
-    'login.no_access' => "You don't have access to this system. Please contact an administrator.",
 
     'validation.email_required' => 'Email is required.',
     'validation.email_invalid' => 'Please enter a valid email address.',

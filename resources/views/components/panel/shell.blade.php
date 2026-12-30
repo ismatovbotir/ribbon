@@ -52,7 +52,7 @@
         id="mobile-nav"
         role="dialog"
         aria-modal="true"
-        :aria-label="__('admin.ui.navigation')"
+        aria-label="{{ __('admin.ui.navigation') }}"
         class="fixed inset-y-0 left-0 z-(--z-nav) flex w-drawer flex-col border-r border-border-strong bg-surface-subtle pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
         <div class="flex h-topbar shrink-0 items-center justify-between border-b border-border-strong pr-1 pl-4">

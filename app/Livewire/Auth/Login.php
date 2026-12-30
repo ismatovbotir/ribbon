@@ -16,8 +16,8 @@ use Livewire\Component;
  * resolved from role data *after* authenticating, not from which URL was
  * visited. Admin is checked first: {@see AdminAccessDeniedException} carries
  * no status (role assignment is binary), so it can only mean "not staff,
- * check seller instead." Only if neither an admin role nor an approved
- * Seller link is found does the user get turned away — see login() below.
+ * check seller instead." Anyone else without an approved company goes to the
+ * company page; only a suspended seller is turned away. See login() below.
  */
 class Login extends Component
 {
@@ -154,13 +154,19 @@ class Login extends Component
         try {
             $user->sellerOrFail();
         } catch (SellerAccessDeniedException $e) {
-            Auth::logout();
+            if ($e->status === 'suspended') {
+                Auth::logout();
 
-            $this->addError('email', match ($e->status) {
-                null => __('auth.login.no_access'),
-                'pending' => __('auth.login.pending'),
-                default => __('auth.login.inactive'),
-            });
+                $this->addError('email', __('auth.login.inactive'));
+
+                return;
+            }
+
+            // No company yet, or it is pending or rejected: only the company
+            // page is open to them.
+            session()->regenerate();
+
+            $this->redirectRoute('seller.company', navigate: false);
 
             return;
         }

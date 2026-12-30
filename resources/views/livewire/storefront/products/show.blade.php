@@ -340,10 +340,15 @@
                 <p class="px-4 pt-3 text-xs text-text-muted">{{ __('storefront.seller.verified_explainer') }}</p>
                 @php($seller = $product->seller)
                 <dl class="mt-3 text-sm">
-                    @if ($territoryLine !== '')
+                    @if ($territoryLine !== '' || $seller->map_url)
                         <div class="grid grid-cols-[2fr_3fr] gap-3 border-t border-border px-4 py-3">
                             <dt class="text-text-secondary">{{ __('storefront.seller.location') }}</dt>
-                            <dd class="text-text-primary">{{ $territoryLine }}</dd>
+                            <dd class="text-text-primary">
+                                {{ $territoryLine }}
+                                @if ($seller->map_url)
+                                    <a href="{{ $seller->map_url }}" target="_blank" rel="noopener nofollow" class="block text-accent-700 hover:underline">{{ __('sellers.map_open') }}</a>
+                                @endif
+                            </dd>
                         </div>
                     @endif
                     @if ($seller->is_vat_payer !== null)

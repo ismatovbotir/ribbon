@@ -32,6 +32,8 @@ use Illuminate\Database\Eloquent\Model;
     'bot_web_enabled',
     'bot_telegram_enabled',
     'bot_ai_enabled',
+    'content_ai_enabled',
+    'content_ai_monthly_usd',
 ])]
 class Setting extends Model
 {
@@ -54,6 +56,8 @@ class Setting extends Model
             'bot_web_enabled' => 'boolean',
             'bot_telegram_enabled' => 'boolean',
             'bot_ai_enabled' => 'boolean',
+            'content_ai_enabled' => 'boolean',
+            'content_ai_monthly_usd' => 'integer',
         ];
     }
 

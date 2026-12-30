@@ -65,12 +65,11 @@ class DevLoginTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_user_without_access_is_logged_out_again(): void
+    public function test_user_without_a_company_only_gets_the_company_page(): void
     {
         $this->enable();
         User::factory()->create(['email' => 'seller1@demo.ribbon.uz']);
 
-        Livewire::test(Login::class)->call('devLogin', 'seller1@demo.ribbon.uz')->assertHasErrors(['email']);
-        $this->assertGuest();
+        Livewire::test(Login::class)->call('devLogin', 'seller1@demo.ribbon.uz')->assertRedirect(route('seller.company'));
     }
 }

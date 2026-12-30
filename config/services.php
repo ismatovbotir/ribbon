@@ -39,6 +39,15 @@ return [
         'key' => env('ANTHROPIC_API_KEY'),
     ],
 
+    // hippo.uz business register: company by INN at seller sign-up. Uses the
+    // token if set, otherwise username + password.
+    'hippo' => [
+        'url' => env('HIPPO_URL'),
+        'token' => env('HIPPO_TOKEN'),
+        'username' => env('HIPPO_USERNAME'),
+        'password' => env('HIPPO_PASSWORD'),
+    ],
+
     'telegram' => [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
         // Only the Super Admin is notified for now — when other admin
