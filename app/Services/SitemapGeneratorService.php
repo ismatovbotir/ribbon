@@ -6,6 +6,7 @@ use App\Models\Article;
 use App\Models\Category;
 use App\Models\Page;
 use App\Models\Product;
+use App\Models\Seller;
 use App\Models\Setting;
 use Carbon\CarbonInterface;
 use DOMDocument;
@@ -115,6 +116,7 @@ class SitemapGeneratorService
             $groups,
             $this->categoryGroups(),
             $this->productGroups(),
+            $this->sellerGroups(),
             $this->articleGroups('article', 'storefront.articles.show'),
             $this->articleGroups('news', 'storefront.news.show'),
             $this->pageGroups(),
@@ -166,6 +168,24 @@ class SitemapGeneratorService
             ])
             ->filter(fn (array $group) => $group['urlsByLocale'] !== [])
             ->values()
+            ->all();
+    }
+
+    /**
+     * Every approved company's public page.
+     *
+     * @return array<int, array{urlsByLocale: array<string, string>, lastmod: ?CarbonInterface}>
+     */
+    private function sellerGroups(): array
+    {
+        // A company with nothing on the storefront is noindex on its page, so it is left out here.
+        return Seller::query()->where('status', 'approved')->whereNotNull('slug')
+            ->whereHas('products', fn ($query) => $query->visibleOnStorefront())
+            ->get()
+            ->map(fn (Seller $seller) => [
+                'urlsByLocale' => $this->queryLocaleUrls(route('storefront.sellers.show', ['sellerSlug' => $seller->slug])),
+                'lastmod' => $seller->updated_at,
+            ])
             ->all();
     }
 

@@ -41,6 +41,8 @@ class Show extends Component
 
     public string $suspendReason = '';
 
+    public string $aboutRejectReason = '';
+
     public function mount(Seller $seller): void
     {
         $this->authorizeAdmin('sellers.moderate');
@@ -150,6 +152,25 @@ class Show extends Component
         if (! $this->seller->exists) {
             $this->redirectRoute('admin.sellers.index', navigate: true);
         }
+    }
+
+    /** The seller's "about" text for the public page: shown only after this. */
+    public function approveAbout(): void
+    {
+        $this->authorizeAdmin('sellers.moderate');
+
+        $this->seller->approveAbout($this->actingAdmin());
+        $this->aboutRejectReason = '';
+    }
+
+    public function rejectAbout(): void
+    {
+        $this->authorizeAdmin('sellers.moderate');
+
+        $this->validate(['aboutRejectReason' => ['required', 'string', 'max:1000']]);
+
+        $this->seller->rejectAbout($this->actingAdmin(), $this->aboutRejectReason);
+        $this->aboutRejectReason = '';
     }
 
     public function openSuspendForm(): void

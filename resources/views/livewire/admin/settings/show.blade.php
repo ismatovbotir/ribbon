@@ -48,8 +48,20 @@
                             <span wire:loading wire:target="connectTelegramBot">{{ __('admin.ui.connecting') }}</span>
                         </x-button>
                     </div>
-                    <p class="mt-1 text-xs text-text-muted">{{ __('admin.ui.botfather_caption') }}</p>
+                    <p class="mt-1 text-xs text-text-muted">{{ $envTokenMasked ? __('admin.ui.bot_token_env_hint') : __('admin.ui.botfather_caption') }}</p>
                 @endif
+
+                {{-- Set on the server in .env; shown for information, changed only there. --}}
+                <dl class="mt-5 max-w-lg border-t border-border pt-3 text-sm">
+                    <div class="grid grid-cols-[2fr_3fr] gap-3 py-1.5">
+                        <dt class="text-text-secondary">{{ __('admin.ui.bot_token_env') }}</dt>
+                        <dd class="font-mono break-all text-text-primary" data-env-token>{{ $envTokenMasked ?? __('admin.ui.env_not_set') }}</dd>
+                    </div>
+                    <div class="grid grid-cols-[2fr_3fr] gap-3 py-1.5">
+                        <dt class="text-text-secondary">{{ __('admin.ui.admin_chat_id_env') }}</dt>
+                        <dd class="font-mono text-text-primary" data-env-chat>{{ $envAdminChatId ?: __('admin.ui.env_not_set') }}</dd>
+                    </div>
+                </dl>
             </div>
         </div>
 

@@ -46,7 +46,7 @@
                     <x-button type="button" variant="secondary" class="mt-3" wire:click="startCorrection" wire:loading.attr="disabled" wire:target="startCorrection">{{ __('sellers.company.correct_inn') }}</x-button>
                 </div>
             @endif
-        @elseif (! $company)
+        @elseif (! $company || ! $confirmed)
             {{-- Step 1: INN --}}
             <form wire:key="inn-step" wire:submit="checkInn" class="max-w-lg" novalidate>
                 <x-field :label="__('sellers.vat_number_label')" for="field-inn" :required="true" :hint="__('sellers.company.inn_hint')" :error="$errors->first('inn')">
@@ -135,9 +135,25 @@
         @endif
     </x-section>
 
-    @if ($seller)
-        <livewire:sellers.telegram-connect />
+    {{-- The Telegram bot is offered on the dashboard, after the company is approved. --}}
+    {{-- The found company is shown first: the form opens only after "Yes, this is my company". --}}
+    @if ($company && ! $confirmed)
+        <x-modal kind="form" :title="__('sellers.company.confirm_title')" close="changeInn">
+            <p class="text-sm text-text-secondary">{{ __('sellers.company.confirm_text') }}</p>
+            <dl class="mt-3">
+                <x-fact :label="__('sellers.vat_number_label')" :mono="true">{{ $company['inn'] }}</x-fact>
+                <x-fact :label="__('sellers.company_name_label')">{{ $company['name'] }}</x-fact>
+                <x-fact :label="__('sellers.company.director')">{{ $company['director'] ?? '—' }}</x-fact>
+                <x-fact :label="__('sellers.company.vat_code')" :mono="true">{{ $company['vat_code'] ?? __('sellers.company.not_vat_payer') }}</x-fact>
+                <x-fact :label="__('sellers.company.registered_address')">{{ $company['address'] ?? '—' }}</x-fact>
+            </dl>
+            <x-slot:footer>
+                <x-button type="button" variant="secondary" wire:click="changeInn">{{ __('sellers.company.confirm_cancel') }}</x-button>
+                <x-button type="button" variant="primary" wire:click="confirmCompany" wire:loading.attr="disabled" wire:target="confirmCompany">{{ __('sellers.company.confirm_yes') }}</x-button>
+            </x-slot:footer>
+        </x-modal>
     @endif
+
     @if ($innTakenNotice)
         <x-modal kind="confirm" :title="__('sellers.company.inn_taken_title')" close="closeInnNotice">
             <p class="text-sm text-text-secondary">{{ __('sellers.company.inn_taken') }}</p>

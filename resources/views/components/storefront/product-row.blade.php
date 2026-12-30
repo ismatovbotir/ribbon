@@ -2,6 +2,8 @@
     'product',
     'showCategory' => false,
     'card' => false,
+    // Heading tag of the product name in the list row (h4 under an h3 group).
+    'heading' => 'h3',
 ])
 
 @php
@@ -128,9 +130,10 @@
                 @if ($showCategory && $categoryName)
                     <p class="text-xs text-text-muted">{{ $categoryName }}</p>
                 @endif
-                <h3 class="line-clamp-2 text-base leading-snug font-semibold text-text-primary">
+                {{-- The font and tracking classes keep an h4 looking like the h3 base style. --}}
+                <{{ $heading }} class="line-clamp-2 font-display text-base leading-snug font-semibold tracking-[-0.005em] text-pretty text-text-primary">
                     <a href="{{ $productUrl }}" wire:navigate class="after:absolute after:inset-0 hover:text-accent-700 hover:underline">{{ $displayName }}</a>
-                </h3>
+                </{{ $heading }}>
                 @if ($brandName)
                     <p class="text-sm text-text-secondary">{{ $brandName }}</p>
                 @endif

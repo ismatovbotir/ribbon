@@ -1,8 +1,12 @@
 @props(['seller', 'brand' => null, 'badge' => false, 'labelled' => false])
 
-{{-- Seller identity: plain-text name (no public seller page) + verified icon (+ brand-partner badge when approved data exists). --}}
+{{-- Seller identity: name linked to the company's public page + verified icon (+ brand-partner badge when approved data exists). --}}
 <p {{ $attributes->class(['flex min-w-0 items-center gap-1.5 text-sm text-text-secondary']) }}>
-    <span class="truncate">{{ $seller->name }}</span>
+    @if ($sellerUrl = $seller->publicUrl())
+        <a href="{{ $sellerUrl }}" wire:navigate class="truncate hover:text-accent-700 hover:underline">{{ $seller->name }}</a>
+    @else
+        <span class="truncate">{{ $seller->name }}</span>
+    @endif
     <x-storefront.verified :labelled="$labelled" />
     @if ($badge && $brand)
         @php $partnerLabel = __('storefront.seller.partner_badge', ['brand' => $brand]); @endphp

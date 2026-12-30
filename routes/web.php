@@ -58,6 +58,7 @@ use App\Livewire\Storefront\OfferRequest\Show as StorefrontOfferRequestShow;
 use App\Livewire\Storefront\Pages\Show as StorefrontPagesShow;
 use App\Livewire\Storefront\Products\Show as StorefrontProductsShow;
 use App\Livewire\Storefront\Search as StorefrontSearch;
+use App\Livewire\Storefront\Sellers\Show;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
@@ -166,6 +167,10 @@ Route::get('/request', StorefrontOfferRequestShow::class)->name('storefront.offe
 // Public seller sign-up: creates the person's account, signs them in and
 // sends them to /seller/company to enter their company.
 Route::get('/sellers/register', SellerRegister::class)->name('sellers.register');
+
+// A company's public page: who they are and what they offer. After
+// /sellers/register, which is a reserved word for a slug (Seller::uniqueSlug).
+Route::get('/sellers/{sellerSlug}', Show::class)->name('storefront.sellers.show');
 
 // Unified login — session-based (`web` guard), same `User` model/table for
 // both admin/CMS staff and sellers, so there's a single login route rather

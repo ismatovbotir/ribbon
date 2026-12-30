@@ -52,7 +52,7 @@ class Show extends Component
         $this->adminPhone = $this->setting->admin_phone;
         $this->adminEmail = $this->setting->admin_email;
         $this->workingHours = $this->setting->working_hours[config('ribbon.locales')[0]] ?? null;
-        $this->telegramBotToken = $this->setting->telegram_bot_token;
+        // The saved token is never sent back to the page.
         $this->subscriptionPrice = $this->setting->subscription_price_uzs !== null ? (string) $this->setting->subscription_price_uzs : null;
         $this->graceDays = (string) $this->setting->graceDays();
         $this->reminderDays = (string) $this->setting->reminderDays();
@@ -70,9 +70,14 @@ class Show extends Component
     {
         $this->authorizeSuperAdmin();
 
+        // With a token in .env the field may stay empty: that token is used.
+        $envToken = (string) config('services.telegram.bot_token');
+
         $this->validate([
-            'telegramBotToken' => ['required', 'string', 'max:255'],
+            'telegramBotToken' => [$envToken === '' ? 'required' : 'nullable', 'string', 'max:255'],
         ]);
+
+        $this->telegramBotToken = filled($this->telegramBotToken) ? trim($this->telegramBotToken) : $envToken;
 
         $me = $telegram->getMe($this->telegramBotToken);
 
@@ -95,6 +100,8 @@ class Show extends Component
             'telegram_bot_username' => $me['username'],
             'telegram_webhook_secret' => $webhookSecret,
         ]);
+
+        $this->telegramBotToken = null;
 
         session()->flash('status', "Connected as @{$me['username']} — webhook registered.");
     }
@@ -147,7 +154,14 @@ class Show extends Component
 
     public function render()
     {
-        return view('livewire.admin.settings.show')->layout('layouts.admin', [
+        $envToken = (string) config('services.telegram.bot_token');
+
+        return view('livewire.admin.settings.show', [
+            // The values from .env, for information. The token's secret part is
+            // never sent to the page: only the bot's number and the last 4 characters.
+            'envTokenMasked' => $envToken === '' ? null : Str::before($envToken, ':').':••••••••'.substr($envToken, -4),
+            'envAdminChatId' => config('services.telegram.super_admin_chat_id'),
+        ])->layout('layouts.admin', [
             'title' => __('admin.ui.settings'),
             'breadcrumb' => [
                 ['label' => __('admin.ui.settings')],

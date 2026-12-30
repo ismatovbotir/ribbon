@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -22,6 +23,40 @@ class AdminSettingsTest extends TestCase
         Auth::login($admin);
 
         return $admin;
+    }
+
+    public function test_env_telegram_values_are_shown_with_the_token_masked_and_connect_uses_the_env_token(): void
+    {
+        config(['services.telegram.bot_token' => '123456789:AAsecretSECRETsecretWXYZ', 'services.telegram.super_admin_chat_id' => '777000111']);
+        Http::fake([
+            'api.telegram.org/bot123456789:AAsecretSECRETsecretWXYZ/getMe' => Http::response(['ok' => true, 'result' => ['id' => 1, 'username' => 'ribbon_bot']]),
+            'api.telegram.org/*' => Http::response(['ok' => true]),
+        ]);
+        $this->actingAsAdmin();
+
+        Livewire::test(Show::class)
+            ->assertSee('777000111')
+            ->assertSee('123456789:••••••••WXYZ')
+            // The secret part never reaches the page.
+            ->assertDontSee('AAsecretSECRETsecret')
+            ->assertSee(__('admin.ui.bot_token_env_hint'))
+            // Empty field: the .env token is used.
+            ->call('connectTelegramBot')
+            ->assertHasNoErrors();
+
+        $this->assertSame('ribbon_bot', Setting::current()->telegram_bot_username);
+        $this->assertSame('123456789:AAsecretSECRETsecretWXYZ', Setting::current()->telegram_bot_token);
+    }
+
+    public function test_without_env_values_the_form_says_so_and_a_token_is_required(): void
+    {
+        config(['services.telegram.bot_token' => null, 'services.telegram.super_admin_chat_id' => null]);
+        $this->actingAsAdmin();
+
+        Livewire::test(Show::class)
+            ->assertSee(__('admin.ui.env_not_set'))
+            ->call('connectTelegramBot')
+            ->assertHasErrors('telegramBotToken');
     }
 
     public function test_setting_current_creates_singleton_row_on_first_access(): void

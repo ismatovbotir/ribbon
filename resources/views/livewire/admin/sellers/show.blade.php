@@ -19,6 +19,26 @@
     @endif
 
     <div class="space-y-6">
+        @if ($seller->about_pending || $seller->about)
+            <x-section :title="__('admin.sellers.about_title')">
+                @if ($seller->about_pending)
+                    <x-badge variant="warning" :dot="true">{{ __('admin.sellers.about_waiting') }}</x-badge>
+                    <p class="mt-2 max-w-prose text-sm break-words whitespace-pre-line text-text-primary">{{ $seller->about_pending }}</p>
+                    <div class="mt-4 max-w-lg space-y-3">
+                        <x-button type="button" variant="primary" wire:click="approveAbout" wire:loading.attr="disabled" wire:target="approveAbout">{{ __('admin.sellers.about_approve') }}</x-button>
+                        <x-field :label="__('admin.sellers.about_reject_reason')" for="about-reject-reason" :error="$errors->first('aboutRejectReason')">
+                            <x-textarea id="about-reject-reason" rows="2" wire:model="aboutRejectReason" :error="$errors->has('aboutRejectReason')" />
+                        </x-field>
+                        <x-button type="button" variant="secondary" wire:click="rejectAbout" wire:loading.attr="disabled" wire:target="rejectAbout">{{ __('admin.sellers.about_reject') }}</x-button>
+                    </div>
+                @endif
+                @if ($seller->about)
+                    <p class="{{ $seller->about_pending ? 'mt-5 border-t border-border pt-4' : '' }} text-xs font-medium text-text-muted">{{ __('admin.sellers.about_live') }}</p>
+                    <p class="mt-1 max-w-prose text-sm break-words whitespace-pre-line text-text-secondary">{{ $seller->about }}</p>
+                @endif
+            </x-section>
+        @endif
+
         <x-section :title="__('admin.ui.moderation')">
             <dl>
                 <x-fact :label="__('admin.ui.status')"><x-status-badge :status="$seller->status" /></x-fact>

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 #[Fillable(['name', 'director', 'address', 'map_url', 'country_id', 'region_id', 'city_id', 'vat_number', 'phone', 'logo_path', 'is_vat_payer', 'vat_reg_code', 'district_code', 'branches', 'payment_methods', 'warranty_info', 'status', 'approved_by', 'approved_at', 'rejected_reason', 'subscription_paid_until'])]
 class Seller extends Model
@@ -29,6 +30,7 @@ class Seller extends Model
         return [
             'approved_at' => 'datetime',
             'is_vat_payer' => 'boolean',
+            'about_moderated_at' => 'datetime',
             'branches' => 'array',
             'payment_methods' => 'array',
             'subscription_paid_until' => 'date:Y-m-d',
@@ -47,9 +49,94 @@ class Seller extends Model
     #[Boot]
     protected static function bootSeller(): void
     {
+        // Every company gets an address for its public page.
+        static::saving(function (Seller $seller) {
+            if (blank($seller->slug) && filled($seller->name)) {
+                $seller->slug = static::uniqueSlug($seller->name, $seller->id);
+            }
+        });
+
         static::created(function (Seller $seller) {
             DB::afterCommit(fn () => NotifyTelegramOfNewSeller::dispatch($seller));
         });
+    }
+
+    /** Words that are other pages under /sellers. */
+    private const RESERVED_SLUGS = ['register'];
+
+    public const ABOUT_MAX = 1500;
+
+    public static function uniqueSlug(string $name, ?int $ignoreId = null): string
+    {
+        $base = Str::slug($name) ?: 'company';
+        $slug = $base;
+
+        for ($n = 2; in_array($slug, self::RESERVED_SLUGS, true) || static::where('slug', $slug)->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))->exists(); $n++) {
+            $slug = "{$base}-{$n}";
+        }
+
+        return $slug;
+    }
+
+    /** The public page, shown only while the company is approved. */
+    public function publicUrl(): ?string
+    {
+        return $this->status === 'approved' && filled($this->slug)
+            ? route('storefront.sellers.show', ['sellerSlug' => $this->slug])
+            : null;
+    }
+
+    /**
+     * The seller's "about the company" text: plain text that waits for
+     * staff. The approved text stays public while a new one is waiting.
+     * An empty text removes it at once (nothing to moderate).
+     */
+    public function submitAbout(string $text): void
+    {
+        $text = trim($text);
+
+        if ($text === '') {
+            $this->forceFill(['about' => null, 'about_pending' => null, 'about_rejected_reason' => null])->save();
+
+            return;
+        }
+
+        if ($text === $this->about) {
+            $this->forceFill(['about_pending' => null, 'about_rejected_reason' => null])->save();
+
+            return;
+        }
+
+        $this->forceFill(['about_pending' => $text, 'about_rejected_reason' => null])->save();
+    }
+
+    public function approveAbout(User $admin): void
+    {
+        if ($this->about_pending === null) {
+            return;
+        }
+
+        $this->forceFill([
+            'about' => $this->about_pending,
+            'about_pending' => null,
+            'about_rejected_reason' => null,
+            'about_moderated_by' => $admin->id,
+            'about_moderated_at' => now(),
+        ])->save();
+    }
+
+    public function rejectAbout(User $admin, string $reason): void
+    {
+        if ($this->about_pending === null) {
+            return;
+        }
+
+        $this->forceFill([
+            'about_pending' => null,
+            'about_rejected_reason' => $reason,
+            'about_moderated_by' => $admin->id,
+            'about_moderated_at' => now(),
+        ])->save();
     }
 
     /**

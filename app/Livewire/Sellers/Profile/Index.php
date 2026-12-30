@@ -47,6 +47,9 @@ class Index extends Component
 
     public string $warrantyInfo = '';
 
+    /** "About the company" for the public page; goes to staff before it is shown. */
+    public string $about = '';
+
     public string $mapUrl = '';
 
     /** The company phone buyers see; optional. */
@@ -64,6 +67,7 @@ class Index extends Component
         };
         $this->paymentMethods = $seller->payment_methods ?? [];
         $this->warrantyInfo = (string) $seller->warranty_info;
+        $this->about = (string) ($seller->about_pending ?? $seller->about);
         $this->mapUrl = (string) $seller->map_url;
         $this->phone = (string) $seller->phone;
     }
@@ -74,7 +78,7 @@ class Index extends Component
         $this->authorizeSeller();
         abort_unless($this->isOwner(), 403);
 
-        $this->telegramLinkUrl = $telegram->linkUrlFor(Auth::user());
+        $this->telegramLinkUrl = $telegram->sellerBotUrl();
     }
 
     public function disconnectTelegram(SellerTelegramService $telegram): void
@@ -110,6 +114,18 @@ class Index extends Component
         ]);
 
         session()->flash('status', __('sellers.profile.business_saved'));
+    }
+
+    public function saveAbout(): void
+    {
+        $this->authorizeOwner();
+
+        $this->validate(['about' => ['nullable', 'string', 'max:'.Seller::ABOUT_MAX]]);
+
+        $this->seller()->submitAbout($this->about);
+        $this->about = (string) ($this->seller()->about_pending ?? $this->seller()->about);
+
+        session()->flash('status', __('sellers.about.saved'));
     }
 
     public function seller(): Seller

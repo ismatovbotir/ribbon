@@ -149,4 +149,34 @@
         </form>
     </div>
 
+
+    {{-- Public page: its address and the "about" text, which staff check before it is shown. --}}
+    <div class="mt-6 rounded-md border border-border bg-surface-raised">
+        <div class="border-b border-border bg-surface-subtle px-5 py-3">
+            <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.about.section') }}</h2>
+        </div>
+        <form wire:submit="saveAbout" class="space-y-4 p-5">
+            @if ($publicUrl = $seller->publicUrl())
+                <p class="text-sm text-text-secondary">{{ __('sellers.about.page_link') }} <a href="{{ $publicUrl }}" target="_blank" rel="noopener" class="font-mono text-accent-700 hover:underline">{{ $publicUrl }}</a></p>
+            @endif
+            @if ($seller->about_pending)
+                <x-badge variant="info" :dot="true">{{ __('sellers.about.waiting') }}</x-badge>
+            @elseif ($seller->about_rejected_reason)
+                <x-alert variant="warning">
+                    <p class="font-medium">{{ __('sellers.about.rejected') }}</p>
+                    <p class="mt-1 whitespace-pre-line">{{ $seller->about_rejected_reason }}</p>
+                </x-alert>
+            @elseif ($seller->about)
+                <x-badge variant="success" :dot="true">{{ __('sellers.about.published') }}</x-badge>
+            @endif
+            <fieldset @disabled(! $isOwner) class="space-y-4">
+                <x-field :label="__('sellers.about.label')" for="about-text" :hint="__('sellers.about.hint', ['max' => \App\Models\Seller::ABOUT_MAX])" :error="$errors->first('about')">
+                    <x-textarea id="about-text" rows="6" maxlength="{{ \App\Models\Seller::ABOUT_MAX }}" wire:model="about" :error="$errors->has('about')" />
+                </x-field>
+                @if ($isOwner)
+                    <x-button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="saveAbout">{{ __('sellers.about.send') }}</x-button>
+                @endif
+            </fieldset>
+        </form>
+    </div>
 </div>

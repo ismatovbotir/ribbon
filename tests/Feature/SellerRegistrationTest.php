@@ -84,7 +84,7 @@ class SellerRegistrationTest extends TestCase
 
         return Livewire::actingAs($user)->test(CompanyIndex::class)
             ->set('inn', $inn)
-            ->call('checkInn')
+            ->call('checkInn')->call('confirmCompany')
             ->set('cityId', $this->city->id)
             ->set('phone', '+998901234567');
     }
@@ -213,7 +213,7 @@ class SellerRegistrationTest extends TestCase
             ->assertSee('Not your company')
             ->assertSet('inn', '')
             ->set('inn', '301111111')
-            ->call('checkInn')
+            ->call('checkInn')->call('confirmCompany')
             ->set('cityId', $this->city->id)
             ->call('submit')
             ->assertHasNoErrors()
@@ -324,7 +324,16 @@ class SellerRegistrationTest extends TestCase
         Http::assertNothingSent();
 
         $page()->set('inn', '399999999')->call('checkInn')->assertHasErrors(['inn' => __('sellers.company.inn_not_found')])->assertDontSeeHtml('id="field-phone"');
-        $page()->set('inn', '300 123 456')->call('checkInn')->assertHasNoErrors()->assertSeeHtml('id="field-phone"')
+        // Found: the company is shown in a window first; the form opens only after "Yes, this is my company".
+        $page()->set('inn', '300 123 456')->call('checkInn')->assertHasNoErrors()
+            ->assertSee(__('sellers.company.confirm_title'))
+            ->assertDontSeeHtml('id="field-phone"')
+            ->call('submit')->assertForbidden();
+        // "No": back to the INN step.
+        $page()->set('inn', '300 123 456')->call('checkInn')->call('changeInn')
+            ->assertSet('company', null)->assertDontSee(__('sellers.company.confirm_title'));
+        $page()->set('inn', '300 123 456')->call('checkInn')->call('confirmCompany')
+            ->assertDontSee(__('sellers.company.confirm_title'))->assertSeeHtml('id="field-phone"')
             ->call('submit')->assertHasErrors(['cityId'])->assertHasNoErrors(['phone'])
             ->call('changeInn')->assertDontSeeHtml('id="field-phone"');
 
@@ -351,7 +360,7 @@ class SellerRegistrationTest extends TestCase
         $this->fakeRegistry(['district_id' => '9901']);
 
         Livewire::actingAs(User::factory()->create())->test(CompanyIndex::class)
-            ->set('inn', '300123456')->call('checkInn')
+            ->set('inn', '300123456')->call('checkInn')->call('confirmCompany')
             ->set('phone', '+998901234567')->call('submit')->assertHasErrors(['regionId', 'cityId'])
             ->set('regionId', $this->region->id)->set('cityId', $this->city->id)->call('submit')->assertHasNoErrors();
 
@@ -406,7 +415,7 @@ class SellerRegistrationTest extends TestCase
         $page->call('cancelCorrection')->assertSee('300123456')->call('checkInn')->assertForbidden();
 
         Livewire::actingAs($user)->test(CompanyIndex::class)
-            ->call('startCorrection')->set('inn', '301111111')->call('checkInn')
+            ->call('startCorrection')->set('inn', '301111111')->call('checkInn')->call('confirmCompany')
             ->set('cityId', $this->city->id)->call('submit')->assertHasNoErrors()
             ->assertSet('correcting', false)->assertSee('301111111');
 
@@ -455,7 +464,7 @@ class SellerRegistrationTest extends TestCase
         $this->assertSame([$other->id, $otherCity->id, 'Shop 12, market', ''], [$seller->region_id, $seller->city_id, $seller->address, $seller->phone]);
 
         // Checking the same INN again keeps what was entered.
-        Livewire::actingAs($user)->test(CompanyIndex::class)->call('startCorrection')->call('checkInn')
+        Livewire::actingAs($user)->test(CompanyIndex::class)->call('startCorrection')->call('checkInn')->call('confirmCompany')
             ->assertSet('regionId', $other->id)->assertSet('cityId', $otherCity->id)->assertSet('address', 'Shop 12, market');
     }
 
@@ -465,7 +474,7 @@ class SellerRegistrationTest extends TestCase
         $this->fakeRegistry(['vat_reg_code' => '326070094084', 'branches' => [$branch, ['is_deleted' => true, 'name' => 'Closed'] + $branch, ['latitude' => 'x', 'name' => 'No map'] + $branch]]);
         $user = User::factory()->create();
 
-        Livewire::actingAs($user)->test(CompanyIndex::class)->set('inn', '300123456')->call('checkInn')
+        Livewire::actingAs($user)->test(CompanyIndex::class)->set('inn', '300123456')->call('checkInn')->call('confirmCompany')
             ->assertSee('326070094084')->set('cityId', $this->city->id)->call('submit')->assertHasNoErrors();
 
         $seller = Seller::sole();

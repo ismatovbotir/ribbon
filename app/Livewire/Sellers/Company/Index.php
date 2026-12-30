@@ -41,6 +41,10 @@ class Index extends Component
     #[Locked]
     public ?array $company = null;
 
+    /** The seller looked at the found company and said it is theirs. */
+    #[Locked]
+    public bool $confirmed = false;
+
     /** The Owner pressed "Correct the INN" on a company under review. */
     #[Locked]
     public bool $correcting = false;
@@ -219,10 +223,18 @@ class Index extends Component
         $this->innTakenNotice = false;
     }
 
+    /** "Yes, this is my company": opens the form. */
+    public function confirmCompany(): void
+    {
+        abort_unless($this->canEdit($this->seller()) && $this->company, 403);
+
+        $this->confirmed = true;
+    }
+
     /** Back to the INN step. */
     public function changeInn(): void
     {
-        $this->reset('company', 'regionId', 'cityId', 'address');
+        $this->reset('company', 'confirmed', 'regionId', 'cityId', 'address');
         $this->resetErrorBag();
         unset($this->cities);
     }
@@ -236,7 +248,7 @@ class Index extends Component
     {
         $seller = $this->seller();
 
-        abort_unless($this->canEdit($seller) && $this->company, 403);
+        abort_unless($this->canEdit($seller) && $this->company && $this->confirmed, 403);
 
         // Registered by someone else since the check.
         if ($this->innTaken($this->company['inn'])) {
