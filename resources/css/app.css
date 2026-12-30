@@ -317,6 +317,19 @@
     --color-surface-band: #f6f7f9; /* table headers, key columns, intro boxes, trust strip, footer, mega bottom band.
                                       graphite-600 on it 7.2, text-muted 5.4, accent-700 6.3: AA */
     --color-cta-border: var(--color-label-400); /* storefront overrides to a darker yellow edge */
+
+    /* --- 23: storefront composition --- */
+    --color-hero: var(--color-cobalt-900); /* home hero band */
+    --color-hero-text: var(--color-white); /* 10.4:1 on hero */
+    --color-hero-muted: var(--color-cobalt-100); /* 8.5:1 on hero */
+    --color-band-dark: var(--color-graphite-900); /* trust band */
+    --color-band-dark-muted: var(--color-graphite-300); /* 12.0:1 on band-dark */
+    --color-band-dark-line: var(--color-graphite-700); /* dividers, non-text */
+    --color-surface-tint: var(--color-cobalt-50); /* title boxes, sellers band, tile icon box */
+    --spacing-band-sm: 2rem; /* 32px band padding, phone */
+    --spacing-band: 3.5rem; /* 56px band padding, md+ */
+    --text-title: 1.75rem; /* 28px */
+    --text-title--line-height: 2.25rem; /* 36px */
 }
 
 /**
@@ -538,7 +551,12 @@
 /* Storefront headings: Manrope, calm tracking (.claude/docs/design/20 section 2.4). */
 .storefront :is(h1, h2, h3) {
     font-family: var(--font-display);
+}
+.storefront :is(h1, h2) {
     text-wrap: balance;
+}
+.storefront h3 {
+    text-wrap: pretty; /* row, tile and card titles use the full column */
 }
 .storefront h1 {
     letter-spacing: -0.015em;
@@ -571,6 +589,9 @@
 }
 .storefront summary::-webkit-details-marker {
     display: none;
+}
+.storefront .on-dark {
+    --color-focus-ring: #fff; /* the cobalt ring is invisible on dark bands */
 }
 .storefront .no-scrollbar {
     scrollbar-width: none;
@@ -607,6 +628,17 @@
     & > * {
         flex: 0 0 calc((100% - (var(--cols, 1) - 1) * var(--gap, 1rem)) / var(--cols, 1));
         min-width: 0;
+    }
+}
+
+/* 23: the page column inside a full-width band. */
+@utility page-wrap {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 80rem;
+    padding-inline: 1rem;
+    @media (min-width: 48rem) {
+        padding-inline: 1.5rem;
     }
 }
 

@@ -159,6 +159,7 @@ class Home extends Component
             'navCategories' => $navCategories,
             'bottomBar' => 'selection',
             'hideCategoryNav' => true,
+            'flushMain' => true,
         ]);
     }
 }

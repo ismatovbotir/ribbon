@@ -7,7 +7,8 @@
     keyboard/screen-reader users, not just a cosmetic concern.
 --}}
 @if ($href && \App\Rules\SafeLinkUrl::isValid($href))
-    <a href="{{ $href }}" {{ $attributes }}>
+    {{-- A link to another site opens in a new tab, so the buyer keeps Ribbon open. --}}
+    <a href="{{ $href }}" @if (preg_match('#^https?://#i', $href) && ! str_starts_with($href, url('/'))) target="_blank" rel="noopener" @endif {{ $attributes }}>
         {{ $slot }}
     </a>
 @else

@@ -64,6 +64,8 @@ return [
     'home.hero_carousel_prev' => 'Oldingi banner',
     'home.hero_carousel_next' => 'Keyingi banner',
     'home.hero_carousel_goto' => ':n-banner\'ga o\'tish',
+    'home.hero_browse' => "Katalogni ko'rish",
+    'home.hero_write' => 'Bizga yozing',
     'home.articles_heading' => 'Ribbon\'dan',
     'home.articles_view_all' => 'Barcha maqolalar',
 
@@ -241,6 +243,9 @@ return [
     'articles.published_label' => 'Chop etilgan:',
     'articles.updated_label' => 'Yangilangan:',
     'home.how_heading' => 'Ribbon qanday ishlaydi',
+    'home.how_title_1' => 'Toping',
+    'home.how_title_2' => "So'rov yuboring",
+    'home.how_title_3' => 'Kelishib oling',
     'home.how_1' => "Kerakli mahsulotni xususiyatlari bo'yicha toping: har bir e'londa xususiyatlar, birlik narxi, minimal buyurtma miqdori (MOQ) va sotuvchi ko'rsatilgan.",
     'home.how_2' => "Mahsulotlarni tanlovga qo'shing va telefon raqamingiz bilan tijorat taklifi so'rovini yuboring yoki mahsulot sahifasida sotuvchi telefonini ko'rsating.",
     'home.how_3' => "Sotuvchi siz bilan bog'lanadi, narx va shartlarni to'g'ridan-to'g'ri kelishasiz. Ribbon'da onlayn to'lov yo'q.",

@@ -1,6 +1,7 @@
 @props([
     'product',
     'showCategory' => false,
+    'card' => false,
 ])
 
 @php
@@ -52,15 +53,64 @@
             return ($paramName !== '' && $display !== '') ? ['label' => $paramName, 'value' => $display] : null;
         })
         ->filter()
-        ->take(3);
+        ->take($card ? 2 : 3);
     // Ribbons without a photo get a drawing made from their own parameters.
     $ribbonPicture = \App\Support\RibbonPicture::for($product);
     $imageUrl = $coverImage ? \Illuminate\Support\Facades\Storage::disk('public')->url($coverImage->path) : null;
 @endphp
 
-@php $cols = 'lg:grid-cols-[6rem_minmax(0,1fr)_12rem_10rem_2.75rem]'; @endphp
+@if ($card)
+    {{-- Home card (spec 23 section 4.4): picture left on phones, on top from sm up. --}}
+    <li {{ $attributes->class(['relative flex gap-3 rounded-md border border-border bg-surface p-3 hover:border-accent-700 has-[h3_a:focus-visible]:outline-2 has-[h3_a:focus-visible]:outline-offset-2 has-[h3_a:focus-visible]:outline-cobalt-700 sm:flex-col sm:gap-0 sm:overflow-hidden sm:p-0']) }}>
+        <div class="size-(--spacing-photo) shrink-0 overflow-hidden rounded-sm border border-border bg-surface-subtle sm:aspect-[4/3] sm:h-auto sm:w-full sm:rounded-none sm:border-0 sm:border-b">
+            @if ($imageUrl)
+                <img src="{{ $imageUrl }}" alt="{{ $displayName }}" width="296" height="222" loading="lazy" class="size-full object-contain p-1 sm:p-3">
+            @elseif ($ribbonPicture)
+                {!! $ribbonPicture->thumb() !!}
+            @else
+                <div class="flex size-full items-center justify-center text-text-muted">
+                    <x-storefront.icon name="cube" class="size-10" />
+                </div>
+            @endif
+        </div>
+
+        <div class="flex min-w-0 flex-1 flex-col sm:p-3 xl:p-4">
+            @if ($showCategory && $categoryName)
+                <p class="text-xs text-text-muted">{{ $categoryName }}</p>
+            @endif
+            <h3 class="line-clamp-3 text-sm leading-snug font-semibold text-text-primary sm:min-h-[4.125rem] sm:text-base sm:leading-snug">
+                <a href="{{ $productUrl }}" wire:navigate class="after:absolute after:inset-0 hover:text-accent-700 hover:underline">{{ $displayName }}</a>
+            </h3>
+            @if ($specEntries->isNotEmpty())
+                <dl class="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-xs text-text-primary tabular-nums">
+                    @foreach ($specEntries as $entry)
+                        <div class="flex gap-x-1.5">
+                            <dt class="sr-only">{{ $entry['label'] }}</dt>
+                            <dd>{{ $entry['value'] }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            @endif
+
+            <div class="mt-auto pt-3">
+                @if ($product->seller)
+                    <x-storefront.seller-line :seller="$product->seller" :brand="$brandName" />
+                @endif
+                <div class="mt-1 flex items-end justify-between gap-2">
+                    <div class="min-w-0">
+                        @if ($vitrinPrice)
+                            <x-storefront.price-line :price="$vitrinPrice->price" :unit="$vitrinPrice->unit" :moq="$product->moqInPcs()" class="flex-col gap-0 sm:text-xs xl:text-sm" />
+                        @endif
+                    </div>
+                    <x-storefront.quick-add :product-id="$product->id" :name="$displayName" />
+                </div>
+            </div>
+        </div>
+    </li>
+@else
+@php $cols = 'lg:grid-cols-[6rem_minmax(0,1fr)_10rem_12rem_2.75rem]'; @endphp
 <li class="relative border-b border-border last:border-b-0 hover:bg-surface-hover">
-    <div class="grid grid-cols-[var(--spacing-photo)_minmax(0,1fr)] gap-x-3 px-4 py-3 md:grid-cols-[var(--spacing-photo-lg)_minmax(0,1fr)] md:gap-x-4 md:py-4 {{ $cols }} lg:items-center lg:gap-x-6">
+    <div class="grid grid-cols-[var(--spacing-photo)_minmax(0,1fr)] gap-x-3 px-4 py-3 md:grid-cols-[var(--spacing-photo-lg)_minmax(0,1fr)] md:gap-x-4 md:py-4 {{ $cols }} lg:items-center lg:gap-x-4">
         <div class="size-(--spacing-photo) overflow-hidden rounded-sm border border-border bg-surface-subtle md:size-(--spacing-photo-lg) lg:size-24">
             @if ($imageUrl)
                 <img src="{{ $imageUrl }}" alt="{{ $displayName }}" width="96" height="96" loading="lazy" class="size-full object-contain p-1">
@@ -106,21 +156,9 @@
                         <x-storefront.price-line :price="$vitrinPrice->price" :unit="$vitrinPrice->unit" :moq="$product->moqInPcs()" />
                     @endif
                 </div>
-                <button
-                    type="button"
-                    wire:click="quickAdd('{{ $product->id }}')"
-                    x-data="{ pending: false, added: false }"
-                    x-on:click="pending = true"
-                    x-on:selection-changed.window="if (pending) { pending = false; added = true; setTimeout(() => added = false, 1500) }"
-                    aria-label="{{ __('storefront.product_card.add_aria', ['name' => $displayName]) }}"
-                    x-bind:class="added ? 'border-accent-700 bg-accent-700 text-white' : 'border-border-input bg-surface text-text-primary hover:bg-surface-hover'"
-                    class="relative z-10 inline-flex size-11 shrink-0 items-center justify-center rounded-sm border border-border-input bg-surface text-text-primary hover:bg-surface-hover dense:size-10 lg:col-start-5"
-                >
-                    <x-storefront.icon name="add" x-show="!added" class="size-5" stroke="2" />
-                    <x-storefront.icon name="check" x-show="added" x-cloak class="size-5" stroke="2" />
-                    <span class="sr-only" aria-live="polite" x-text="added ? @js(__('storefront.product_card.added')) : ''"></span>
-                </button>
+                <x-storefront.quick-add :product-id="$product->id" :name="$displayName" class="lg:col-start-5" />
             </div>
         </div>
     </div>
 </li>
+@endif

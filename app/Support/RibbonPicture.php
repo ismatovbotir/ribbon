@@ -6,7 +6,7 @@ use App\Models\CategoryParameter;
 use App\Models\Product;
 
 /**
- * A schematic drawing of a thermal transfer ribbon, built from the product's
+ * A schematic 3D drawing of a thermal transfer ribbon, built from the product's
  * own parameters: width, length, core, core width, notch, ink side, colour.
  * Used only when the seller uploaded no photo. It is a drawing, never a
  * photo: the product page says so under it.
@@ -17,16 +17,16 @@ use App\Models\Product;
 class RibbonPicture
 {
     /** Film plus ink, in mm: only for the roll's drawn diameter, never shown as a number. */
-    private const THICKNESS = 0.0075;
+    private const THICKNESS = 0.01;
 
+    /** Ink colour by the colour option's English name: [fill, edge, is it a light colour]. */
     private const COLOURS = [
-        'black' => '#27272A', 'white' => '#F4F4F5', 'red' => '#DC2626', 'blue' => '#2563EB', 'green' => '#16A34A',
-        'yellow' => '#FACC15', 'silver' => '#A1A1AA', 'gold' => '#CA8A04',
+        'black' => ['#1D1F22', '#000000', false], 'white' => ['#F6F6F2', '#B9B6AA', true], 'red' => ['#C62828', '#8E1C1C', false],
+        'blue' => ['#1F4FA3', '#163A78', false], 'green' => ['#2E7D32', '#1F5A23', false], 'yellow' => ['#E9C21B', '#A88A0E', true],
+        'silver' => ['#B9BDC3', '#8A8F96', true], 'gold' => ['#C9A227', '#94761B', true],
     ];
 
     private const LINE = '#71717A';
-
-    private const CORE = '#E4E4E7';
 
     private const TEXT = '#3F3F46';
 
@@ -82,12 +82,9 @@ class RibbonPicture
         return $width !== null && $width > 0 ? new self($specs) : null;
     }
 
-    /** Small square for product lists: the roll, with "110 mm × 300 m" under it. */
+    /** Small square for product lists: the roll in 3D, with "110 mm × 300 m" under it. */
     public function thumb(string $class = 'size-full'): string
     {
-        [$outer, $coreOuter, $coreInner] = $this->diameters();
-        $scale = 0.95;
-        $r = max(14, min(32, $outer / 2 * $scale));
         $size = $this->spec(CategoryParameter::CODE_RIBBON_WIDTH)['text'];
 
         if ($length = $this->spec(CategoryParameter::CODE_RIBBON_LENGTH)) {
@@ -95,115 +92,136 @@ class RibbonPicture
         }
 
         return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" class="'.e($class).'" aria-hidden="true" focusable="false">'
-            .$this->roll(46, 40, $r, max(4.5, min($r * 0.6, $coreOuter / 2 * $scale)), max(3, min($r * 0.45, $coreInner / 2 * $scale)), 12, 1.4)
+            .$this->scene([6, 6, 90, 72])['svg']
             .'<text x="48" y="89" text-anchor="middle" font-size="8.5" fill="'.self::TEXT.'" '.self::FONT.'>'.e($size).'</text>'
             .'</svg>';
     }
 
-    /** Large square for the product page: side view and front view with dimensions. */
+    /** Large square for the product page: the roll in 3D with its dimensions. */
     public function detail(string $title, string $class = 'size-full'): string
     {
-        [$outer, $coreOuter, $coreInner] = $this->diameters();
-        $width = $this->spec(CategoryParameter::CODE_RIBBON_WIDTH);
-        $coreWidth = $this->spec(CategoryParameter::CODE_RIBBON_CORE_WIDTH);
-        $shownCoreWidth = max($width['number'], $coreWidth['number'] ?? 0);
-
-        $scale = min(300 / $shownCoreWidth, 150 / $outer, 3);
-        $r = $outer * $scale / 2;
-        $rCoreOuter = $coreOuter * $scale / 2;
-        $rCoreInner = $coreInner * $scale / 2;
-        [$cx, $sideY, $frontY] = [240, 125, 345];
         $text = fn (float $x, float $y, string $value, string $anchor = 'middle', float $size = 13): string => '<text x="'.round($x, 1).'" y="'.round($y, 1).'" text-anchor="'.$anchor.'" font-size="'.$size.'" fill="'.self::TEXT.'" '.self::FONT.'>'.e($value).'</text>';
-        $line = fn (float $x1, float $y1, float $x2, float $y2): string => '<path d="M'.round($x1, 1).' '.round($y1, 1).'L'.round($x2, 1).' '.round($y2, 1).'" stroke="'.self::LINE.'" stroke-width="1" fill="none"/>';
+        $line = fn (array $a, array $b): string => '<path d="M'.round($a[0], 1).' '.round($a[1], 1).'L'.round($b[0], 1).' '.round($b[1], 1).'" stroke="'.self::LINE.'" stroke-width="1" fill="none"/>';
+        $dimension = fn (array $a, array $b, string $label, float $labelY): string => $line($a, $b)
+            .$line([$a[0], $a[1] - 5], [$a[0], $a[1] + 5])
+            .$line([$b[0], $b[1] - 5], [$b[0], $b[1] + 5])
+            .$text(($a[0] + $b[0]) / 2, $labelY, $label);
 
-        $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" class="'.e($class).'" role="img" aria-label="'.e($title).'">';
+        $scene = $this->scene([40, 150, 330, 380]);
+        $at = $scene['at'];
 
-        // Side view: the roll, its core and notches, and the tail that shows the ink side.
-        $svg .= $this->roll($cx, $sideY, $r, $rCoreOuter, $rCoreInner, 70, 2.5);
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" class="'.e($class).'" role="img" aria-label="'.e($title).'">'.$scene['svg'];
 
-        if ($core = $this->spec(CategoryParameter::CODE_RIBBON_CORE)) {
-            $notch = $this->spec(CategoryParameter::CODE_RIBBON_NOTCH);
-            $svg .= $line($cx - $rCoreInner * 0.7, $sideY - $rCoreInner * 0.7, $cx - $r - 18, $sideY - $r + 4)
-                .$text($cx - $r - 22, $sideY - $r + 2, $core['label'].' ⌀ '.$core['text'], 'end')
-                .($notch ? $text($cx - $r - 22, $sideY - $r + 19, $notch['text'], 'end', 12) : '');
+        $width = $this->spec(CategoryParameter::CODE_RIBBON_WIDTH);
+        $y = $at(0, $scene['top'])[1] - 14;
+        $svg .= $dimension([$at($scene['left'], 0)[0], $y], [$at($scene['right'], 0)[0], $y], $width['label'].' '.$width['text'], $y - 10);
+
+        if ($coreWidth = $this->spec(CategoryParameter::CODE_RIBBON_CORE_WIDTH)) {
+            $y = $at(0, $scene['bottom'])[1] + 16;
+            $svg .= $dimension([$at($scene['coreLeft'], 0)[0], $y], [$at($scene['coreRight'], 0)[0], $y], $coreWidth['label'].' '.$coreWidth['text'], $y + 20);
         }
 
-        $rightLabels = array_filter([$this->spec(CategoryParameter::CODE_RIBBON_LENGTH), $this->spec(CategoryParameter::CODE_RIBBON_TYPE), $this->spec(CategoryParameter::CODE_RIBBON_COLOUR)]);
+        foreach (array_values(array_filter([$this->spec(CategoryParameter::CODE_RIBBON_LENGTH), $this->spec(CategoryParameter::CODE_RIBBON_TYPE), $this->spec(CategoryParameter::CODE_RIBBON_COLOUR)])) as $i => $spec) {
+            $svg .= $text(16, 28 + $i * 18, $i === 0 ? $spec['label'].' '.$spec['text'] : $spec['text'], 'start', $i === 0 ? 13 : 12);
+        }
 
-        if ($rightLabels) {
-            $svg .= $line($cx + ($r + $rCoreOuter) / 2 * 0.7, $sideY - ($r + $rCoreOuter) / 2 * 0.7, $cx + $r + 18, $sideY - $r + 4);
-
-            foreach (array_values($rightLabels) as $i => $spec) {
-                $svg .= $text($cx + $r + 22, $sideY - $r + 2 + $i * 17, $i === 0 ? $spec['label'].' '.$spec['text'] : $spec['text'], 'start', $i === 0 ? 13 : 12);
-            }
+        if ($core = $this->spec(CategoryParameter::CODE_RIBBON_CORE)) {
+            $hole = $at($scene['coreRight'], $scene['axis']);
+            $notch = $this->spec(CategoryParameter::CODE_RIBBON_NOTCH);
+            $svg .= $line($hole, [352, $hole[1] - 22])
+                .$text(356, $hole[1] - 18, $core['label'].' ⌀ '.$core['text'], 'start', 12)
+                .($notch ? $text(356, $hole[1] - 2, $notch['text'], 'start', 12) : '');
         }
 
         if ($ink = $this->spec(CategoryParameter::CODE_RIBBON_INK_SIDE)) {
-            $svg .= $text($cx + $r + 74, $sideY + $r + 20, $ink['label'].': '.$ink['text'], 'end', 12);
-        }
-
-        // Front view: ribbon width against the core width.
-        $half = $width['number'] * $scale / 2;
-        $coreHalf = $shownCoreWidth * $scale / 2;
-        $svg .= '<rect x="'.round($cx - $coreHalf, 1).'" y="'.round($frontY - $rCoreOuter, 1).'" width="'.round($coreHalf * 2, 1).'" height="'.round($rCoreOuter * 2, 1).'" fill="'.self::CORE.'" stroke="'.self::LINE.'" stroke-width="1"/>'
-            .'<rect x="'.round($cx - $half, 1).'" y="'.round($frontY - $r, 1).'" width="'.round($half * 2, 1).'" height="'.round($r * 2, 1).'" rx="2" fill="'.$this->colour().'" stroke="'.self::LINE.'" stroke-width="1"/>'
-            .'<rect x="'.round($cx - $half, 1).'" y="'.round($frontY - $r * 0.72, 1).'" width="'.round($half * 2, 1).'" height="'.round($r * 0.2, 1).'" fill="#FFFFFF" opacity="0.14"/>';
-
-        $dimension = function (float $y, float $halfWidth, string $label, float $labelY) use ($cx, $line, $text): string {
-            return $line($cx - $halfWidth, $y, $cx + $halfWidth, $y)
-                .$line($cx - $halfWidth, $y - 5, $cx - $halfWidth, $y + 5)
-                .$line($cx + $halfWidth, $y - 5, $cx + $halfWidth, $y + 5)
-                .$text($cx, $labelY, $label);
-        };
-
-        $svg .= $dimension($frontY + $r + 16, $half, $width['label'].' '.$width['text'], $frontY + $r + 36);
-
-        if ($coreWidth) {
-            $svg .= $dimension($frontY - $r - 14, $coreHalf, $coreWidth['label'].' '.$coreWidth['text'], $frontY - $r - 22);
+            $svg .= $text(464, 28, $ink['label'].': '.$ink['text'], 'end', 12);
         }
 
         return $svg.'</svg>';
     }
 
     /**
-     * The roll seen from the side, with a tail leaving at the bottom to the right.
-     * The ink line runs under the film for OUT (ink on the outside) and over it for IN.
+     * The roll in 3D, fitted into a box [left, top, right, bottom]: lying on
+     * its side and seen at an angle, to scale, in the ribbon's colour, the
+     * core sticking out of both ends with the notch slot cut into them.
+     * Same drawing as LabelStock's ribbon picture, so both sites show a
+     * ribbon the same way.
+     *
+     * @param  array{0: float, 1: float, 2: float, 3: float}  $box
+     * @return array{svg: string, at: \Closure, left: float, right: float, coreLeft: float, coreRight: float, top: float, bottom: float, axis: float}
      */
-    private function roll(float $cx, float $cy, float $r, float $rCoreOuter, float $rCoreInner, float $tail, float $stroke): string
+    private function scene(array $box): array
     {
-        $colour = $this->colour();
-        $ink = $this->spec(CategoryParameter::CODE_RIBBON_INK_SIDE)['en'] ?? null;
-        $n = fn (float $v): float => round($v, 1);
-        $y = $cy + $r;
+        [$outer, $coreOuter, $coreInner] = $this->diameters();
+        [$r, $rCore, $rHole] = [$outer / 2, $coreOuter / 2, $coreInner / 2];
+        $width = max(10.0, min(330.0, (float) $this->spec(CategoryParameter::CODE_RIBBON_WIDTH)['number']));
+        $coreWidth = max($width, min(360.0, (float) ($this->spec(CategoryParameter::CODE_RIBBON_CORE_WIDTH)['number'] ?? 0)));
+        $over = max(($coreWidth - $width) / 2, 3.0);   // core past the ribbon, drawn at least 3 mm
+        $k = 0.38;                                     // end faces seen at an angle: ellipse rx = r × k
+        [$fill, $edge, $light] = $this->colour();
+        $notched = ($this->spec(CategoryParameter::CODE_RIBBON_NOTCH)['en'] ?? null) === 'notched';
 
-        $svg = '<path d="M'.$n($cx).' '.$n($y - $stroke / 2).'H'.$n($cx + $r + $tail).'" stroke="'.self::LINE.'" stroke-width="'.$stroke.'" fill="none"/>';
+        // Millimetres: the core's far (left) end starts at x = rCore × k, the roll's top is y = 0.
+        $coreLeft = max($rCore * $k, $r * $k - $over);
+        [$left, $axis] = [$coreLeft + $over, $r];
+        [$right, $coreRight] = [$left + $width, $left + $width + $over];
+        $totalWidth = max($coreRight + $rCore * $k, $right + $r * $k);
+        $scale = min(($box[2] - $box[0]) / $totalWidth, ($box[3] - $box[1]) / (2 * $r));
+        $dx = ($box[0] + $box[2]) / 2 - $totalWidth * $scale / 2;
+        $dy = ($box[1] + $box[3]) / 2 - $r * $scale;
 
-        if ($ink === 'in' || $ink === 'out') {
-            $inkY = $ink === 'out' ? $y + $stroke / 2 : $y - $stroke * 1.5;
-            $svg .= '<path d="M'.$n($cx).' '.$n($inkY).'H'.$n($cx + $r + $tail).'" stroke="'.$colour.'" stroke-width="'.$stroke.'" fill="none"/>';
+        $n = fn (float $v): string => (string) round($v, 2);
+        $id = 'rp'.substr(md5(implode('|', [$width, $coreWidth, $r, $rHole, $fill, (int) $notched, $scale])), 0, 8);
+        $thin = 'vector-effect="non-scaling-stroke"';
+        $slot = max(3.0, $rCore * 0.3);                // slot width, mm
+        $depth = min(5.0, max($over, 2.5));            // slot depth along the core, mm
+        $tube = fn (float $from, float $to, float $radius, int $sweep): string => 'M'.$n($from).' '.$n($axis - $radius).'L'.$n($to).' '.$n($axis - $radius)
+            .'A'.$n($radius * $k).' '.$n($radius).' 0 0 '.$sweep.' '.$n($to).' '.$n($axis + $radius).'L'.$n($from).' '.$n($axis + $radius);
+        $ellipse = fn (float $x, float $radius, string $attributes): string => '<ellipse cx="'.$n($x).'" cy="'.$n($axis).'" rx="'.$n($radius * $k).'" ry="'.$n($radius).'" '.$attributes.'/>';
+        $core = 'fill="#D8B483" stroke="#A9824F" stroke-width="1" '.$thin;
+        $cut = 'fill="#FAFAFA" stroke="none"';
+
+        $svg = '<defs>'
+            .'<linearGradient id="'.$id.'s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".28" stop-color="#fff" stop-opacity=".07"/><stop offset=".72" stop-color="#000" stop-opacity=".06"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient>'
+            .'<radialGradient id="'.$id.'f" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></radialGradient>'
+            .'</defs>'
+            .'<g transform="translate('.$n($dx).' '.$n($dy).') scale('.round($scale, 4).')">';
+
+        // Core, far end (behind the ribbon).
+        $far = $tube($left, $coreLeft, $rCore, 0).'Z';
+        $svg .= '<path d="'.$far.'" '.$core.'/><path d="'.$far.'" fill="url(#'.$id.'s)"/>';
+
+        if ($notched) {
+            $svg .= '<rect x="'.$n($coreLeft - $rCore * $k - 0.3).'" y="'.$n($axis - $slot / 2).'" width="'.$n($depth + 0.3).'" height="'.$n($slot).'" '.$cut.'/>';
         }
 
-        $svg .= '<circle cx="'.$n($cx).'" cy="'.$n($cy).'" r="'.$n($r).'" fill="'.$colour.'" stroke="'.self::LINE.'" stroke-width="1"/>';
+        // The wound ribbon: body, then the near end face with its layers.
+        $body = $tube($left, $right, $r, 1).'A'.$n($r * $k).' '.$n($r).' 0 0 1 '.$n($left).' '.$n($axis - $r).'Z';
+        $svg .= '<path d="'.$body.'" fill="'.$fill.'" stroke="'.$edge.'" stroke-width="1" '.$thin.'/><path d="'.$body.'" fill="url(#'.$id.'s)"/>'
+            .$ellipse($right, $r, 'fill="'.$fill.'" stroke="'.$edge.'" stroke-width="1" '.$thin)
+            .$ellipse($right, $r, 'fill="url(#'.$id.'f)"');
 
-        foreach ([0.86, 0.72] as $ring) {
-            $ringR = $rCoreOuter + ($r - $rCoreOuter) * $ring;
-            $svg .= '<circle cx="'.$n($cx).'" cy="'.$n($cy).'" r="'.$n($ringR).'" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1"/>';
+        for ($i = 1; $i <= 4; $i++) {
+            $svg .= $ellipse($right, $rCore + ($r - $rCore) * $i / 5, 'fill="none" stroke="'.($light ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.16)').'" stroke-width=".8" '.$thin);
         }
 
-        $svg .= '<circle cx="'.$n($cx).'" cy="'.$n($cy).'" r="'.$n($rCoreOuter).'" fill="'.self::CORE.'" stroke="'.self::LINE.'" stroke-width="1"/>'
-            .'<circle cx="'.$n($cx).'" cy="'.$n($cy).'" r="'.$n($rCoreInner).'" fill="#FFFFFF" stroke="'.self::LINE.'" stroke-width="1"/>';
+        // Core, near end (in front of the ribbon face): tube, end ring, hole, slot.
+        $near = $tube($right, $coreRight, $rCore, 1).'A'.$n($rCore * $k).' '.$n($rCore).' 0 0 1 '.$n($right).' '.$n($axis - $rCore).'Z';
+        $svg .= '<path d="'.$near.'" '.$core.'/><path d="'.$near.'" fill="url(#'.$id.'s)"/>'
+            .$ellipse($coreRight, $rCore, $core)
+            .$ellipse($coreRight, $rHole, 'fill="#FAFAFA" stroke="rgba(21,24,27,.3)" stroke-width=".8" '.$thin);
 
-        if (($this->spec(CategoryParameter::CODE_RIBBON_NOTCH)['en'] ?? null) === 'notched') {
-            $wall = $rCoreOuter - $rCoreInner;
-            $h = max(2, $rCoreInner * 0.5);
-
-            foreach ([-1, 1] as $side) {
-                $x = $side < 0 ? $cx - $rCoreOuter - 0.5 : $cx + $rCoreInner - 0.5;
-                $svg .= '<rect x="'.$n($x).'" y="'.$n($cy - $h / 2).'" width="'.$n($wall + 1).'" height="'.$n($h).'" fill="#FFFFFF" stroke="'.self::LINE.'" stroke-width="0.8"/>';
-            }
+        if ($notched) {
+            // The slot runs along the horizontal diameter: the ring is cut at 3 o'clock (open) and at 9 o'clock (dark inside).
+            $svg .= '<rect data-notch x="'.$n($coreRight + $rHole * $k - 0.1).'" y="'.$n($axis - $slot / 2).'" width="'.$n(($rCore - $rHole) * $k + 0.6).'" height="'.$n($slot).'" '.$cut.'/>'
+                .'<rect data-notch x="'.$n($coreRight - $rCore * $k - 0.2).'" y="'.$n($axis - $slot / 2).'" width="'.$n(($rCore - $rHole) * $k + 0.3).'" height="'.$n($slot).'" fill="rgba(0,0,0,.45)"/>';
         }
 
-        return $svg;
+        return [
+            'svg' => $svg.'</g>',
+            'at' => fn (float $x, float $y): array => [$x * $scale + $dx, $y * $scale + $dy],
+            'left' => $left, 'right' => $right, 'coreLeft' => $coreLeft, 'coreRight' => $coreRight, 'top' => 0.0, 'bottom' => 2 * $r, 'axis' => $axis,
+        ];
     }
 
     /**
@@ -217,14 +235,17 @@ class RibbonPicture
         $inches = (float) ($this->spec(CategoryParameter::CODE_RIBBON_CORE)['en'] ?? 0);
         $inches = $inches > 0 && $inches <= 3 ? $inches : 1.0;
         $inner = $inches * 25.4;
-        $coreOuter = $inner + ($inches < 1 ? 6 : 8);
+        $coreOuter = $inner + 5;   // core wall 2.5 mm
         $length = (float) ($this->spec(CategoryParameter::CODE_RIBBON_LENGTH)['number'] ?? 300);
         $length = max(10, min(1500, $length));
 
         return [sqrt(4 * $length * 1000 * self::THICKNESS / M_PI + $coreOuter ** 2), $coreOuter, $inner];
     }
 
-    private function colour(): string
+    /**
+     * @return array{0: string, 1: string, 2: bool}
+     */
+    private function colour(): array
     {
         return self::COLOURS[$this->spec(CategoryParameter::CODE_RIBBON_COLOUR)['en'] ?? 'black'] ?? self::COLOURS['black'];
     }

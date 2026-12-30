@@ -69,6 +69,8 @@ return [
     'home.hero_carousel_prev' => 'Previous banner',
     'home.hero_carousel_next' => 'Next banner',
     'home.hero_carousel_goto' => 'Go to banner :n',
+    'home.hero_browse' => 'Browse catalog',
+    'home.hero_write' => 'Write to us',
     'home.articles_heading' => 'From Ribbon',
     'home.articles_view_all' => 'View all articles',
 
@@ -246,6 +248,9 @@ return [
     'articles.published_label' => 'Published:',
     'articles.updated_label' => 'Updated:',
     'home.how_heading' => 'How Ribbon works',
+    'home.how_title_1' => 'Find',
+    'home.how_title_2' => 'Send a request',
+    'home.how_title_3' => 'Agree terms',
     'home.how_1' => 'Find the exact product by specification: every listing shows the specs, the price per unit, the minimum order quantity (MOQ) and the seller.',
     'home.how_2' => "Add items to your selection and send a commercial offer request with your phone number, or open a product and show the seller's phone.",
     'home.how_3' => 'The seller contacts you and you agree the price and terms directly. Ribbon has no online checkout or payment.',

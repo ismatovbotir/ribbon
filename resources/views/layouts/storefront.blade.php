@@ -356,12 +356,16 @@
             </div>
         </aside>
 
-        <main id="main" class="mx-auto max-w-7xl px-4 py-6 md:px-6 md:py-12">
+        {{-- Spec 23: home lays out its own full-width bands, so <main> and the footer add no box or margin. --}}
+        @php
+            $flushMain = $flushMain ?? false;
+        @endphp
+        <main id="main" class="{{ $flushMain ? '' : 'mx-auto max-w-7xl px-4 py-6 md:px-6 md:py-12' }}">
             {{ $slot }}
         </main>
 
         {{-- Footer (spec 19 section 6 + spec 20 8.4) - no account/order links (buyers never register). --}}
-        <footer class="mt-16 border-t border-border bg-surface-band">
+        <footer class="{{ $flushMain ? '' : 'mt-16' }} border-t border-border bg-surface-band">
             <div class="mx-auto max-w-7xl px-4 py-10 md:px-6 md:py-12">
                 {{-- lg+: columns spread edge to edge, however many of the optional ones exist. --}}
                 <div class="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:flex lg:justify-between lg:gap-x-8">

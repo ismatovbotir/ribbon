@@ -91,13 +91,14 @@ class RibbonPictureTest extends TestCase
         $this->assertStringContainsString('110 mm × 300 m', $picture->thumb());
 
         $detail = $picture->detail('Title <b>');
-        foreach (['Width 110 mm', 'Core width 120 mm', 'Length 300 m', 'Core ⌀ 1&quot;', 'Notched', 'Ink side: OUT', '#DC2626', 'aria-label="Title &lt;b&gt;"'] as $expected) {
+        foreach (['Width 110 mm', 'Core width 120 mm', 'Length 300 m', 'Core ⌀ 1&quot;', 'Notched', 'Ink side: OUT', '#C62828', 'aria-label="Title &lt;b&gt;"'] as $expected) {
             $this->assertStringContainsString($expected, $detail);
         }
 
         $plain = RibbonPicture::for($this->ribbon([CategoryParameter::CODE_RIBBON_WIDTH => 60, CategoryParameter::CODE_RIBBON_NOTCH => 'No notch']));
-        $this->assertStringContainsString('#27272A', $plain->detail('x')); // black when no colour is given
-        $this->assertSame(2, substr_count($picture->thumb(), '<rect') - substr_count($plain->thumb(), '<rect')); // the two notches
+        $this->assertStringContainsString('#1D1F22', $plain->detail('x')); // black when no colour is given
+        $this->assertSame(2, substr_count($picture->thumb(), 'data-notch')); // the two notches
+        $this->assertStringNotContainsString('data-notch', $plain->thumb());
     }
 
     public function test_no_drawing_with_a_photo_without_a_width_or_for_other_products(): void
