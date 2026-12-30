@@ -199,12 +199,20 @@ class SellerTelegramNumberTest extends TestCase
         $this->start();
         $this->share('998901234567');
 
-        $this->seller->reject($this->admin(), 'INN <wrong>');
-        $this->artisan('telegram:send');
-        $this->assertBotSaid('<b>New &lt;Co&gt;</b> was not approved.'."\n".'Reason: INN &lt;wrong&gt;');
-
         $this->seller->approve($this->admin());
         $this->artisan('telegram:send');
         $this->assertBotSaid('<b>New &lt;Co&gt;</b> is approved');
+    }
+
+    public function test_a_rejection_reaches_telegram_although_the_application_is_deleted(): void
+    {
+        $this->start();
+        $this->share('998901234567');
+
+        $this->seller->reject($this->admin(), 'INN <wrong>');
+        $this->assertNull(Seller::find($this->seller->id));
+
+        $this->artisan('telegram:send');
+        $this->assertBotSaid('<b>New &lt;Co&gt;</b> was not approved.'."\n".'Reason: INN &lt;wrong&gt;');
     }
 }

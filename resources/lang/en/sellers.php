@@ -72,6 +72,7 @@ return [
     'company.inn_taken_title' => "This company is already on Ribbon",
     'company.inn_taken' => "A company with this tax number is already registered on Ribbon. If it is yours, ask its owner to add you as an employee, or write to us.",
     'company.inn_taken_ok' => "OK",
+    'company.rejected_removed' => "Your application for :company was not accepted. You can enter your company again.",
     'company.inn_not_found' => 'No company found with this tax number.',
     'company.registry_unavailable' => 'The business register is not answering now. Please try again in a few minutes.',
     'company.too_many_checks' => 'Too many checks. Please try again in an hour.',

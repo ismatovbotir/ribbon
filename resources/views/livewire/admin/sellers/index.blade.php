@@ -95,4 +95,19 @@
 
         <x-slot:footer>{{ $sellers->links('pagination.admin') }}</x-slot:footer>
     </x-table>
+
+    @if ($rejections->isNotEmpty())
+        <x-section :title="__('admin.sellers.rejections_title')" class="mt-6">
+            <p class="mb-3 text-sm text-text-secondary">{{ __('admin.sellers.rejections_hint') }}</p>
+            <ul class="divide-y divide-border">
+                @foreach ($rejections as $rejection)
+                    <li class="py-2 text-sm">
+                        <p class="text-text-primary"><span class="font-semibold">{{ $rejection->company_name }}</span> <span class="font-mono text-text-secondary">{{ $rejection->vat_number }}</span></p>
+                        <p class="mt-0.5 whitespace-pre-line text-text-secondary">{{ $rejection->reason }}</p>
+                        <p class="mt-0.5 text-xs text-text-muted">{{ $rejection->created_at?->format('d.m.Y H:i') }} · {{ $rejection->applicant?->name ?? '—' }} {{ $rejection->applicant?->email }} · {{ $rejection->rejectedBy?->name ?? '—' }}</p>
+                    </li>
+                @endforeach
+            </ul>
+        </x-section>
+    @endif
 </div>

@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureSellerIsAuthenticated;
 use App\Models\City;
 use App\Models\Region;
 use App\Models\Seller;
+use App\Models\SellerRejection;
 use App\Rules\PhoneNumber;
 use App\Rules\YandexMapUrl;
 use App\Services\CompanyRegistry;
@@ -305,10 +306,13 @@ class Index extends Component
 
     public function render()
     {
+        // A rejected application is deleted: the reason is shown until the next one is sent.
+        $lastRejection = $this->seller() ? null : SellerRejection::where('user_id', Auth::id())->latest('id')->first();
         $seller = $this->seller()?->load(['region', 'city']);
 
         return view('livewire.sellers.company.index', [
             'seller' => $seller,
+            'lastRejection' => $lastRejection,
             'canEdit' => $this->canEdit($seller),
             'canCorrect' => $this->canCorrect($seller),
         ])->layout('layouts.seller', [

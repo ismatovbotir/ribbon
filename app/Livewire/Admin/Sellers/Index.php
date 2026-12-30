@@ -4,6 +4,7 @@ namespace App\Livewire\Admin\Sellers;
 
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Seller;
+use App\Models\SellerRejection;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -111,6 +112,8 @@ class Index extends Component
             'sellers' => $sellers,
             'statusCounts' => $statusCounts,
             'statuses' => self::STATUSES,
+            // Rejected applications are deleted; this is what stays of them.
+            'rejections' => SellerRejection::with(['applicant:id,name,email', 'rejectedBy:id,name'])->latest('id')->limit(20)->get(),
         ])->layout('layouts.admin', [
             'title' => __('admin.ui.sellers'),
             'breadcrumb' => [

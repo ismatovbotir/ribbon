@@ -14,6 +14,7 @@ use App\Models\Country;
 use App\Models\Region;
 use App\Models\Role;
 use App\Models\Seller;
+use App\Models\SellerRejection;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -158,8 +159,11 @@ class SellerRegistrationTest extends TestCase
         $check(); // pending
 
         $seller->refresh()->reject($this->superAdmin(), 'Wrong INN');
-        $check(); // rejected
+        $this->assertSame(0, Seller::count());
+        $check(); // rejected: the application is deleted, the account stays
 
+        $this->fillCompany($user)->call('submit')->assertHasNoErrors();
+        $seller = Seller::sole();
         $seller->approve($this->superAdmin());
         $this->actingAs($user)->get('/seller/dashboard')->assertOk()->assertSee(route('seller.products.index'));
         $this->actingAs($user)->get('/seller/company')->assertRedirect(route('seller.dashboard'));
@@ -180,26 +184,42 @@ class SellerRegistrationTest extends TestCase
         $this->assertSame('300123456', Seller::sole()->vat_number);
     }
 
-    public function test_a_rejected_seller_sees_the_reason_and_can_send_again(): void
+    public function test_a_rejected_application_is_deleted_and_the_applicant_sees_the_reason_and_can_apply_again(): void
     {
         $user = User::factory()->create();
         $this->fillCompany($user)->call('submit');
-        Seller::sole()->reject($this->superAdmin(), 'Wrong INN');
+        $admin = $this->superAdmin();
+        $first = Seller::sole();
 
+        Livewire::actingAs($admin)->test(AdminSellerShow::class, ['seller' => $first])
+            ->call('openRejectForm')
+            ->set('rejectReason', 'Not your company')
+            ->call('reject')
+            ->assertRedirect(route('admin.sellers.index'));
+
+        // The company is gone, the account stays, and one line is kept.
+        $this->assertSame(0, Seller::count());
+        $this->assertNotNull($user->fresh());
+        $kept = SellerRejection::sole();
+        $this->assertSame(['300123456', $user->id, $admin->id, 'Not your company'], [$kept->vat_number, $kept->user_id, $kept->rejected_by, $kept->reason]);
+        Livewire::actingAs($admin)->test(\App\Livewire\Admin\Sellers\Index::class)->assertSee('Not your company');
+
+        // The real owner can register the same INN at once.
+        $this->fillCompany(User::factory()->create())->call('submit')->assertHasNoErrors();
+        $this->assertSame('300123456', Seller::sole()->vat_number);
+
+        // The applicant sees the reason and can enter another company.
         Livewire::actingAs($user)->test(CompanyIndex::class)
-            ->assertSee('Wrong INN')
-            ->assertSet('inn', '300123456')
+            ->assertSee('Not your company')
+            ->assertSet('inn', '')
             ->set('inn', '301111111')
             ->call('checkInn')
             ->set('cityId', $this->city->id)
             ->call('submit')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertDontSee('Not your company');
 
-        $seller = Seller::sole();
-        $this->assertSame('pending', $seller->status);
-        $this->assertSame('301111111', $seller->vat_number);
-
-        Livewire::actingAs($this->superAdmin())->test(AdminSellerShow::class, ['seller' => $seller])->assertSee('Wrong INN');
+        $this->assertSame(2, Seller::count());
     }
 
     public function test_login_sends_unapproved_sellers_to_the_company_page_but_not_suspended_ones(): void

@@ -72,6 +72,7 @@ return [
     'company.inn_taken_title' => "Bu kompaniya Ribbonda bor",
     'company.inn_taken' => "Bu STIR bilan kompaniya Ribbonda allaqachon ro'yxatdan o'tgan. Agar u sizniki bo'lsa, egasidan sizni xodim sifatida qo'shishni so'rang yoki bizga yozing.",
     'company.inn_taken_ok' => "Tushunarli",
+    'company.rejected_removed' => ":company kompaniyasi bo'yicha arizangiz qabul qilinmadi. Kompaniyangizni qaytadan kiritishingiz mumkin.",
     'company.inn_not_found' => 'Bu STIR boʻyicha kompaniya topilmadi.',
     'company.registry_unavailable' => 'Reyestr hozir javob bermayapti. Bir necha daqiqadan soʻng urinib koʻring.',
     'company.too_many_checks' => 'Tekshiruvlar juda koʻp. Bir soatdan keyin urinib koʻring.',

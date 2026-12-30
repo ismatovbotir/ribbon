@@ -145,6 +145,11 @@ class Show extends Component
         $this->rejectReason = '';
 
         session()->flash('status', __('admin.ui.seller_rejected'));
+
+        // The rejected application is deleted: back to the list.
+        if (! $this->seller->exists) {
+            $this->redirectRoute('admin.sellers.index', navigate: true);
+        }
     }
 
     public function openSuspendForm(): void

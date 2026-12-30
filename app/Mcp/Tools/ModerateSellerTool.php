@@ -46,7 +46,7 @@ class ModerateSellerTool extends RibbonTool
 
         $this->audit($admin, 'seller-'.$data['decision'], ['seller_id' => $seller->id, 'from' => $from]);
 
-        return Response::text("Seller \"{$seller->name}\" (id {$seller->id}): {$from} → {$seller->status}.");
+        return Response::text("Seller \"{$seller->name}\" (id {$seller->id}): {$from} → {$seller->status}.".($seller->exists ? '' : ' The application was deleted; the INN is free again.'));
     }
 
     public function schema(JsonSchema $schema): array

@@ -3,6 +3,13 @@
 <div class="w-full">
     <x-page-header :title="__('sellers.company.title')" :subtitle="$seller ? null : __('sellers.company.subtitle')" />
 
+    @if ($lastRejection)
+        <x-alert variant="warning">
+            <p class="font-medium">{{ __('sellers.company.rejected_removed', ['company' => $lastRejection->company_name]) }}</p>
+            <p class="mt-1 whitespace-pre-line">{{ $lastRejection->reason }}</p>
+        </x-alert>
+    @endif
+
     @if ($seller?->status === 'pending')
         <x-alert variant="info">{{ __('sellers.company.pending') }}</x-alert>
     @elseif ($seller?->status === 'rejected')

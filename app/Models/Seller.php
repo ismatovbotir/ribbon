@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable(['name', 'director', 'address', 'map_url', 'country_id', 'region_id', 'city_id', 'vat_number', 'phone', 'logo_path', 'is_vat_payer', 'vat_reg_code', 'district_code', 'branches', 'payment_methods', 'warranty_info', 'status', 'approved_by', 'approved_at', 'rejected_reason', 'subscription_paid_until'])]
 class Seller extends Model
@@ -240,21 +241,54 @@ class Seller extends Model
     }
 
     /**
-     * Reject this seller with a reason, recording which admin acted and
-     * when. approved_by/approved_at are set here too, despite the name —
-     * they track "who last acted on this application and when", not
-     * literally "who approved it", so a rejection updates them just the
-     * same as an approval would.
+     * Reject this application: the company record is deleted, because the
+     * applicant may not be the company's owner and the INN has to be free
+     * for the real one. What stays is a SellerRejection line (company,
+     * applicant, reason, who refused it); the applicant keeps their account,
+     * sees the reason on the company page and gets it on Telegram.
+     *
+     * A company that already has products or buyer requests is not deleted:
+     * it only becomes `rejected`, as before.
      */
     public function reject(User $admin, string $reason): void
     {
-        $this->status = 'rejected';
-        $this->approved_by = $admin->id;
-        $this->approved_at = now();
-        $this->rejected_reason = $reason;
-        $this->save();
+        DB::transaction(function () use ($admin, $reason) {
+            SellerRejection::create([
+                'vat_number' => $this->vat_number,
+                'company_name' => $this->name,
+                'user_id' => $this->owner()?->id,
+                'rejected_by' => $admin->id,
+                'reason' => $reason,
+                'created_at' => now(),
+            ]);
 
-        $this->notifyDecision();
+            $this->status = 'rejected';
+            $this->approved_by = $admin->id;
+            $this->approved_at = now();
+            $this->rejected_reason = $reason;
+
+            if ($this->products()->exists() || DB::table('offer_request_items')->where('seller_id', $this->id)->exists()) {
+                $this->save();
+                $this->notifyDecision();
+
+                return;
+            }
+
+            // The company is about to go, so the message is stored for sending now.
+            if (Setting::current()->effectiveTelegramBotToken()) {
+                foreach ($this->telegramRecipients() as $user) {
+                    $text = __('sellers.telegram.decision_rejected', ['company' => e($this->name), 'reason' => e($reason)], $user->locale);
+                    TelegramOutboxMessage::add($user->telegramLink->chat_id, $text."\n".e(route('login')));
+                }
+            }
+
+            $logo = $this->logo_path;
+            $this->delete();
+
+            if ($logo) {
+                DB::afterCommit(fn () => Storage::disk('public')->delete($logo));
+            }
+        });
     }
 
     private function notifyDecision(): void
