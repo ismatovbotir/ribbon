@@ -5,6 +5,13 @@
 
 {{-- Every section sits on the page's central axis or fills the full width in equal columns. --}}
 <div class="flex flex-col gap-12 md:gap-20">
+    {{-- Hero banners (home_hero): right under the navbar, before the intro; one block, carousel when 2+ --}}
+    @if ($heroBanners->isNotEmpty())
+        <section aria-label="{{ __('storefront.home.hero_carousel_label') }}" class="-mb-4 md:-mb-10">
+            <x-storefront.hero-carousel :banners="$heroBanners" :locale="$locale" :default-locale="$defaultLocale" />
+        </section>
+    @endif
+
     {{--
         Intro - the page's only <h1> plus a self-contained factual
         definition of what Ribbon is, kept as plain server-rendered prose
@@ -44,13 +51,6 @@
 
     {{-- Reassurance strip (spec 20 8.3): four facts that hold for every seller; copy in lang storefront.trust.* --}}
     <x-storefront.trust-strip />
-
-    {{-- Hero banners (home_hero): one block, carousel when 2+ --}}
-    @if ($heroBanners->isNotEmpty())
-        <section aria-label="{{ __('storefront.home.hero_carousel_label') }}">
-            <x-storefront.hero-carousel :banners="$heroBanners" :locale="$locale" :default-locale="$defaultLocale" />
-        </section>
-    @endif
 
     {{-- Recently added: the same rows as catalog (max 8) --}}
     @if ($recentProducts->isNotEmpty())
