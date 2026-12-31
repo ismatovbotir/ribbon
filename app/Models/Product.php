@@ -7,15 +7,18 @@ use App\Services\SubscriptionService;
 use Illuminate\Database\Eloquent\Attributes\Boot;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use LogicException;
 
 #[Fillable([
     'erp_code',
+    'article',
     'acc_code',
     'class_code',
     'package_code',
@@ -162,6 +165,38 @@ class Product extends Model
      * @param  iterable<CategoryParameter>  $categoryParameters
      * @param  array<int, mixed>  $parameterValues
      */
+    public const ARTICLE_MAX = 60;
+
+    /**
+     * The rule for a product's article: the seller's own code for it, asked
+     * where the category requires one and never repeated inside one company.
+     *
+     * @return list<mixed>
+     */
+    public static function articleRules(?Category $category, int $sellerId, int|string|null $ignoreId = null): array
+    {
+        return [
+            $category?->requires_article ? 'required' : 'nullable', 'string', 'max:'.self::ARTICLE_MAX,
+            Rule::unique('products', 'article')->where('seller_id', $sellerId)->ignore($ignoreId),
+        ];
+    }
+
+    /**
+     * The seller's products that must have an article and have none (listed
+     * before it was asked), so the seller can be told and sent to each one.
+     *
+     * @return Collection<int, Product>
+     */
+    public static function missingArticle(Seller $seller): Collection
+    {
+        return $seller->products()
+            ->whereIn('category_id', Category::where('requires_article', true)->select('id'))
+            ->where(fn ($query) => $query->whereNull('article')->orWhere('article', ''))
+            ->orderBy('name')
+            ->limit(50)
+            ->get(['id', 'name', 'category_id', 'seller_id']);
+    }
+
     public static function composeLabel(?Brand $brand, iterable $categoryParameters, array $parameterValues, ?string $extra, string $locale): string
     {
         $fallbackLocale = config('ribbon.locales')[0];
@@ -178,7 +213,8 @@ class Product extends Model
             $raw = $parameterValues[$parameter->id] ?? null;
             $isBlank = $raw === null || $raw === '' || (is_array($raw) && $raw === []);
 
-            if ($isBlank) {
+            // A colour code says nothing in a title.
+            if ($isBlank || $parameter->isColour()) {
                 continue;
             }
 

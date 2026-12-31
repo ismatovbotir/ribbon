@@ -19,8 +19,12 @@
 
     // How this parameter is asked: set per parameter in the admin.
     $asButtons = $parameter->type === 'select_single' && $parameter->input_style === CategoryParameter::INPUT_BUTTONS;
-    $asColourList = $parameter->type === 'select_single' && ! $asButtons && $parameter->options->contains(fn ($option) => $swatchOf($option) !== null);
-    $isGroup = $parameter->type === 'select_multiple' || $asButtons || $asColourList;
+    // A yes/no choice as one tick box: ticked is the first answer, empty the second.
+    $asCheckbox = $parameter->isTickBox();
+    // The tick box setting on anything but two answers falls back to buttons.
+    $asButtons = $asButtons || ($parameter->type === 'select_single' && $parameter->input_style === CategoryParameter::INPUT_CHECKBOX && ! $asCheckbox);
+    $asColourList = $parameter->type === 'select_single' && ! $asButtons && ! $asCheckbox && $parameter->options->contains(fn ($option) => $swatchOf($option) !== null);
+    $isGroup = $parameter->type === 'select_multiple' || $asButtons || $asColourList || $asCheckbox || $parameter->isColour();
     $selectPlaceholder = \Illuminate\Support\Str::ucfirst(__('sellers.products.select_named', ['name' => mb_strtolower($label)]));
 
     $isCoreWidth = $parameter->code === CategoryParameter::CODE_RIBBON_CORE_WIDTH;
@@ -40,7 +44,7 @@
 <div @if ($dependsOn) x-show="String($wire.parameterValues[{{ $dependsOn }}] ?? '') === '{{ $parameter->show_when_option_id }}'" x-cloak @endif>
     {{-- A group of controls gets a plain heading referenced by aria-labelledby.
          Single controls get a <label for>. --}}
-    <{{ $isGroup ? 'p' : 'label' }} id="{{ $fieldId }}-label" @unless ($isGroup) for="{{ $fieldId }}" @endunless class="mb-1 block text-sm font-medium text-text-primary">
+    <{{ $isGroup ? 'p' : 'label' }} id="{{ $fieldId }}-label" @unless ($isGroup) for="{{ $fieldId }}" @endunless class="field-name mb-1 block text-sm font-medium text-text-primary">
         {{ $label }}
         @if ($parameter->is_required)
             <span class="text-danger-600">*</span>
@@ -50,7 +54,19 @@
         @endif
     </{{ $isGroup ? 'p' : 'label' }}>
 
-    @if ($parameter->type === 'text')
+    @if ($parameter->isColour())
+        {{-- The browser's colour picker; the code it gives (#RRGGBB) is what is saved. --}}
+        <div class="flex h-control items-center gap-2">
+            <input type="color" id="{{ $fieldId }}" aria-labelledby="{{ $fieldId }}-label"
+                x-bind:value="$wire.parameterValues[{{ $parameter->id }}] || '#ffffff'"
+                x-on:change="$wire.parameterValues[{{ $parameter->id }}] = $event.target.value.toUpperCase()"
+                @class(['h-9 w-12 shrink-0 cursor-pointer rounded-sm border bg-surface p-0.5', 'border-danger-500' => $errors->has($errorKey), 'border-border-input' => ! $errors->has($errorKey)])>
+            <span class="font-mono text-xs text-text-secondary" x-text="$wire.parameterValues[{{ $parameter->id }}] || ''"></span>
+            @unless ($parameter->is_required)
+                <button type="button" x-show="$wire.parameterValues[{{ $parameter->id }}]" x-cloak x-on:click="$wire.parameterValues[{{ $parameter->id }}] = null; $dispatch('change')" class="text-xs text-text-secondary underline hover:text-text-primary">{{ __('sellers.products.clear_choice') }}</button>
+            @endunless
+        </div>
+    @elseif ($parameter->type === 'text')
         <x-input id="{{ $fieldId }}" type="text" wire:model.blur="{{ $model }}" :placeholder="$textExample" :error="$errors->has($errorKey)" />
     @elseif ($parameter->type === 'number')
         <x-input id="{{ $fieldId }}" type="number" step="any" wire:model.blur="{{ $model }}" :error="$errors->has($errorKey)"
@@ -68,6 +84,16 @@
         @elseif ($parameter->min_value !== null)
             <p class="mt-1 text-xs text-text-muted">{{ __('sellers.products.min_value_hint', ['min' => $parameter->min_value + 0, 'unit' => $parameter->unit]) }}</p>
         @endif
+    @elseif ($asCheckbox)
+        @php [$yes, $no] = [$parameter->options->values()[0]->id, $parameter->options->values()[1]->id]; @endphp
+        {{-- The box itself carries the field's name; the answer beside it says what a tick means. --}}
+        <label class="flex min-h-10 items-center gap-2 text-sm text-text-primary">
+            <input type="checkbox" id="{{ $fieldId }}" aria-labelledby="{{ $fieldId }}-label"
+                x-bind:checked="String($wire.parameterValues[{{ $parameter->id }}] ?? '') === '{{ $yes }}'"
+                x-on:change="$wire.parameterValues[{{ $parameter->id }}] = $event.target.checked ? {{ $yes }} : {{ $no }}"
+                class="h-4 w-4 rounded-xs border-border-strong accent-accent-600">
+            {{ $optionLabel($parameter->options->values()[0]) }}
+        </label>
     @elseif ($asButtons)
         {{-- Real radio inputs, drawn as buttons: all answers visible, one click. --}}
         <div role="radiogroup" aria-labelledby="{{ $fieldId }}-label" class="flex flex-wrap gap-2">

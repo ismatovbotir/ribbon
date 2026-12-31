@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  * parameters and options are found by their English names; whatever is
  * missing is skipped.
  *
- * Per parameter: 'input' buttons|dropdown, 'default' option name(s) or a
+ * Per parameter: 'input' buttons|dropdown|checkbox, 'default' option name(s) or a
  * number, 'min', 'max', 'required', 'active', 'placeholder', 'swatches', 'show_when'.
  */
 class ParameterInputSeeder extends Seeder
@@ -41,29 +41,29 @@ class ParameterInputSeeder extends Seeder
             'Cutter' => ['input' => 'dropdown', 'default' => 'Optional (sold separately)'],
             'Peeler' => ['input' => 'dropdown', 'default' => 'Optional (sold separately)'],
             'Rewinder' => ['input' => 'dropdown', 'default' => 'Optional (sold separately)'],
-            'RFID' => ['input' => 'dropdown', 'default' => 'No'],
+            'RFID' => ['input' => 'checkbox', 'default' => 'No'],
         ];
 
         return [
             'Thermal transfer ribbons' => [
                 'Type' => ['input' => 'dropdown'],
-                'Ink side' => ['input' => 'buttons', 'default' => 'OUT'],
-                'Core' => ['input' => 'buttons', 'default' => '1"'],
-                'Notch' => ['input' => 'buttons', 'default' => 'No notch'],
-                'TTO' => ['input' => 'buttons', 'default' => 'No'],
+                'Ink side' => ['input' => 'dropdown', 'default' => 'OUT'],
+                'Core' => ['input' => 'dropdown', 'default' => '1"'],
+                'Notch' => ['input' => 'checkbox', 'default' => 'No notch'],
+                'TTO' => ['input' => 'checkbox', 'default' => 'No'],
                 'Colour' => ['input' => 'dropdown', 'default' => 'Black', 'swatches' => [
                     'Black' => '#1D1F22', 'White' => '#F6F6F2', 'Red' => '#C62828', 'Blue' => '#1F4FA3',
                     'Green' => '#2E7D32', 'Yellow' => '#E9C21B', 'Silver' => '#B9BDC3', 'Gold' => '#C9A227',
                 ]],
-                'Printhead type' => ['input' => 'buttons', 'default' => 'Flat head'],
+                'Printhead type' => ['input' => 'dropdown', 'default' => 'Flat head'],
                 'Application / industry' => ['active' => false],
             ],
             'TT labels' => [
                 'Gap' => ['default' => 3],
-                'Black mark' => ['input' => 'buttons', 'default' => 'No black mark'],
+                'Black mark' => ['input' => 'checkbox', 'default' => 'No black mark'],
                 'Core' => ['input' => 'dropdown'],
                 'Material' => ['input' => 'dropdown'],
-                'Adhesive' => ['input' => 'buttons', 'default' => 'Permanent'],
+                'Adhesive' => ['input' => 'dropdown', 'default' => 'Permanent'],
                 'Liner colour' => ['input' => 'dropdown', 'default' => 'White', 'swatches' => [
                     'White' => '#FFFFFF', 'Yellow' => '#F2D64B', 'Blue' => '#7FA8D9',
                 ]],

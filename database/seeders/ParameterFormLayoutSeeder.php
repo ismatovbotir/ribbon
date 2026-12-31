@@ -24,8 +24,8 @@ class ParameterFormLayoutSeeder extends Seeder
             'compat' => ['Printhead type', 'Application / industry'],
         ],
         'TT labels' => [
-            'main' => ['Material', 'Adhesive', 'Liner colour', 'Print', 'RFID'],
-            'size' => ['Width', 'Height', 'Gap', 'Labels across', 'Gap between labels in a row', 'Black mark'],
+            'main' => ['Material', 'Label colour', 'Adhesive', 'Liner colour', 'Print', 'RFID'],
+            'size' => ['Width', 'Height', 'Gap', 'Labels across', 'Gap between labels in a row', 'Black mark', 'Shape'],
             'roll' => ['Labels per roll', 'Core', 'Roll outer diameter'],
             'compat' => ['Recommended ribbon type'],
         ],

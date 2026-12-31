@@ -94,7 +94,7 @@
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.edit.section_specifications') }}</h2>
             </div>
             <form wire:submit="saveSpecifications" class="p-5">
-                <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div @class(['mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2', 'lg:grid-cols-3' => $product->category->requires_article])>
                 <div>
                     <p class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.edit.category_label') }}</p>
                     <p class="flex h-9 items-center rounded-sm border border-border bg-surface-sunken px-3 text-base text-text-secondary">
@@ -116,6 +116,19 @@
                         <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
                     @enderror
                 </div>
+
+                @if ($product->category->requires_article)
+                    <div>
+                        <label for="field-article" class="mb-1 block text-sm font-medium text-text-primary">
+                            {{ __('sellers.products.article.label') }} <span class="text-danger-600">*</span>
+                        </label>
+                        <x-input id="field-article" type="text" maxlength="60" wire:model.blur="article" class="font-mono" :error="$errors->has('article')" aria-describedby="field-article-hint" />
+                        <p id="field-article-hint" class="mt-1 text-xs text-text-muted">{{ __('sellers.products.article.hint') }}</p>
+                        @error('article')
+                            <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                @endif
 
                 </div>
 
@@ -151,6 +164,15 @@
                     @endif
                 </p>
 
+                @if ($this->rollLocked && ! isset($this->pricesByUnit['roll']))
+                    <div class="mb-4">
+                        <x-alert variant="warning">
+                            {{ __('sellers.products.roll_missing.one') }}
+                            <button type="button" wire:click="startEnable('roll')" class="ml-1 font-medium underline">{{ __('sellers.products.roll_missing.add') }}</button>
+                        </x-alert>
+                    </div>
+                @endif
+
                 {{-- One row per unit: pcs always, pack and box when the seller adds them. --}}
                 <div class="overflow-x-auto rounded-sm border border-border">
                     <table class="w-full min-w-[40rem] text-sm">
@@ -176,6 +198,9 @@
                                         <td class="px-4 py-3">
                                             @if ($unit === 'pcs')
                                                 <span class="font-mono text-text-secondary">1</span>
+                                            @elseif ($unit === 'roll' && $this->rollLocked)
+                                                <span class="font-mono text-text-secondary">{{ number_format($row->qty_in_pcs, 0, '', ' ') }}</span>
+                                                <p class="mt-1 text-xs text-text-muted">{{ __('sellers.products.create.roll_fixed') }}</p>
                                             @else
                                                 <x-input id="qty-{{ $unit }}" type="number" min="1" step="1" wire:model.blur="priceForm.{{ $unit }}.qty_in_pcs" class="h-9 w-24 text-right" :error="$errors->has('priceForm.'.$unit.'.qty_in_pcs')" aria-label="{{ __('sellers.products.edit.pricing.col_qty') }}: {{ $unitName }}" />
                                                 @error('priceForm.'.$unit.'.qty_in_pcs')
@@ -202,7 +227,7 @@
                                             @endif
                                         </td>
                                         <td class="px-4 py-3 text-right">
-                                            @if ($unit !== 'pcs')
+                                            @if ($unit !== 'pcs' && ! ($unit === 'roll' && $this->rollLocked))
                                                 @if ($row->is_vitrin)
                                                     <span class="cursor-not-allowed text-text-disabled" title="{{ __('sellers.products.edit.pricing.remove_disabled_caption') }}">{{ __('sellers.products.edit.pricing.remove') }}</span>
                                                 @else

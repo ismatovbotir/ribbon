@@ -3,6 +3,7 @@
 namespace App\Livewire\Storefront\Products;
 
 use App\Models\Category;
+use App\Models\CategoryParameter;
 use App\Models\Product;
 use App\Models\SellerContactEvent;
 use App\Services\OfferSelectionService;
@@ -305,6 +306,8 @@ class Show extends Component
                 return [
                     'label' => $parameter->name[$locale] ?? ($parameter->name[$defaultLocale] ?? ''),
                     'value' => $displayValue,
+                    // A picked colour is shown with its swatch; only a well-formed code is used.
+                    'swatch' => $parameter->isColour() && preg_match(CategoryParameter::COLOUR_PATTERN, $displayValue) ? $displayValue : null,
                 ];
             })
             ->filter(fn (array $row) => $row['value'] !== '')

@@ -62,8 +62,13 @@ class LabelPictureTest extends TestCase
         foreach ($values as $code => $value) {
             $parameter = CategoryParameter::where('category_id', $category->id)->where('code', $code)->firstOrFail();
             // A number field given as text ("2" labels across) is still a number.
-            $asOption = is_string($value) && $parameter->type !== 'number';
-            $row = ProductParameterValue::create(['product_id' => $product->id, 'category_parameter_id' => $parameter->id, 'value_number' => $asOption ? null : $value]);
+            $asOption = is_string($value) && ! in_array($parameter->type, ['number', 'text'], true);
+            $row = ProductParameterValue::create([
+                'product_id' => $product->id, 'category_parameter_id' => $parameter->id,
+                'value_number' => $asOption || $parameter->type === 'text' ? null : $value,
+                // A picked colour is stored as its code.
+                'value_text' => $parameter->type === 'text' ? $value : null,
+            ]);
 
             if ($asOption) {
                 $row->options()->create(['category_parameter_option_id' => $parameter->options()->where('value->en', $value)->firstOrFail()->id]);
@@ -103,7 +108,7 @@ class LabelPictureTest extends TestCase
     {
         $picture = ProductPicture::for($this->product('Textile labels', [
             CategoryParameter::CODE_TEXTILE_WIDTH => 25, CategoryParameter::CODE_TEXTILE_LENGTH => 200,
-            CategoryParameter::CODE_TEXTILE_CORE => '40 mm', CategoryParameter::CODE_TEXTILE_COLOUR => 'Black',
+            CategoryParameter::CODE_TEXTILE_CORE => '40 mm', CategoryParameter::CODE_TEXTILE_COLOUR => '#26282B',
         ]));
 
         $this->assertStringContainsString('25 mm × 200 m', $picture->thumb());
@@ -174,6 +179,16 @@ class LabelPictureTest extends TestCase
         $svg = ProductPicture::for($product->load(['images', 'parameterValues.categoryParameter', 'parameterValues.options.categoryParameterOption']))->detail('L');
 
         // (90 - 2 gaps of 3) / 3 = 28 mm each, three in a row.
+        // Six across is drawn as six, not cut to four.
+        $six = ProductPicture::for($this->product('TT labels', ['label_width' => 100, 'label_height' => 25, 'label_across' => 6])->load(['images', 'parameterValues.categoryParameter', 'parameterValues.options.categoryParameterOption']))->detail('L');
+        $this->assertSame(0, substr_count($six, 'data-label') % 6);
+        $this->assertNotSame(0, substr_count($six, 'data-label') % 4);
+
+        // Rectangular unless the product says round.
+        $this->assertStringNotContainsString('data-round', $six);
+        $round = ProductPicture::for($this->product('TT labels', ['label_width' => 50, 'label_height' => 50, 'label_shape' => 'Round'])->load(['images', 'parameterValues.categoryParameter', 'parameterValues.options.categoryParameterOption']))->detail('L');
+        $this->assertStringContainsString('data-round', $round);
+
         // Wound face out: the roll itself shows its labels, three in each row.
         $this->assertSame(0, substr_count($svg, 'data-label') % 3);
         $this->assertGreaterThan(0, substr_count($svg, 'data-label'));

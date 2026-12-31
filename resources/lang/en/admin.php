@@ -672,6 +672,8 @@ return [
     'ui.param_group_hint' => "Fields of one group are shown together under its title.",
     'ui.param_form_order' => "Position in the seller form",
     'ui.param_form_order_hint' => "Order inside the form only. The product title and filters keep their own order.",
+    'ui.param_input_checkbox' => "Tick box (yes / no, two answers)",
+    'ui.param_input_colour' => "Colour picker (text field)",
     'ui.seller_rejected' => "Application rejected and deleted.",
     'ui.seller_subtotal' => 'Seller subtotal',
     'ui.sellers' => 'Sellers',

@@ -12,6 +12,7 @@ use App\Models\Seller;
 use App\Rules\CoreWidthFitsRibbon;
 use App\Services\SubscriptionService;
 use App\Support\LabelPicture;
+use App\Support\LabelRoll;
 use App\Support\ProductPicture;
 use App\Support\RibbonPicture;
 use Illuminate\Support\Facades\Auth;
@@ -36,7 +37,50 @@ class Create extends Component
     /** @return list<string> pack and box, plus roll where the category sells in rolls */
     private function extraUnits(): array
     {
-        return $this->selectedCategory?->extraUnits() ?? ['pack', 'box'];
+        $units = $this->selectedCategory?->extraUnits() ?? ['pack', 'box'];
+
+        // A label's roll is made by the system (see rollQty()): the seller can't add a second one.
+        return array_values(array_diff($units, LabelRoll::appliesTo($this->selectedCategory) ? ['roll'] : []));
+    }
+
+    /**
+     * A label's roll unit: the pieces one roll holds, from the specifications
+     * step. The row is shown on the price step and can't be removed; null for
+     * categories without it.
+     */
+    /**
+     * Checked as soon as the seller leaves the field: an article already on
+     * one of the company's products is refused at once, naming that product.
+     */
+    public function updatedArticle(): void
+    {
+        $this->authorizeSeller();
+        $this->resetErrorBag('article');
+
+        $taken = filled($this->article)
+            ? Product::where('seller_id', $this->seller()->id)->where('article', trim($this->article))->first(['id', 'name'])
+            : null;
+
+        if ($taken) {
+            $this->addError('article', __('sellers.products.article.taken', ['name' => $taken->name]));
+
+            return;
+        }
+
+        $this->validateOnly('article', ['article' => Product::articleRules($this->selectedCategory, $this->seller()->id)], attributes: ['article' => __('sellers.products.article.label')]);
+    }
+
+    /** Units the seller may add by hand on the price step. */
+    #[Computed]
+    public function addableUnits(): array
+    {
+        return $this->extraUnits();
+    }
+
+    #[Computed]
+    public function rollQty(): ?int
+    {
+        return LabelRoll::qty($this->selectedCategory, $this->parameterValues);
     }
 
     /**
@@ -58,6 +102,9 @@ class Create extends Component
 
     public int $brandId = 1;
 
+    /** The seller's own article; required for ribbons and labels, unique inside the company. */
+    public ?string $article = null;
+
     /**
      * The only seller-editable piece of `name` — appended to the end of the
      * auto-composed name (see Product::composeLabel()). Everything else
@@ -67,6 +114,9 @@ class Create extends Component
 
     /** Required pcs price in UZS. Pack and box prices are added on the edit page. */
     public ?string $pcsPrice = null;
+
+    /** Price of a label's roll; empty means pcs price × pieces in the roll. */
+    public ?string $rollPrice = null;
 
     /**
      * Extra units added on the price step, one row each: pack and/or box,
@@ -370,7 +420,7 @@ class Create extends Component
             $requiredRule = $parameter->is_required ? 'required' : 'nullable';
 
             $rules[$key] = match ($parameter->type) {
-                'text' => [$requiredRule, 'string', 'max:255'],
+                'text' => $parameter->isColour() ? [$requiredRule, 'string', 'regex:'.CategoryParameter::COLOUR_PATTERN] : [$requiredRule, 'string', 'max:255'],
                 'number' => array_values(array_filter([$requiredRule, 'numeric', 'min:'.$parameter->minimum(), $parameter->max_value !== null ? 'max:'.($parameter->max_value + 0) : null])),
                 'select_single' => [
                     $requiredRule,
@@ -418,16 +468,18 @@ class Create extends Component
                 ],
                 // Only a brand offered in the chosen category.
                 'brandId' => ['required', Rule::in(Brand::forCategory($this->categoryId ?: null, null, $this->ownBrandId())->modelKeys())],
+                'article' => Product::articleRules($this->selectedCategory, $this->seller()->id),
                 ...($this->selectedCategory ? $this->parameterRules($this->selectedCategory) : []),
             ],
             2 => [
                 'pcsPrice' => ['required', 'numeric', 'min:0.01'],
+                'rollPrice' => ['nullable', 'numeric', 'min:0.01'],
                 'unitRows' => ['array', 'max:'.count($this->extraUnits())],
                 'unitRows.*.unit' => ['required', Rule::in($this->extraUnits()), 'distinct'],
                 'unitRows.*.qty' => ['required', 'integer', 'min:2', 'max:1000000'],
                 'unitRows.*.price' => ['nullable', 'numeric', 'min:0.01'],
                 'moqPcs' => ['required', 'integer', 'min:1', 'max:1000000'],
-                'moqUnit' => ['required', Rule::in(['pcs', ...array_column($this->unitRows, 'unit')])],
+                'moqUnit' => ['required', Rule::in(['pcs', ...($this->rollQty ? ['roll'] : []), ...array_column($this->unitRows, 'unit')])],
             ],
             4 => ['nameExtra' => ['nullable', 'string', 'max:255']],
             default => [],
@@ -441,7 +493,7 @@ class Create extends Component
         $this->step = max(1, min(self::STEPS, $this->step));
 
         if ($rules = $this->stepRules($this->step)) {
-            $this->validate($rules);
+            $this->validate($rules, attributes: ['article' => __('sellers.products.article.label')]);
         }
 
         $this->step = min(self::STEPS, $this->step + 1);
@@ -492,7 +544,7 @@ class Create extends Component
             }
 
             try {
-                $this->validate($rules);
+                $this->validate($rules, attributes: ['article' => __('sellers.products.article.label')]);
             } catch (ValidationException $e) {
                 $this->step = $step;
 
@@ -518,10 +570,11 @@ class Create extends Component
                 'seller_id' => $seller->id,
                 'category_id' => $category->id,
                 'brand_id' => $this->brandId,
+                'article' => trim((string) $this->article) ?: null,
                 'name' => $composed['name'],
                 'name_extra' => $this->nameExtra,
                 'slug' => $composed['slug'],
-                'moq_pcs' => (int) $this->moqPcs * max(1, (int) (collect($this->unitRows)->firstWhere('unit', $this->moqUnit)['qty'] ?? 1)),
+                'moq_pcs' => (int) $this->moqPcs * max(1, (int) ($this->moqUnit === 'roll' && $this->rollQty ? $this->rollQty : (collect($this->unitRows)->firstWhere('unit', $this->moqUnit)['qty'] ?? 1))),
                 'moq_unit' => $this->moqUnit,
             ]);
 
@@ -529,7 +582,14 @@ class Create extends Component
 
             // The units the seller added on the price step. A price left
             // empty is the suggested one: pcs price × pcs in the unit.
-            foreach ($this->unitRows as $row) {
+            $unitRows = $this->unitRows;
+
+            // A label's roll: its quantity comes from the specifications, never from the client.
+            if ($this->rollQty) {
+                $unitRows = [['unit' => 'roll', 'qty' => $this->rollQty, 'price' => $this->rollPrice], ...$unitRows];
+            }
+
+            foreach ($unitRows as $row) {
                 $product->prices()->create([
                     'unit' => $row['unit'],
                     'qty_in_pcs' => (int) $row['qty'],

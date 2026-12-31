@@ -672,6 +672,8 @@ return [
     'ui.param_group_hint' => "Bir guruh maydonlari sarlavha ostida birga ko'rsatiladi.",
     'ui.param_form_order' => "Sotuvchi formasidagi o'rni",
     'ui.param_form_order_hint' => "Faqat formadagi tartib. Mahsulot nomi va filtrlar o'z tartibini saqlaydi.",
+    'ui.param_input_checkbox' => "Belgi (ha / yo'q, ikki javob)",
+    'ui.param_input_colour' => "Rang tanlash (matn maydoni)",
     'ui.seller_rejected' => "Ariza rad etildi va o'chirildi.",
     'ui.seller_subtotal' => 'Sotuvchi boʻyicha jami',
     'ui.sellers' => 'Sotuvchilar',

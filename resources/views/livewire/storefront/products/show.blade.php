@@ -25,6 +25,9 @@
     if ($brandName) {
         $datasheet->push(['label' => __('storefront.product_detail.brand_label'), 'value' => $brandName]);
     }
+    if (filled($product->article)) {
+        $datasheet->push(['label' => __('storefront.product_detail.article_label'), 'value' => $product->article, 'copy' => true]);
+    }
     $datasheet = $datasheet->concat($specRows);
 
     // Plain-language summary (GEO): 2-3 self-contained sentences an answer
@@ -306,6 +309,9 @@
                                 <tr class="border-b border-border last:border-b-0">
                                     <th scope="row" class="w-2/5 border-r border-border bg-surface-band px-3 py-3 text-left align-top text-sm font-normal text-text-secondary md:w-1/3 md:px-4">{{ $row['label'] }}</th>
                                     <td class="px-3 py-3 font-mono text-sm break-words text-text-primary tabular-nums md:px-4">
+                                        @if (! empty($row['swatch']))
+                                            <span aria-hidden="true" class="mr-1 inline-block size-3.5 rounded-full border border-border-strong align-middle" style="background-color: {{ $row['swatch'] }}"></span>
+                                        @endif
                                         {{ $row['value'] }}
                                         @if (! empty($row['copy']))
                                             {{-- Part-number copy (spec 20 8.5): only rows flagged `copy`; hidden when the Clipboard API is unavailable. --}}

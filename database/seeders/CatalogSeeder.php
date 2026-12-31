@@ -57,6 +57,11 @@ class CatalogSeeder extends Seeder
         // After the categories exist: the brand list and its matches.
         BrandCategorySeeder::apply();
         SellerBrandCategorySeeder::apply();
+        ArticleCategorySeeder::apply();
+        LabelShapeSeeder::apply();
+        LabelColourSeeder::apply();
+        TextileColourPickerSeeder::apply();
+        RibbonFormSeeder::apply();
         ParameterFormLayoutSeeder::apply();
 
         $this->command?->info('Catalog structure seeded: '.count($this->catalog()).' categories.');

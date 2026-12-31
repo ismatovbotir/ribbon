@@ -56,7 +56,8 @@
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.create.section_specifications') }}</h2>
             </div>
-            <div class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
+            {{-- Category, brand and, where the category asks for it, the article: one line. --}}
+            <div @class(['grid grid-cols-1 gap-4 p-5 sm:grid-cols-2', 'lg:grid-cols-3' => $this->selectedCategory?->requires_article])>
                 <div>
                     @if ($categoryFixed)
                         {{-- Opened from a category's own Add button: category is fixed, only its fields show. --}}
@@ -95,6 +96,19 @@
                         <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
                     @enderror
                 </div>
+
+                @if ($this->selectedCategory?->requires_article)
+                    <div>
+                        <label for="field-article" class="mb-1 block text-sm font-medium text-text-primary">
+                            {{ __('sellers.products.article.label') }} <span class="text-danger-600">*</span>
+                        </label>
+                        <x-input id="field-article" type="text" maxlength="60" wire:model.blur="article" class="font-mono" :error="$errors->has('article')" aria-describedby="field-article-hint" />
+                        <p id="field-article-hint" class="mt-1 text-xs text-text-muted">{{ __('sellers.products.article.hint') }}</p>
+                        @error('article')
+                            <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                @endif
 
             </div>
             {{-- The category's own fields, in titled groups --}}
@@ -140,11 +154,27 @@
                                 <td class="px-4 py-3"></td>
                             </tr>
 
+                            {{-- A label's roll: made by the system from the specifications; it can't be removed. --}}
+                            @if ($this->rollQty)
+                                <tr wire:key="unit-row-roll-fixed" class="align-top">
+                                    <th scope="row" class="px-4 py-3 text-left text-base font-semibold text-text-primary">{{ __('sellers.products.unit.roll') }}</th>
+                                    <td class="px-4 py-3 font-mono text-text-secondary">{{ number_format($this->rollQty, 0, '', ' ') }}</td>
+                                    <td class="px-4 py-3">
+                                        <x-input id="roll-price" type="number" min="0.01" step="0.01" wire:model="rollPrice" class="h-9 w-40 text-right" :error="$errors->has('rollPrice')" aria-label="{{ __('sellers.products.create.roll_price_label') }}"
+                                            x-bind:placeholder="Number($wire.pcsPrice) > 0 ? Math.round({{ $this->rollQty }} * Number($wire.pcsPrice) * 100) / 100 : ''" />
+                                        @error('rollPrice')
+                                            <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                                        @enderror
+                                    </td>
+                                    <td class="px-4 py-3 text-xs text-text-muted">{{ __('sellers.products.create.roll_fixed') }}</td>
+                                </tr>
+                            @endif
+
                             @foreach ($unitRows as $index => $unitRow)
                                 <tr wire:key="unit-row-{{ $index }}-{{ $unitRow['unit'] }}" class="align-top">
                                     <td class="px-4 py-3">
                                         <x-select id="unit-row-{{ $index }}-unit" wire:model.live="unitRows.{{ $index }}.unit" class="h-9 w-32" :error="$errors->has('unitRows.'.$index.'.unit')" aria-label="{{ __('sellers.products.edit.pricing.col_unit') }}">
-                                            @foreach ($this->selectedCategory?->extraUnits() ?? ['pack', 'box'] as $extraUnit)
+                                            @foreach ($this->addableUnits as $extraUnit)
                                                 <option value="{{ $extraUnit }}" @disabled($extraUnit !== $unitRow['unit'] && in_array($extraUnit, array_column($unitRows, 'unit'), true))>{{ __('sellers.products.unit.'.$extraUnit) }}</option>
                                             @endforeach
                                         </x-select>
@@ -174,7 +204,7 @@
                     </table>
                 </div>
 
-                @if (count($unitRows) < 2)
+                @if (count($unitRows) < count($this->addableUnits))
                     <button type="button" wire:click="addUnitRow" class="mt-3 min-h-9 text-sm font-medium text-accent-700 hover:underline">+ {{ __('sellers.products.create.unit_add') }}</button>
                 @endif
                 <p class="mt-2 text-xs text-text-muted">{{ __('sellers.products.create.unit_caption') }}</p>
@@ -186,6 +216,9 @@
                         {{-- Only the units this product has: pcs and the rows added above. --}}
                         <x-select id="moq-unit" wire:model="moqUnit" class="w-32" aria-label="{{ __('sellers.products.moq_unit_label') }}" :error="$errors->has('moqUnit')">
                             <option value="pcs">{{ $this->selectedCategory?->pcsUnitName() ?? __('sellers.products.unit.pcs') }}</option>
+                            @if ($this->rollQty)
+                                <option value="roll">{{ __('sellers.products.unit.roll') }}</option>
+                            @endif
                             @foreach ($unitRows as $unitRow)
                                 <option value="{{ $unitRow['unit'] }}">{{ __('sellers.products.unit.'.$unitRow['unit']) }}</option>
                             @endforeach

@@ -248,6 +248,8 @@
                             <x-select id="paramInputStyle" wire:model="paramInputStyle">
                                 <option value="dropdown">{{ __('admin.ui.param_input_dropdown') }}</option>
                                 <option value="buttons">{{ __('admin.ui.param_input_buttons') }}</option>
+                                <option value="checkbox">{{ __('admin.ui.param_input_checkbox') }}</option>
+                                <option value="color">{{ __('admin.ui.param_input_colour') }}</option>
                             </x-select>
                         </x-field>
                     </div>

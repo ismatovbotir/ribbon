@@ -36,6 +36,7 @@ class Category extends Model
             'pcs_is_roll' => 'boolean',
             // Sellers may sell here under their own brand: see Seller::ownBrand().
             'allows_seller_brand' => 'boolean',
+            'requires_article' => 'boolean',
             'sort_order' => 'integer',
             'guide_article_id' => 'integer',
         ];
@@ -162,15 +163,17 @@ class Category extends Model
      * CategoryParameter::GROUPS order), then by position in the form.
      * `sort_order` is not used for this: it orders the product title.
      *
-     * @return Collection<string, Collection<int, CategoryParameter>> group code => fields
+     * @return \Illuminate\Support\Collection<string, \Illuminate\Support\Collection<int, CategoryParameter>> group code => fields
      */
-    public function formGroups(): Collection
+    public function formGroups(): \Illuminate\Support\Collection
     {
         $rank = array_flip(CategoryParameter::GROUPS);
         $group = fn (CategoryParameter $parameter): string => isset($rank[$parameter->group_code]) ? $parameter->group_code : 'extra';
 
         return $this->parameters
             ->sortBy(fn (CategoryParameter $parameter) => [$rank[$group($parameter)], $parameter->form_order ?? 10000, $parameter->sort_order, $parameter->id])
+            // A plain collection: the keys are group codes, not model keys.
+            ->toBase()
             ->groupBy($group);
     }
 

@@ -12,6 +12,7 @@ use App\Models\ProductPrice;
 use App\Models\Seller;
 use App\Rules\CoreWidthFitsRibbon;
 use App\Support\LabelPicture;
+use App\Support\LabelRoll;
 use App\Support\ProductPicture;
 use App\Support\RibbonPicture;
 use Illuminate\Support\Collection;
@@ -40,6 +41,9 @@ class Edit extends Component
 
     // ---- Category & Details ----
     public int $brandId = 1;
+
+    /** The seller's own article; required for ribbons and labels, unique inside the company. */
+    public ?string $article = null;
 
     /**
      * The only seller-editable piece of `name` — appended to the end of the
@@ -126,6 +130,7 @@ class Edit extends Component
         $this->brandId = $product->brand_id;
         $this->nameExtra = $product->name_extra;
         $this->erpCode = $product->erp_code;
+        $this->article = $product->article;
         $this->accCode = $product->acc_code;
         $this->classCode = $product->class_code;
         $this->packageCode = $product->package_code;
@@ -188,6 +193,35 @@ class Edit extends Component
      * from the in-progress brand/category-parameter/extra form state — see
      * Product::composeLabel() for the exact composition rule.
      */
+    /**
+     * Checked as soon as the seller leaves the field: an article already on
+     * one of the company's products is refused at once, naming that product.
+     */
+    public function updatedArticle(): void
+    {
+        $this->authorizeOwnProduct($this->product);
+        $this->resetErrorBag('article');
+
+        $taken = filled($this->article)
+            ? Product::where('seller_id', $this->product->seller_id)->where('article', trim($this->article))->whereKeyNot($this->product->id)->first(['id', 'name'])
+            : null;
+
+        if ($taken) {
+            $this->addError('article', __('sellers.products.article.taken', ['name' => $taken->name]));
+
+            return;
+        }
+
+        $this->validateOnly('article', ['article' => Product::articleRules($this->product->category, $this->product->seller_id, $this->product->id)], attributes: ['article' => __('sellers.products.article.label')]);
+    }
+
+    /** A label's roll unit is made by the system: its quantity can't be typed and it can't be removed. */
+    #[Computed]
+    public function rollLocked(): bool
+    {
+        return LabelRoll::qtyOf($this->product) !== null;
+    }
+
     /** The drawing of a ribbon or label, from the form as it stands. Null for a product with photos. */
     #[Computed]
     public function picturePreview(): RibbonPicture|LabelPicture|null
@@ -338,7 +372,7 @@ class Edit extends Component
             $requiredRule = $parameter->is_required ? 'required' : 'nullable';
 
             $rules[$key] = match ($parameter->type) {
-                'text' => [$requiredRule, 'string', 'max:255'],
+                'text' => $parameter->isColour() ? [$requiredRule, 'string', 'regex:'.CategoryParameter::COLOUR_PATTERN] : [$requiredRule, 'string', 'max:255'],
                 'number' => array_values(array_filter([$requiredRule, 'numeric', 'min:'.$parameter->minimum(), $parameter->max_value !== null ? 'max:'.($parameter->max_value + 0) : null])),
                 'select_single' => [
                     $requiredRule,
@@ -366,10 +400,14 @@ class Edit extends Component
     {
         $this->authorizeOwnProduct($this->product);
 
-        $this->validate(['brandId' => $this->brandRule(), ...$this->parameterRules()]);
+        $this->validate([
+            'brandId' => $this->brandRule(),
+            'article' => Product::articleRules($this->product->category, $this->product->seller_id, $this->product->id),
+            ...$this->parameterRules(),
+        ], attributes: ['article' => __('sellers.products.article.label')]);
 
         DB::transaction(function () {
-            $this->product->update(['brand_id' => $this->brandId]);
+            $this->product->update(['brand_id' => $this->brandId, 'article' => trim((string) $this->article) ?: null]);
 
             foreach ($this->product->category->parameters as $parameter) {
                 $this->persistParameterValue($parameter);
@@ -389,6 +427,11 @@ class Edit extends Component
             'name' => $composed['name'],
             'slug' => $composed['slug'],
         ]);
+
+        // A label's roll follows "Labels per roll" and the labels in a row.
+        LabelRoll::sync($this->product);
+        $this->fillPriceForm();
+        unset($this->rollLocked);
 
         session()->flash('status', __('sellers.products.edit.specifications_saved'));
     }
@@ -474,6 +517,13 @@ class Edit extends Component
             return;
         }
 
+        // A label's roll holds what the specifications say: its quantity is not typed.
+        if ($unit === 'roll' && $field === 'qty_in_pcs' && $this->rollLocked) {
+            $this->priceForm['roll']['qty_in_pcs'] = $row->qty_in_pcs;
+
+            return;
+        }
+
         $key = "priceForm.{$unit}.{$field}";
 
         $this->validate([
@@ -517,6 +567,14 @@ class Edit extends Component
             return;
         }
 
+        // A label's roll needs no typing: the system makes it from the specifications.
+        if ($unit === 'roll' && $this->rollLocked) {
+            LabelRoll::sync($this->product);
+            $this->fillPriceForm();
+
+            return;
+        }
+
         $this->addingUnit[$unit] = true;
         $this->newRowForm[$unit] = ['qty_in_pcs' => null, 'price' => null];
         $this->resetErrorBag();
@@ -540,7 +598,7 @@ class Edit extends Component
     {
         $this->authorizeOwnProduct($this->product);
 
-        if (! in_array($unit, $this->product->category->extraUnits(), true)) {
+        if (! in_array($unit, $this->product->category->extraUnits(), true) || ($unit === 'roll' && $this->rollLocked)) {
             return;
         }
 
@@ -585,7 +643,7 @@ class Edit extends Component
         // undeletability is structural, see .claude/docs/design/07). A vitrin row
         // is UI-guarded here too, even though the model now auto-reassigns
         // is_vitrin to pcs on delete as a belt-and-braces backstop.
-        if (! $row || $unit === 'pcs' || $row->is_vitrin) {
+        if (! $row || $unit === 'pcs' || $row->is_vitrin || ($unit === 'roll' && $this->rollLocked)) {
             return;
         }
 
@@ -605,7 +663,7 @@ class Edit extends Component
     {
         $this->authorizeOwnProduct($this->product);
 
-        if (! $this->removingUnit) {
+        if (! $this->removingUnit || ($this->removingUnit === 'roll' && $this->rollLocked)) {
             return;
         }
 

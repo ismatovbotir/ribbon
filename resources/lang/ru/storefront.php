@@ -75,6 +75,7 @@ return [
     'catalog.intro_sellers' => "Проверенных продавцов в этой категории: :count.",
     'catalog.intro_brands' => "Бренды: :brands.",
     'catalog.intro_order' => "Онлайн-оплаты нет: отправьте запрос коммерческого предложения, и продавец ответит вам напрямую.",
+    'product_detail.article_label' => "Артикул",
     'catalog.intro_specs' => 'Товары в этой категории можно фильтровать по: :specs.',
     'catalog.breadcrumb_home' => 'Главная',
     'catalog.results_count' => ':count результатов',

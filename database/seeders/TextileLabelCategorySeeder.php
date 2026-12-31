@@ -55,13 +55,13 @@ class TextileLabelCategorySeeder extends Seeder
                 'swatches' => ['White' => '#FFFFFF', 'Black' => '#1D1F22', 'Cream' => '#F3E9D2'], 'options' => [
                     ['White', 'Белый', 'Oq'], ['Black', 'Чёрный', 'Qora'], ['Cream', 'Кремовый', 'Krem'], ['Other', 'Другой', 'Boshqa'],
                 ]],
-            ['name' => ['Edge', 'Край', 'Chet'], 'type' => 'select_single', 'required' => false, 'filterable' => true, 'input' => 'buttons', 'options' => [
+            ['name' => ['Edge', 'Край', 'Chet'], 'type' => 'select_single', 'required' => false, 'filterable' => true, 'input' => 'dropdown', 'options' => [
                 ['Slit edge', 'Резаный край', 'Kesilgan chet'], ['Woven edge', 'Тканый край', "To'qilgan chet"],
             ]],
-            ['name' => ['Printable sides', 'Печать на сторонах', 'Bosiladigan tomonlar'], 'type' => 'select_single', 'required' => false, 'filterable' => true, 'input' => 'buttons', 'options' => [
+            ['name' => ['Printable sides', 'Печать на сторонах', 'Bosiladigan tomonlar'], 'type' => 'select_single', 'required' => false, 'filterable' => true, 'input' => 'dropdown', 'options' => [
                 ['One side', 'Одна сторона', 'Bir tomon'], ['Both sides', 'Обе стороны', 'Ikki tomon'],
             ]],
-            ['name' => ['Wash resistance', 'Стойкость к стирке', 'Yuvishga chidamlilik'], 'type' => 'select_single', 'required' => false, 'filterable' => true, 'input' => 'buttons', 'options' => [
+            ['name' => ['Wash resistance', 'Стойкость к стирке', 'Yuvishga chidamlilik'], 'type' => 'select_single', 'required' => false, 'filterable' => true, 'input' => 'dropdown', 'options' => [
                 ['Washable', 'Стирка', 'Yuviladigan'], ['Dry-clean resistant', 'Химчистка', 'Kimyoviy tozalashga chidamli'], ['Not washable', 'Не для стирки', 'Yuvilmaydigan'],
             ]],
             ['name' => ['Recommended ribbon type', 'Рекомендуемый тип риббона', 'Tavsiya etilgan ribbon turi'], 'type' => 'select_multiple', 'required' => false, 'filterable' => true, 'options' => [

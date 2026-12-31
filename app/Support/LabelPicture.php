@@ -91,6 +91,11 @@ class LabelPicture
                 ? ((string) ($number + 0)).($parameter->unit ? ' '.$parameter->unit : '')
                 : (string) ($option?->value[$locale] ?? $option?->value[$fallback] ?? '');
 
+            // A picked colour: only a well-formed code ever reaches the drawing.
+            if ($parameter->isColour() && preg_match(CategoryParameter::COLOUR_PATTERN, (string) $value->value_text)) {
+                $text = (string) $value->value_text;
+            }
+
             if ($text === '') {
                 continue;
             }
@@ -180,7 +185,10 @@ class LabelPicture
             ? [CategoryParameter::CODE_TEXTILE_LENGTH, CategoryParameter::CODE_TEXTILE_MATERIAL, CategoryParameter::CODE_TEXTILE_COLOUR]
             : [CategoryParameter::CODE_LABEL_PER_ROLL, CategoryParameter::CODE_LABEL_MATERIAL, CategoryParameter::CODE_LABEL_BLACK_MARK];
 
-        foreach (array_values(array_filter(array_map(fn (string $code) => $this->spec($code), $facts))) as $i => $spec) {
+        // A colour code is shown by the drawing itself, not written out.
+        $facts = array_filter(array_map(fn (string $code) => $this->spec($code), $facts), fn (?array $spec) => $spec && ! preg_match(CategoryParameter::COLOUR_PATTERN, $spec['text']));
+
+        foreach (array_values($facts) as $i => $spec) {
             $svg .= $text(16, 28 + $i * 18, $i === 0 ? $spec['label'].' '.$spec['text'] : $spec['text'], 'start', $i === 0 ? 13 : 12);
         }
 
@@ -284,14 +292,17 @@ class LabelPicture
         [$r, $rCore, $rHole] = [$outer / 2, $coreOuter / 2, $coreInner / 2];
         $k = 0.38;                                     // end face seen at an angle: ellipse rx = r × k
         [$fill, $stroke] = $this->colour();
-        $dark = $this->textile && in_array($fill, ['#26282B', '#1F4FA3', '#2E7D32', '#C62828'], true);
+        // A dark tape gets light lines on it.
+        [$red, $green, $blue] = array_map('hexdec', str_split(substr($fill, 1), 2));
+        $dark = $this->textile && (0.299 * $red + 0.587 * $green + 0.114 * $blue) < 110;
 
         // Millimetres: the roll's far (left) end starts at x = r × k, its top is y = 0.
         [$left, $axis] = [$r * $k, $r];
         $right = $left + $width;
         // The strip leaves the front of the roll and hangs below it: about two labels' worth.
         $pitch = $labelHeight + $gap;
-        $hang = $this->textile ? $r * 0.9 : 0.0;
+        // The roll alone is drawn, for textile tape too (owner, 2026-12-31): nothing hangs from it.
+        $hang = 0.0;
         [$stripTop, $stripBottom] = [$axis + $r * 0.35, 2 * $r + $hang];
         $totalWidth = $right + $r * $k;
         $scale = min(($box[2] - $box[0]) / $totalWidth, ($box[3] - $box[1]) / $stripBottom);
@@ -329,14 +340,8 @@ class LabelPicture
         $svg .= $ellipse($right, $rCore, 'fill="#D8B483" stroke="#A9824F" stroke-width="1" '.$thin)
             .$ellipse($right, $rHole, 'fill="#FAFAFA" stroke="rgba(21,24,27,.3)" stroke-width=".8" '.$thin);
 
-        // The strip coming off the front of the roll: textile tape only.
-        $svg .= ! $this->textile ? '' : '<rect x="'.$n($left).'" y="'.$n($stripTop).'" width="'.$n($width).'" height="'.$n($stripBottom - $stripTop).'" fill="'.$fill.'" stroke="'.$stroke.'" stroke-width="1" '.$thin.'/>';
-
         $labelLeft = $left + $edge;
         [$labelTop, $labelBottom] = $this->textile ? [null, null] : [$wound[1], $wound[2]];
-
-        // The roll's shadow on the top of the strip.
-        $svg .= ! $this->textile ? '' : '<rect x="'.$n($left).'" y="'.$n($stripTop).'" width="'.$n($width).'" height="'.$n($stripBottom - $stripTop).'" fill="url(#'.$id.'h)"/>';
 
         return [
             'svg' => $svg.'</g>',
@@ -375,6 +380,21 @@ class LabelPicture
         };
 
         $span = min(M_PI, $labelHeight / $r);
+        // A round label: an ellipse across the label's width and along its height, bent round the roll.
+        $round = ($this->spec(CategoryParameter::CODE_LABEL_SHAPE)['en'] ?? '') === 'round';
+        // The label's own colour, white unless the seller picked one (checked again here: it goes into the drawing).
+        $picked = (string) ($this->spec(CategoryParameter::CODE_LABEL_COLOUR)['text'] ?? '');
+        $face = preg_match(CategoryParameter::COLOUR_PATTERN, $picked) ? $picked : '#FFFFFF';
+        $disc = function (float $cx, float $centre) use ($point, $labelWidth, $span): string {
+            $path = '';
+
+            for ($i = 0; $i < 28; $i++) {
+                $t = 2 * M_PI * $i / 28;
+                $path .= ($i ? 'L' : 'M').$point($cx + $labelWidth / 2 * cos($t), max(0.0, min(M_PI, $centre + $span / 2 * sin($t))));
+            }
+
+            return $path.'Z';
+        };
         $pitch = max(0.02, ($labelHeight + $gap) / $r);
         $front = M_PI / 2 - $span / 2;
         $first = $front - $pitch * ceil(($front + $span) / $pitch);
@@ -387,7 +407,7 @@ class LabelPicture
             if ($b > $a) {
                 for ($column = 0; $column < $across; $column++) {
                     $x = $left + $edge + $column * ($labelWidth + $rowGap);
-                    $svg .= '<path data-label d="'.$patch($x, $x + $labelWidth, $a, $b).'" fill="#FFFFFF" stroke="rgba(21,24,27,.28)" stroke-width=".8" vector-effect="non-scaling-stroke"/>';
+                    $svg .= '<path data-label'.($round ? ' data-round' : '').' d="'.($round ? $disc($x + $labelWidth / 2, $from + $span / 2) : $patch($x, $x + $labelWidth, $a, $b)).'" fill="'.$face.'" stroke="rgba(21,24,27,.28)" stroke-width=".8" vector-effect="non-scaling-stroke"/>';
                 }
             }
 
@@ -403,7 +423,7 @@ class LabelPicture
         return [$svg.'</g>', $axis - $r * cos($front), $axis - $r * cos($front + $span)];
     }
 
-    /** Labels side by side: 1 unless the product says more (at most 4 are drawn). */
+    /** Labels side by side: 1 unless the product says more (the form allows up to 10). */
     private function across(): int
     {
         if ($this->textile) {
@@ -413,7 +433,7 @@ class LabelPicture
         $across = $this->spec(CategoryParameter::CODE_LABEL_ACROSS);
 
         // A typed number; older data may still hold it as a chosen option.
-        return max(1, min(4, (int) ($across['number'] ?? $across['en'] ?? 1)));
+        return max(1, min(10, (int) ($across['number'] ?? $across['en'] ?? 1)));
     }
 
     private function blackMark(): bool
@@ -455,6 +475,15 @@ class LabelPicture
     private function colour(): array
     {
         if ($this->textile) {
+            // A picked colour (checked again here: it goes into the drawing), with a darker edge of its own.
+            $picked = (string) ($this->spec(CategoryParameter::CODE_TEXTILE_COLOUR)['text'] ?? '');
+
+            if (preg_match(CategoryParameter::COLOUR_PATTERN, $picked)) {
+                [$red, $green, $blue] = array_map('hexdec', str_split(substr($picked, 1), 2));
+
+                return [$picked, sprintf('#%02X%02X%02X', (int) ($red * 0.72), (int) ($green * 0.72), (int) ($blue * 0.72))];
+            }
+
             return self::TAPES[$this->spec(CategoryParameter::CODE_TEXTILE_COLOUR)['en'] ?? 'white'] ?? self::TAPES['white'];
         }
 

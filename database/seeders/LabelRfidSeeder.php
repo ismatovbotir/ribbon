@@ -37,7 +37,7 @@ class LabelRfidSeeder extends Seeder
                 'is_required' => false,
                 'is_filterable' => true,
                 'sort_order' => ((int) DB::table('category_parameters')->where('category_id', $categoryId)->max('sort_order')) + 1,
-                'input_style' => 'buttons',
+                'input_style' => 'checkbox',
                 'is_active' => true,
                 'created_at' => now(),
                 'updated_at' => now(),

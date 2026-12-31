@@ -50,6 +50,12 @@ class NotifyTelegramOfNewSeller
             'Company: '.$e($seller->name),
             'INN: <code>'.$e($seller->vat_number).'</code>',
             ...($this->oldInn ? ['Previous INN: <code>'.$e($this->oldInn).'</code>'] : []),
+            // As the state register gave it at the INN check.
+            'VAT: '.match ($seller->is_vat_payer) {
+                true => 'payer'.($seller->vat_reg_code ? ', code <code>'.$e($seller->vat_reg_code).'</code>' : ''),
+                false => 'not a payer',
+                default => 'not stated',
+            },
             'Phone: '.($e($seller->phone) ?: '—'),
             'Address: '.$e(trim(($city ? $city.', ' : '').$seller->address)),
         ];

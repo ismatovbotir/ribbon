@@ -75,6 +75,7 @@ return [
     'catalog.intro_sellers' => "Bu kategoriyadagi tasdiqlangan sotuvchilar: :count ta.",
     'catalog.intro_brands' => "Brendlar: :brands.",
     'catalog.intro_order' => "Onlayn to'lov yo'q: tijorat taklifi so'rovini yuboring, sotuvchi sizga to'g'ridan-to'g'ri javob beradi.",
+    'product_detail.article_label' => "Artikul",
     'catalog.intro_specs' => "Bu kategoriyadagi mahsulotlarni quyidagilar bo'yicha filtrlash mumkin: :specs.",
     'catalog.breadcrumb_home' => 'Bosh sahifa',
     'catalog.results_count' => ':count ta natija',

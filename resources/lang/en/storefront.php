@@ -80,6 +80,7 @@ return [
     'catalog.intro_sellers' => "Verified sellers in this category: :count.",
     'catalog.intro_brands' => "Brands: :brands.",
     'catalog.intro_order' => "There is no online checkout: send a request for a commercial offer and the seller answers you directly.",
+    'product_detail.article_label' => "Article",
     'catalog.intro_specs' => 'Products in this category can be filtered by: :specs.',
     'catalog.breadcrumb_home' => 'Home',
     'catalog.results_count' => ':count results',

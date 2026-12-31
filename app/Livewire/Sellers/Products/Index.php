@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\Seller;
 use App\Services\SubscriptionService;
+use App\Support\LabelRoll;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Url;
@@ -114,6 +115,7 @@ class Index extends Component
             ->when($category, fn ($query) => $query->where('category_id', $category->id))
             ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
                 ->where('name', 'like', "%{$search}%")
+                ->orWhere('article', 'like', "%{$search}%")
                 ->orWhere('erp_code', 'like', "%{$search}%")))
             ->with(['brand', 'category'])
             // Only the vitrin row is needed for the list column.
@@ -133,6 +135,10 @@ class Index extends Component
             'sortField' => $sortField,
             'sortDirection' => $sortDirection,
             'counts' => $counts,
+            // Labels added before the roll unit became automatic: the seller is told, with a link to each.
+            // Ribbons and labels listed before the article was asked.
+            'missingArticle' => Product::missingArticle($seller),
+            'missingRoll' => LabelRoll::missing($seller),
             'canList' => $canList,
             'products' => $products,
             'hiddenIds' => $hiddenIds,

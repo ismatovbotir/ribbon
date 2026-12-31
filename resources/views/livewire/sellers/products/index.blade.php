@@ -21,6 +21,34 @@
         @endif
     </x-page-header>
 
+    @if ($missingArticle->isNotEmpty())
+        <div class="mb-4">
+            <x-alert variant="warning">
+                <p class="font-medium">{{ __('sellers.products.article.missing_title') }}</p>
+                <p class="mt-1">{{ __('sellers.products.article.missing_text') }}</p>
+                <ul class="mt-2 list-disc space-y-1 pl-5">
+                    @foreach ($missingArticle as $item)
+                        <li wire:key="missing-article-{{ $item->id }}"><a href="{{ route('seller.products.edit', $item) }}" wire:navigate class="font-medium underline">{{ $item->name }}</a></li>
+                    @endforeach
+                </ul>
+            </x-alert>
+        </div>
+    @endif
+
+    @if ($missingRoll->isNotEmpty())
+        <div class="mb-4">
+            <x-alert variant="warning">
+                <p class="font-medium">{{ __('sellers.products.roll_missing.title') }}</p>
+                <p class="mt-1">{{ __('sellers.products.roll_missing.text') }}</p>
+                <ul class="mt-2 list-disc space-y-1 pl-5">
+                    @foreach ($missingRoll as $label)
+                        <li wire:key="missing-roll-{{ $label->id }}"><a href="{{ route('seller.products.edit', $label) }}#pricing" wire:navigate class="font-medium underline">{{ $label->name }}</a></li>
+                    @endforeach
+                </ul>
+            </x-alert>
+        </div>
+    @endif
+
     @if (session('status'))
         <x-alert variant="success">{{ session('status') }}</x-alert>
     @endif

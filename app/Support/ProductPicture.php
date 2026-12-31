@@ -55,6 +55,11 @@ class ProductPicture
                 ? ((string) ($number + 0)).($parameter->unit ? ' '.$parameter->unit : '')
                 : (string) ($option?->value[$locale] ?? $option?->value[$fallback] ?? '');
 
+            // A picked colour: only a well-formed code ever reaches the drawing.
+            if ($parameter->isColour() && preg_match(CategoryParameter::COLOUR_PATTERN, (string) $raw)) {
+                $text = (string) $raw;
+            }
+
             if ($text === '') {
                 continue;
             }

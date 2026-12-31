@@ -515,7 +515,7 @@ class Show extends Component
             'paramRequired' => ['boolean'],
             'paramFilterable' => ['boolean'],
             'paramActive' => ['boolean'],
-            'paramInputStyle' => [Rule::in([CategoryParameter::INPUT_DROPDOWN, CategoryParameter::INPUT_BUTTONS])],
+            'paramInputStyle' => [Rule::in([CategoryParameter::INPUT_DROPDOWN, CategoryParameter::INPUT_BUTTONS, CategoryParameter::INPUT_CHECKBOX, CategoryParameter::INPUT_COLOUR])],
             'paramGroup' => [Rule::in(CategoryParameter::GROUPS)],
             'paramFormOrder' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'paramDefaultNumber' => ['nullable', 'numeric', 'min:0'],

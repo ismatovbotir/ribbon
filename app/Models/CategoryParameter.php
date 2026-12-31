@@ -17,7 +17,27 @@ class CategoryParameter extends Model
 
     public const INPUT_BUTTONS = 'buttons';
 
+    /** One tick box for a yes/no choice: ticked is the first answer ("Yes"), empty the second. Needs exactly two answers. */
+    public const INPUT_CHECKBOX = 'checkbox';
+
     public const INPUT_DROPDOWN = 'dropdown';
+
+    /** A text field asked with a colour picker; the answer is a colour code, #RRGGBB. */
+    public const INPUT_COLOUR = 'color';
+
+    public const COLOUR_PATTERN = '/^#[0-9A-Fa-f]{6}$/';
+
+    /** Whether the field is one tick box: a single choice set to "tick box" with exactly two answers. */
+    public function isTickBox(): bool
+    {
+        return $this->type === 'select_single' && $this->input_style === self::INPUT_CHECKBOX && $this->options->count() === 2;
+    }
+
+    /** Whether the answer is a colour code picked with a colour picker. */
+    public function isColour(): bool
+    {
+        return $this->type === 'text' && $this->input_style === self::INPUT_COLOUR;
+    }
 
     /**
      * The value a new product starts with (seller's creation steps only):
@@ -30,7 +50,8 @@ class CategoryParameter extends Model
             'select_single' => $this->options->firstWhere('is_default', true)?->id,
             'select_multiple' => $this->options->where('is_default', true)->pluck('id')->map(fn ($id) => (string) $id)->values()->all(),
             'number' => $this->default_number !== null ? (string) ($this->default_number + 0) : null,
-            default => null,
+            // A colour picker starts on white.
+            default => $this->isColour() ? '#FFFFFF' : null,
         };
     }
 
@@ -110,6 +131,10 @@ class CategoryParameter extends Model
 
     public const CODE_LABEL_RFID = 'label_rfid';
 
+    public const CODE_LABEL_SHAPE = 'label_shape';
+
+    public const CODE_LABEL_COLOUR = 'label_color';
+
     public const CODE_TEXTILE_RFID = 'textile_rfid';
 
     /**
@@ -123,7 +148,7 @@ class CategoryParameter extends Model
         self::CODE_LABEL_WIDTH, self::CODE_LABEL_HEIGHT, self::CODE_LABEL_PER_ROLL, self::CODE_LABEL_GAP, self::CODE_LABEL_BLACK_MARK,
         self::CODE_LABEL_CORE, self::CODE_LABEL_MATERIAL, self::CODE_LABEL_LINER, self::CODE_LABEL_ACROSS, self::CODE_LABEL_ROW_GAP,
         self::CODE_TEXTILE_MATERIAL, self::CODE_TEXTILE_WIDTH, self::CODE_TEXTILE_LENGTH, self::CODE_TEXTILE_CORE, self::CODE_TEXTILE_COLOUR,
-        self::CODE_LABEL_RFID, self::CODE_TEXTILE_RFID,
+        self::CODE_LABEL_RFID, self::CODE_TEXTILE_RFID, self::CODE_LABEL_SHAPE, self::CODE_LABEL_COLOUR,
     ];
 
     use FlushesNavMenu;

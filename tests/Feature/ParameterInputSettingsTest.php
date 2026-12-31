@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Livewire\Admin\Categories\Show as AdminCategoryShow;
 use App\Livewire\Sellers\Products\Create;
+use App\Livewire\Sellers\Products\Edit;
+use App\Livewire\Sellers\Products\Index;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\CategoryParameter;
@@ -15,11 +17,15 @@ use App\Models\Region;
 use App\Models\Role;
 use App\Models\Seller;
 use App\Models\User;
+use App\Services\RibbonLabelCompatibilityService;
+use App\Support\LabelRoll;
+use App\Support\ProductPicture;
 use App\Support\UzbekRibbonTerm;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\LabelRfidSeeder;
 use Database\Seeders\ParameterFormLayoutSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -68,7 +74,7 @@ class ParameterInputSettingsTest extends TestCase
         $this->seed(CatalogSeeder::class);
 
         $inkSide = $this->parameter('Thermal transfer ribbons', 'Ink side');
-        $this->assertSame('buttons', $inkSide->input_style);
+        $this->assertSame('dropdown', $inkSide->input_style);
         $this->assertSame($this->optionId($inkSide, 'OUT'), $inkSide->defaultFormValue());
 
         $this->assertNull($this->parameter('Thermal transfer ribbons', 'Type')->defaultFormValue());
@@ -136,12 +142,14 @@ class ParameterInputSettingsTest extends TestCase
 
         foreach (['TT labels', 'Textile labels', 'Barcode scanners', 'PDA / mobile computers'] as $name) {
             $rfid = $this->parameter($name, 'RFID');
-            $this->assertSame(['select_single', 'buttons', false, true], [$rfid->type, $rfid->input_style, $rfid->is_required, $rfid->is_filterable], $name);
+            $this->assertSame(['select_single', 'checkbox', false, true], [$rfid->type, $rfid->input_style, $rfid->is_required, $rfid->is_filterable], $name);
             $this->assertSame(['Yes', 'No'], $rfid->options()->orderBy('sort_order')->get()->map(fn ($o) => $o->value['en'])->all(), $name);
 
             Livewire::actingAs($seller)->test(Create::class)
                 ->set('categoryId', Category::where('name->en', $name)->firstOrFail()->id)
-                ->assertSet("parameterValues.{$rfid->id}", $this->optionId($rfid, 'No'));
+                ->assertSet("parameterValues.{$rfid->id}", $this->optionId($rfid, 'No'))
+                // One tick box, not two buttons.
+                ->assertSeeHtml('type="checkbox" id="param-'.$rfid->id.'"');
         }
 
         // One RFID question per category, the printers' own included.
@@ -228,8 +236,13 @@ class ParameterInputSettingsTest extends TestCase
         // The ribbon type is not asked: it comes from the compatibility table.
         $this->assertSame(['main', 'size', 'roll'], $groups->keys()->all());
         $this->assertFalse($this->parameter('Textile labels', 'Recommended ribbon type')->is_active);
-        $this->assertSame(['Material', 'Adhesive', 'Liner colour', 'RFID'], $groups['main']->map(fn ($p) => $p->name['en'])->values()->all());
-        $this->assertSame(['Width', 'Height', 'Gap', 'Labels across', 'Gap between labels in a row', 'Black mark'], $groups['size']->map(fn ($p) => $p->name['en'])->values()->all());
+        $this->assertSame(['Material', 'Label colour', 'Adhesive', 'Liner colour', 'RFID'], $groups['main']->map(fn ($p) => $p->name['en'])->values()->all());
+        $this->assertSame(['Width', 'Height', 'Gap', 'Labels across', 'Gap between labels in a row', 'Black mark', 'Shape'], $groups['size']->map(fn ($p) => $p->name['en'])->values()->all());
+
+        // A label is rectangular unless the seller says round.
+        $shape = $this->parameter('TT labels', 'Shape');
+        $this->assertSame(['Rectangular', 'Round'], $shape->options->sortBy('sort_order')->map(fn ($o) => $o->value['en'])->values()->all());
+        $this->assertSame($this->optionId($shape, 'Rectangular'), $shape->defaultFormValue());
 
         // Every seeded field has a place; the title still follows sort_order (width first).
         $this->assertSame(0, CategoryParameter::whereNull('group_code')->count());
@@ -244,7 +257,11 @@ class ParameterInputSettingsTest extends TestCase
 
         // The picture appears beside the fields once the size is known.
         Livewire::actingAs($seller)->test(Create::class)->set('categoryId', $labels->id)
-            ->assertSeeInOrder([__('sellers.products.groups.main'), __('sellers.products.groups.size'), __('sellers.products.groups.roll')])
+            // The picture first, then every field beside it in group order, without group titles.
+            ->assertSeeInOrder([__('sellers.products.preview.title'), ...array_map(fn ($name) => e($this->parameter('TT labels', $name)->name[app()->getLocale()]), ['Material', 'Label colour', 'Adhesive', 'Width', 'Height', 'Gap between labels in a row', 'Shape', 'Labels per roll', 'Core', 'RFID', 'Black mark'])])
+            // The five sizes share one line.
+            ->assertSeeHtml('lg:grid-cols-5')
+            ->assertDontSee(__('sellers.products.groups.roll'))
             ->assertSee(__('sellers.products.preview.empty'))
             ->set("parameterValues.{$across->id}", '11')->call('nextStep')->assertHasErrors(["parameterValues.{$across->id}"])
             // No number may be negative, even where the admin set no minimum.
@@ -284,5 +301,187 @@ class ParameterInputSettingsTest extends TestCase
         $this->assertSame(3.0, (float) $value->fresh()->value_number);
         $this->assertSame(0, $value->options()->count());
         $this->assertSame(0, $across->options()->count());
+    }
+
+    public function test_a_label_always_has_a_roll_unit_made_from_its_specifications(): void
+    {
+        $this->seed(CatalogSeeder::class);
+        $owner = $this->sellerOwner();
+        $labels = Category::where('name->en', 'TT labels')->with('parameters.options')->firstOrFail();
+        $perRoll = $this->parameter('TT labels', 'Labels per roll');
+        $across = $this->parameter('TT labels', 'Labels across');
+
+        $form = Livewire::actingAs($owner)->test(Create::class)->set('categoryId', $labels->id)->set('article', 'LBL-1');
+
+        foreach ($labels->parameters->where('is_required', true) as $parameter) {
+            $form->set("parameterValues.{$parameter->id}", $parameter->type === 'number' ? '40' : $parameter->options->first()->id);
+        }
+
+        // 1000 rows of 3 labels: the roll holds 3000 pieces. A roll typed by hand is refused.
+        $form->set("parameterValues.{$perRoll->id}", '1000')->set("parameterValues.{$across->id}", '3')
+            ->assertSet('rollQty', 3000)
+            ->set('pcsPrice', '10')
+            ->set('unitRows', [['unit' => 'roll', 'qty' => '5', 'price' => '1']])->call('save')->assertHasErrors(['unitRows.0.unit'])
+            ->set('unitRows', [])->set('moqPcs', 2)->set('moqUnit', 'roll')
+            ->call('save')->assertHasNoErrors();
+
+        $product = Product::sole();
+        $roll = $product->prices()->where('unit', 'roll')->sole();
+        // The empty roll price is the piece price times the quantity.
+        $this->assertSame([3000, 30000.0, 6000], [$roll->qty_in_pcs, (float) $roll->price, $product->moqInPcs()]);
+
+        // On the edit page the roll can't be removed and its quantity can't be typed.
+        $edit = Livewire::actingAs($owner)->test(Edit::class, ['product' => $product])
+            ->call('confirmRemove', 'roll')->assertSet('showRemoveConfirm', false)
+            ->set('removingUnit', 'roll')->call('removeUnit')
+            ->set('priceForm.roll.qty_in_pcs', 7);
+        $this->assertSame(3000, $roll->fresh()->qty_in_pcs);
+
+        // Fewer labels per roll: the quantity follows, and so does a price that was only calculated.
+        $edit->set("parameterValues.{$perRoll->id}", '500')->call('saveSpecifications')->assertHasNoErrors();
+        $this->assertSame([1500, 15000.0, 3000], [$roll->fresh()->qty_in_pcs, (float) $roll->fresh()->price, $product->fresh()->moqInPcs()]);
+
+        // A price the seller typed is kept when the quantity changes.
+        $edit->set('priceForm.roll.price', '14000')->set("parameterValues.{$across->id}", '1')->call('saveSpecifications');
+        $this->assertSame([500, 14000.0], [$roll->fresh()->qty_in_pcs, (float) $roll->fresh()->price]);
+
+        // A label from before: the seller is told, with a link, and one press adds the roll.
+        $product->update(['moq_unit' => 'pcs']);
+        $roll->fresh()->delete();
+        Livewire::actingAs($owner)->test(Index::class)
+            ->assertSee(__('sellers.products.roll_missing.title'))
+            ->assertSeeHtml(route('seller.products.edit', $product).'#pricing');
+        Livewire::actingAs($owner)->test(Edit::class, ['product' => $product])
+            ->assertSee(__('sellers.products.roll_missing.one'))
+            ->call('startEnable', 'roll')
+            ->assertDontSee(__('sellers.products.roll_missing.one'));
+        $this->assertSame(500, $product->prices()->where('unit', 'roll')->sole()->qty_in_pcs);
+        Livewire::actingAs($owner)->test(Index::class)->assertDontSee(__('sellers.products.roll_missing.title'));
+
+        // Other categories keep adding units by hand.
+        $this->assertNull(LabelRoll::qty(Category::where('name->en', 'Barcode scanners')->firstOrFail(), []));
+    }
+
+    public function test_a_label_colour_is_picked_and_saved_as_its_code(): void
+    {
+        $this->seed(CatalogSeeder::class);
+        $owner = $this->sellerOwner();
+        $labels = Category::where('name->en', 'TT labels')->with('parameters.options')->firstOrFail();
+        $colour = $this->parameter('TT labels', 'Label colour');
+        $this->assertSame(['text', 'color', false, 'label_color'], [$colour->type, $colour->input_style, $colour->is_required, $colour->code]);
+
+        $form = Livewire::actingAs($owner)->test(Create::class)->set('categoryId', $labels->id)->set('article', 'LBL-1');
+
+        foreach ($labels->parameters->where('is_required', true) as $parameter) {
+            $form->set("parameterValues.{$parameter->id}", $parameter->type === 'number' ? '40' : $parameter->options->first()->id);
+        }
+
+        // Only a colour code is taken: nothing else can reach the drawing.
+        $form->assertSeeHtml('type="color" id="param-'.$colour->id.'"')
+            ->set("parameterValues.{$colour->id}", 'red" onload="x')->call('nextStep')->assertHasErrors(["parameterValues.{$colour->id}"])
+            ->set("parameterValues.{$colour->id}", '#FFD400')->call('nextStep')->assertHasNoErrors()
+            ->assertSeeHtml('fill="#FFD400"')
+            ->set('pcsPrice', '10')->call('save')->assertHasNoErrors();
+
+        // Textile labels pick their colour the same way; it starts on white.
+        $textile = $this->parameter('Textile labels', 'Colour');
+        $this->assertSame(['text', 'color', true, false, 0], [$textile->type, $textile->input_style, $textile->is_required, $textile->is_filterable, $textile->options->count()]);
+        Livewire::actingAs($owner)->test(Create::class)->set('categoryId', $textile->category_id)->assertSet("parameterValues.{$textile->id}", '#FFFFFF');
+
+        $product = Product::sole();
+        $this->assertSame('#FFD400', $product->parameterValues()->where('category_parameter_id', $colour->id)->value('value_text'));
+        // The code is not part of the title, and the saved product is drawn in its colour.
+        $this->assertStringNotContainsString('FFD400', json_encode([$product->name, $product->slug]));
+        $picture = ProductPicture::for($product->load(['images', 'parameterValues.categoryParameter', 'parameterValues.options.categoryParameterOption']))->detail('L');
+        $this->assertStringContainsString('fill="#FFD400"', $picture);
+    }
+
+    public function test_ribbons_and_labels_need_the_sellers_own_article_and_it_never_repeats_inside_a_company(): void
+    {
+        $this->seed(CatalogSeeder::class);
+        $owner = $this->sellerOwner();
+
+        $this->assertSame(
+            ['TT labels', 'Textile labels', 'Thermal transfer ribbons'],
+            Category::where('requires_article', true)->orderBy('name->en')->get()->map(fn ($c) => $c->name['en'])->all(),
+        );
+
+        $labels = Category::where('name->en', 'TT labels')->with('parameters.options')->firstOrFail();
+        $fill = function ($form) use ($labels) {
+            foreach ($labels->parameters->where('is_required', true) as $parameter) {
+                $form->set("parameterValues.{$parameter->id}", $parameter->type === 'number' ? '40' : $parameter->options->first()->id);
+            }
+
+            return $form;
+        };
+
+        // Asked on the first step, and the step does not pass without it.
+        $fill(Livewire::actingAs($owner)->test(Create::class)->set('categoryId', $labels->id))
+            ->assertSeeHtml('id="field-article"')
+            ->call('nextStep')->assertHasErrors(['article'])
+            ->set('article', 'LBL-58x40')->call('nextStep')->assertHasNoErrors()
+            ->set('pcsPrice', '10')->call('save')->assertHasNoErrors();
+
+        $first = Product::sole();
+        $this->assertSame('LBL-58x40', $first->article);
+
+        // Checked the moment the field is left, before any step is taken, naming the product that has it.
+        Livewire::actingAs($owner)->test(Create::class)->set('categoryId', $labels->id)
+            ->set('article', 'LBL-58x40')->assertHasErrors(['article'])->assertSee(__('sellers.products.article.taken', ['name' => $first->name]))
+            ->set('article', 'LBL-NEW')->assertHasNoErrors();
+
+        // The same article again in the same company is refused, on create and on edit.
+        $fill(Livewire::actingAs($owner)->test(Create::class)->set('categoryId', $labels->id))
+            ->set('article', 'LBL-58x40')->call('nextStep')->assertHasErrors(['article'])
+            ->set('article', 'LBL-100x150')->call('nextStep')->assertHasNoErrors()
+            ->set('pcsPrice', '10')->call('save')->assertHasNoErrors();
+
+        $second = Product::where('article', 'LBL-100x150')->sole();
+        Livewire::actingAs($owner)->test(Edit::class, ['product' => $second])
+            ->set('article', 'LBL-58x40')->call('saveSpecifications')->assertHasErrors(['article'])
+            ->set('article', '')->call('saveSpecifications')->assertHasErrors(['article'])
+            ->set('article', 'LBL-100x150-B')->call('saveSpecifications')->assertHasNoErrors();
+        $this->assertSame('LBL-100x150-B', $second->fresh()->article);
+
+        // A label from before has none: the seller is told, with a link to it.
+        $second->forceFill(['article' => null])->save();
+        Livewire::actingAs($owner)->test(Index::class)
+            ->assertSee(__('sellers.products.article.missing_title'))
+            ->assertSeeHtml(route('seller.products.edit', $second))
+            // The seller finds a product by its article.
+            ->set('search', 'LBL-58x40')->assertSee($first->name);
+
+        // Categories without the flag do not ask for it.
+        $scanners = Category::where('name->en', 'Barcode scanners')->firstOrFail();
+        Livewire::actingAs($owner)->test(Create::class)->set('categoryId', $scanners->id)->assertDontSeeHtml('id="field-article"');
+        $this->assertContains('nullable', Product::articleRules($scanners, $first->seller_id));
+    }
+
+    public function test_the_ribbon_form_has_lists_and_tick_boxes_and_a_wash_care_type(): void
+    {
+        $this->seed(CatalogSeeder::class);
+
+        $type = $this->parameter('Thermal transfer ribbons', 'Type');
+        $this->assertSame(['Wax', 'Wax-resin', 'Resin', 'Wash care (resin)'], $type->options->sortBy('sort_order')->map(fn ($o) => $o->value['en'])->values()->all());
+
+        foreach (['Ink side' => 'dropdown', 'Core' => 'dropdown', 'Printhead type' => 'dropdown', 'Notch' => 'checkbox', 'TTO' => 'checkbox'] as $name => $input) {
+            $this->assertSame($input, $this->parameter('Thermal transfer ribbons', $name)->input_style, $name);
+        }
+
+        // A tick means the first answer; the defaults are unchanged.
+        $notch = $this->parameter('Thermal transfer ribbons', 'Notch');
+        $this->assertTrue($notch->isTickBox());
+        $this->assertSame('Notched', $notch->options->sortBy('sort_order')->first()->value['en']);
+        $this->assertSame($this->optionId($notch, 'No notch'), $notch->defaultFormValue());
+
+        // The wash care ribbon goes with every textile material.
+        $washCare = $this->optionId($type, 'Wash care (resin)');
+        $materials = $this->parameter('Textile labels', 'Material')->options->pluck('id');
+        $this->assertSame($materials->count(), DB::table(RibbonLabelCompatibilityService::TABLE)
+            ->where('ribbon_type_option_id', $washCare)->whereIn('label_material_option_id', $materials)->count());
+
+        // No buttons are left on the ribbon form.
+        $ribbons = Category::where('name->en', 'Thermal transfer ribbons')->firstOrFail();
+        Livewire::actingAs($this->sellerOwner())->test(Create::class)->set('categoryId', $ribbons->id)->assertDontSeeHtml('role="radiogroup"');
     }
 }
