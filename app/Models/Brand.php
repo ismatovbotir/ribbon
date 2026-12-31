@@ -7,11 +7,12 @@ use Illuminate\Database\Eloquent\Attributes\Boot;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use LogicException;
 
-#[Fillable(['name', 'logo_path'])]
+#[Fillable(['name', 'logo_path', 'seller_id'])]
 class Brand extends Model
 {
     use FlushesNavMenu;
@@ -56,18 +57,29 @@ class Brand extends Model
      *
      * @return Collection<int, Brand>
      */
-    public static function forCategory(?int $categoryId, ?int $keepId = null): Collection
+    public static function forCategory(?int $categoryId, ?int $keepId = null, ?int $ownBrandId = null): Collection
     {
         return static::query()
-            ->where(function ($query) use ($categoryId, $keepId) {
+            ->where(function ($query) use ($categoryId, $keepId, $ownBrandId) {
                 $query->where('name', self::NO_BRAND)
-                    ->orWhereDoesntHave('categories')
-                    ->when($categoryId, fn ($q) => $q->orWhereHas('categories', fn ($c) => $c->whereKey($categoryId)))
+                    // Shared brands. A company's own brand is never offered to another company.
+                    ->orWhere(fn ($shared) => $shared->whereNull('seller_id')->where(fn ($q) => $q
+                        ->whereDoesntHave('categories')
+                        ->when($categoryId, fn ($q) => $q->orWhereHas('categories', fn ($c) => $c->whereKey($categoryId)))))
+                    ->when($ownBrandId, fn ($q) => $q->orWhere('id', $ownBrandId))
                     ->when($keepId, fn ($q) => $q->orWhere('id', $keepId));
             })
+            // "No brand", then the company's own brand, then the rest by name.
             ->orderByRaw('name = ? desc', [self::NO_BRAND])
+            ->orderByRaw('id = ? desc', [$ownBrandId ?? 0])
             ->orderBy('name')
             ->get();
+    }
+
+    /** The company that owns this brand, when it is a seller's own brand. */
+    public function seller(): BelongsTo
+    {
+        return $this->belongsTo(Seller::class);
     }
 
     /** The categories this brand is offered in (none = every category). */

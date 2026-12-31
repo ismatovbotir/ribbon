@@ -3,6 +3,7 @@
 namespace App\Livewire\Sellers\Profile;
 
 use App\Livewire\Concerns\AuthorizesSeller;
+use App\Models\Brand;
 use App\Models\Seller;
 use App\Models\Setting;
 use App\Rules\PhoneNumber;
@@ -50,6 +51,8 @@ class Index extends Component
     /** "About the company" for the public page; goes to staff before it is shown. */
     public string $about = '';
 
+    public string $brandName = '';
+
     public string $mapUrl = '';
 
     /** The company phone buyers see; optional. */
@@ -68,6 +71,7 @@ class Index extends Component
         $this->paymentMethods = $seller->payment_methods ?? [];
         $this->warrantyInfo = (string) $seller->warranty_info;
         $this->about = (string) ($seller->about_pending ?? $seller->about);
+        $this->brandName = (string) $seller->brand_name;
         $this->mapUrl = (string) $seller->map_url;
         $this->phone = (string) $seller->phone;
     }
@@ -114,6 +118,33 @@ class Index extends Component
         ]);
 
         session()->flash('status', __('sellers.profile.business_saved'));
+    }
+
+    /**
+     * The company's own brand name, used for ribbons and labels. Empty means
+     * the company name. A name that is already a brand cannot be taken.
+     */
+    public function saveBrandName(): void
+    {
+        $this->authorizeOwner();
+
+        $seller = $this->seller();
+        $this->brandName = trim($this->brandName);
+
+        $this->validate([
+            'brandName' => ['nullable', 'string', 'max:'.Seller::BRAND_NAME_MAX,
+                function (string $attribute, mixed $value, \Closure $fail) use ($seller) {
+                    if (filled($value) && Brand::where('name', 'like', $value)->where(fn ($q) => $q->whereNull('seller_id')->orWhere('seller_id', '!=', $seller->id))->exists()) {
+                        $fail(__('sellers.brand.taken'));
+                    }
+                }],
+        ], attributes: ['brandName' => __('sellers.brand.label')]);
+
+        $seller->forceFill(['brand_name' => $this->brandName !== '' ? $this->brandName : null])->save();
+        // Renames the brand row, so products already under it follow.
+        $seller->ownBrand();
+
+        session()->flash('status', __('sellers.brand.saved'));
     }
 
     public function saveAbout(): void

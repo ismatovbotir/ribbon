@@ -52,6 +52,10 @@ class CatalogSeeder extends Seeder
         LabelRfidSeeder::apply();
         LabelPictureCodeSeeder::apply();
         TextileCompatibilitySeeder::apply();
+        RecommendedCompatibilitySeeder::apply();
+        // After the categories exist: the brand list and its matches.
+        BrandCategorySeeder::apply();
+        SellerBrandCategorySeeder::apply();
         PrinterCategoryMergeSeeder::apply();
 
         $this->command?->info('Catalog structure seeded: '.count($this->catalog()).' categories.');

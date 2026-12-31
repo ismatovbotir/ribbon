@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\Sellers\Products\Create as ProductsCreate;
 use App\Livewire\Sellers\Products\Index as ProductsIndex;
+use App\Livewire\Sellers\Profile\Index;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\City;
@@ -301,5 +302,44 @@ class SellerProductsByCategoryTest extends TestCase
         Livewire::test(ProductsCreate::class)
             ->assertSet('brandId', $noBrand->id)
             ->assertSeeInOrder([__('sellers.products.no_brand'), 'Armor', 'Zebra']);
+    }
+
+    public function test_ribbons_and_labels_can_be_sold_under_the_sellers_own_brand(): void
+    {
+        $ribbons = $this->category('Tapes', false, 8);
+        $ribbons->forceFill(['allows_seller_brand' => true])->save();
+        $scanners = $this->category('Readers', false, 9);
+        Brand::firstOrCreate(['name' => Brand::NO_BRAND]);
+        $zebra = Brand::create(['name' => 'Zebra']);
+
+        $seller = $this->seller();
+        $other = $this->seller();
+        $this->actAs($seller);
+
+        // With no brand name entered, the company name is the brand, and it is preselected for ribbons.
+        $form = Livewire::test(ProductsCreate::class, ['category' => 'tapes-uz']);
+        $own = Brand::where('seller_id', $seller->id)->sole();
+        $this->assertSame($seller->name, $own->name);
+        $form->assertSet('brandId', $own->id)->assertSee(__('sellers.brand.own_option', ['name' => $seller->name]));
+
+        // Other categories have no own brand, and another company never sees it.
+        Livewire::test(ProductsCreate::class, ['category' => 'readers-uz'])->assertSet('brandId', Brand::noBrandId())->assertDontSee($seller->name.' (');
+        $this->assertNotContains($own->id, Brand::forCategory($ribbons->id, null, $other->ownBrandIdFor($ribbons))->modelKeys());
+        $this->assertNull($seller->ownBrandIdFor($scanners));
+
+        // The owner names the brand: the same row is renamed, a known brand's name is refused.
+        Livewire::test(Index::class)
+            ->set('brandName', 'zebra')->call('saveBrandName')->assertHasErrors(['brandName'])
+            ->set('brandName', ' LabelStock ')->call('saveBrandName')->assertHasNoErrors();
+        $this->assertSame('LabelStock', $own->fresh()->name);
+        $this->assertSame(1, Brand::where('seller_id', $seller->id)->count());
+        $this->assertSame('Zebra', $zebra->fresh()->name);
+
+        // Another company cannot take that name either.
+        $this->actAs($other);
+        Livewire::test(Index::class)->set('brandName', 'LabelStock')->call('saveBrandName')->assertHasErrors(['brandName']);
+        // And cannot save a product under the first company's brand.
+        Livewire::test(ProductsCreate::class, ['category' => 'tapes-uz'])->assertDontSee('LabelStock');
+        $this->assertNotContains($own->id, Brand::forCategory($ribbons->id, null, $other->fresh()->ownBrandIdFor($ribbons))->modelKeys());
     }
 }

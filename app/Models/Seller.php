@@ -91,6 +91,42 @@ class Seller extends Model
      * staff. The approved text stays public while a new one is waiting.
      * An empty text removes it at once (nothing to moderate).
      */
+    /** Longest own brand name. */
+    public const BRAND_NAME_MAX = 60;
+
+    /**
+     * The brand this company sells under in categories that allow a seller's
+     * own brand (Category::allows_seller_brand): the brand name it entered,
+     * or the company name when it entered none. Kept as a brand row owned by
+     * the company, created on first use and renamed with it. Null when the
+     * name is already another brand's (a company cannot take "Zebra").
+     */
+    public function ownBrand(): ?Brand
+    {
+        $name = trim((string) ($this->brand_name ?: $this->name));
+        $brand = Brand::where('seller_id', $this->id)->first();
+
+        if ($name === '' || Brand::where('name', $name)->where(fn ($q) => $q->whereNull('seller_id')->orWhere('seller_id', '!=', $this->id))->exists()) {
+            return $brand;
+        }
+
+        if (! $brand) {
+            return Brand::create(['name' => $name, 'seller_id' => $this->id]);
+        }
+
+        if ($brand->name !== $name) {
+            $brand->update(['name' => $name]);
+        }
+
+        return $brand;
+    }
+
+    /** The own brand's id for a category, or null when that category has no seller brands. */
+    public function ownBrandIdFor(?Category $category): ?int
+    {
+        return $category?->allows_seller_brand ? $this->ownBrand()?->id : null;
+    }
+
     public function submitAbout(string $text): void
     {
         $text = trim($text);

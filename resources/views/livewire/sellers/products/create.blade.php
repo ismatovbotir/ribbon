@@ -89,7 +89,7 @@
                     </label>
                     <x-select id="field-brandId" wire:model="brandId" :error="$errors->has('brandId')">
                         @foreach ($this->brands as $brand)
-                            <option value="{{ $brand->id }}">{{ $brand->name === \App\Models\Brand::NO_BRAND ? __('sellers.products.no_brand') : $brand->name }}</option>
+                            <option value="{{ $brand->id }}">{{ $brand->name === \App\Models\Brand::NO_BRAND ? __('sellers.products.no_brand') : ($brand->seller_id ? __('sellers.brand.own_option', ['name' => $brand->name]) : $brand->name) }}</option>
                         @endforeach
                     </x-select>
                     @error('brandId')

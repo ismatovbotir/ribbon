@@ -34,6 +34,8 @@ class Category extends Model
             'requires_subscription' => 'boolean',
             'sells_in_rolls' => 'boolean',
             'pcs_is_roll' => 'boolean',
+            // Sellers may sell here under their own brand: see Seller::ownBrand().
+            'allows_seller_brand' => 'boolean',
             'sort_order' => 'integer',
             'guide_article_id' => 'integer',
         ];

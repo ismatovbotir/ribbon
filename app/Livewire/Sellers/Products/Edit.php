@@ -177,7 +177,7 @@ class Edit extends Component
     #[Computed]
     public function brands()
     {
-        return Brand::forCategory($this->product->category_id, $this->product->brand_id);
+        return Brand::forCategory($this->product->category_id, $this->product->brand_id, $this->seller()->ownBrandIdFor($this->product->category));
     }
 
     /**
@@ -222,7 +222,7 @@ class Edit extends Component
         $this->authorizeOwnProduct($this->product);
 
         $this->validate([
-            'brandId' => ['required', Rule::in(Brand::forCategory($this->product->category_id, $this->product->brand_id)->modelKeys())],
+            'brandId' => ['required', Rule::in(Brand::forCategory($this->product->category_id, $this->product->brand_id, $this->seller()->ownBrandIdFor($this->product->category))->modelKeys())],
             'nameExtra' => ['nullable', 'string', 'max:255'],
             'moqPcs' => ['required', 'integer', 'min:1', 'max:1000000'],
             'moqUnit' => ['required', Rule::in($this->product->prices()->pluck('unit')->push('pcs')->all())],

@@ -18,6 +18,7 @@ use App\Models\Role;
 use App\Models\Seller;
 use App\Models\User;
 use App\Services\RibbonLabelCompatibilityService;
+use Database\Seeders\RecommendedCompatibilitySeeder;
 use Database\Seeders\TextileCompatibilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -213,6 +214,24 @@ class RibbonLabelCompatibilityTest extends TestCase
         Livewire::actingAs($this->superAdmin())->test(CompatibilityShow::class)
             ->assertSee('Nylon')->assertSee('PET')
             ->assertSee(__('admin.compatibility.matrix_heading_for', ['category' => $textile->name[app()->getLocale()]]));
+    }
+
+    public function test_recommended_pairs_are_added_without_removing_existing_ones(): void
+    {
+        // Wax + PET is not a recommended pair, but the Super Admin ticked it.
+        $this->allow('Wax', 'PET');
+
+        RecommendedCompatibilitySeeder::apply();
+        RecommendedCompatibilitySeeder::apply();
+
+        $pairs = DB::table('ribbon_label_compatibility')->get()
+            ->map(fn ($row) => $row->ribbon_type_option_id.':'.$row->label_material_option_id)->sort()->values()->all();
+
+        // This test's options: types Wax, Resin; materials Vellum, PET.
+        $expected = collect([['Wax', 'PET'], ['Wax', 'Vellum'], ['Resin', 'PET']])
+            ->map(fn ($pair) => $this->opt[$pair[0]]->id.':'.$this->opt[$pair[1]]->id)->sort()->values()->all();
+
+        $this->assertSame($expected, $pairs);
     }
 
     public function test_label_lists_fitting_ribbons_as_inverse(): void

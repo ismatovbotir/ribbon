@@ -112,6 +112,12 @@ class Create extends Component
         return Auth::user()->sellerOrFail();
     }
 
+    /** The company's own brand, in categories that allow one. */
+    private function ownBrandId(): ?int
+    {
+        return $this->categoryId ? $this->seller()->ownBrandIdFor(Category::find($this->categoryId)) : null;
+    }
+
     public function mount(SubscriptionService $subscriptions, ?string $category = null): void
     {
         // "No Brand" is selected until the seller picks one.
@@ -171,7 +177,7 @@ class Create extends Component
     #[Computed]
     public function brands()
     {
-        return Brand::forCategory($this->categoryId ?: null);
+        return Brand::forCategory($this->categoryId ?: null, null, $this->ownBrandId());
     }
 
     #[Computed]
@@ -275,6 +281,11 @@ class Create extends Component
 
         if (! $this->brands->contains('id', $this->brandId)) {
             $this->brandId = Brand::noBrandId();
+        }
+
+        // Ribbons and labels are sold under the company's own brand unless it picks another.
+        if ($this->brandId === Brand::noBrandId() && ($own = $this->ownBrandId())) {
+            $this->brandId = $own;
         }
 
         // A new product starts with the defaults the admin set per parameter
@@ -397,7 +408,7 @@ class Create extends Component
                     },
                 ],
                 // Only a brand offered in the chosen category.
-                'brandId' => ['required', Rule::in(Brand::forCategory($this->categoryId ?: null)->modelKeys())],
+                'brandId' => ['required', Rule::in(Brand::forCategory($this->categoryId ?: null, null, $this->ownBrandId())->modelKeys())],
                 'nameExtra' => ['nullable', 'string', 'max:255'],
             ],
             2 => $this->selectedCategory ? $this->parameterRules($this->selectedCategory) : [],
