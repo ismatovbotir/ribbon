@@ -91,6 +91,11 @@ class Show extends Component
     /** select_single: 'dropdown' or 'buttons'. */
     public string $paramInputStyle = CategoryParameter::INPUT_DROPDOWN;
 
+    /** Where the field sits in the seller's form: its titled group and its place in it. */
+    public string $paramGroup = 'extra';
+
+    public ?string $paramFormOrder = null;
+
     /** number: the value a new product starts with, and the smallest allowed value. */
     public ?string $paramDefaultNumber = null;
 
@@ -360,6 +365,8 @@ class Show extends Component
         $this->paramFilterable = $parameter->is_filterable;
         $this->paramActive = $parameter->is_active;
         $this->paramInputStyle = $parameter->input_style ?: CategoryParameter::INPUT_DROPDOWN;
+        $this->paramGroup = in_array($parameter->group_code, CategoryParameter::GROUPS, true) ? $parameter->group_code : 'extra';
+        $this->paramFormOrder = $parameter->form_order !== null ? (string) $parameter->form_order : null;
         $this->paramDefaultNumber = $parameter->default_number !== null ? (string) ($parameter->default_number + 0) : null;
         $this->paramMinValue = $parameter->min_value !== null ? (string) ($parameter->min_value + 0) : null;
         $this->paramMaxValue = $parameter->max_value !== null ? (string) ($parameter->max_value + 0) : null;
@@ -399,6 +406,8 @@ class Show extends Component
         $this->paramFilterable = true;
         $this->paramActive = true;
         $this->paramInputStyle = CategoryParameter::INPUT_DROPDOWN;
+        $this->paramGroup = 'extra';
+        $this->paramFormOrder = null;
         $this->paramDefaultNumber = null;
         $this->paramMinValue = null;
         $this->paramMaxValue = null;
@@ -507,9 +516,11 @@ class Show extends Component
             'paramFilterable' => ['boolean'],
             'paramActive' => ['boolean'],
             'paramInputStyle' => [Rule::in([CategoryParameter::INPUT_DROPDOWN, CategoryParameter::INPUT_BUTTONS])],
-            'paramDefaultNumber' => ['nullable', 'numeric'],
-            'paramMinValue' => ['nullable', 'numeric'],
-            'paramMaxValue' => ['nullable', 'numeric'],
+            'paramGroup' => [Rule::in(CategoryParameter::GROUPS)],
+            'paramFormOrder' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'paramDefaultNumber' => ['nullable', 'numeric', 'min:0'],
+            'paramMinValue' => ['nullable', 'numeric', 'min:0'],
+            'paramMaxValue' => ['nullable', 'numeric', 'min:0'],
             'paramPlaceholder.*' => ['nullable', 'string', 'max:120'],
         ];
 
@@ -571,6 +582,8 @@ class Show extends Component
             $parameter->is_filterable = $this->paramFilterable;
             $parameter->is_active = $this->paramActive;
             $parameter->input_style = $parameter->type === 'select_single' ? $this->paramInputStyle : null;
+            $parameter->group_code = $this->paramGroup;
+            $parameter->form_order = is_numeric($this->paramFormOrder) ? (int) $this->paramFormOrder : null;
             $parameter->default_number = $parameter->type === 'number' && is_numeric($this->paramDefaultNumber) ? $this->paramDefaultNumber : null;
             $parameter->min_value = $parameter->type === 'number' && is_numeric($this->paramMinValue) ? $this->paramMinValue : null;
             $parameter->max_value = $parameter->type === 'number' && is_numeric($this->paramMaxValue) ? $this->paramMaxValue : null;

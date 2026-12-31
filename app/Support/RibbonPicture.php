@@ -77,6 +77,17 @@ class RibbonPicture
             ];
         }
 
+        return self::fromSpecs($specs);
+    }
+
+    /**
+     * From specs already read (a saved product, or a form being filled in).
+     * Null until the width is known.
+     *
+     * @param  array<string, array{label: string, text: string, en: string, number: ?float}>  $specs  by parameter code
+     */
+    public static function fromSpecs(array $specs): ?self
+    {
         $width = $specs[CategoryParameter::CODE_RIBBON_WIDTH]['number'] ?? null;
 
         return $width !== null && $width > 0 ? new self($specs) : null;

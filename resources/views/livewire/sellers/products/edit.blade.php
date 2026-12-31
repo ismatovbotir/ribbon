@@ -49,8 +49,8 @@
     --}}
     <div
         x-data="{
-            tabs: ['details', 'specifications', 'pricing', 'images', 'integration'],
-            tab: 'details',
+            tabs: ['specifications', 'pricing', 'images', 'details', 'integration'],
+            tab: 'specifications',
             init() {
                 const fromHash = window.location.hash.slice(1);
                 if (this.tabs.includes(fromHash)) this.tab = fromHash;
@@ -68,17 +68,17 @@
         <div role="tablist" aria-label="{{ __('sellers.products.edit.tabs_label') }}" class="mb-6 flex snap-x overflow-x-auto border-b border-border-strong"
             x-on:keydown.right.prevent="step(1)" x-on:keydown.left.prevent="step(-1)">
             @foreach ([
-                'details' => __('sellers.products.edit.section_details'),
                 'specifications' => __('sellers.products.edit.section_specifications'),
                 'pricing' => __('sellers.products.edit.section_pricing'),
                 'images' => __('sellers.products.images.section_title'),
+                'details' => __('sellers.products.edit.section_details'),
                 'integration' => __('sellers.products.integration.title'),
             ] as $tabKey => $tabLabel)
                 <button type="button" role="tab" id="product-tab-{{ $tabKey }}" aria-controls="product-panel-{{ $tabKey }}" x-ref="tab-{{ $tabKey }}"
                     x-on:click="open('{{ $tabKey }}')"
                     x-bind:aria-selected="tab === '{{ $tabKey }}' ? 'true' : 'false'"
                     x-bind:tabindex="tab === '{{ $tabKey }}' ? 0 : -1"
-                    aria-selected="{{ $tabKey === 'details' ? 'true' : 'false' }}"
+                    aria-selected="{{ $tabKey === 'specifications' ? 'true' : 'false' }}"
                     class="flex h-11 shrink-0 snap-start items-center gap-2 border-b-[3px] border-transparent px-4 text-sm font-medium whitespace-nowrap text-text-secondary hover:text-text-primary aria-selected:border-accent-700 aria-selected:text-accent-700">
                     {{ $tabLabel }}
                     @if ($tabKey === 'images')
@@ -88,12 +88,13 @@
             @endforeach
         </div>
 
-        {{-- 1. Category & Details --}}
-        <div role="tabpanel" id="product-panel-details" aria-labelledby="product-tab-details" tabindex="0" x-show="tab === 'details'" class="rounded-md border border-border bg-surface-raised">
+        {{-- 1. What the product is: category, brand, then the category's fields --}}
+        <div role="tabpanel" id="product-panel-specifications" aria-labelledby="product-tab-specifications" tabindex="0" x-show="tab === 'specifications'" class="rounded-md border border-border bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
-                <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.edit.section_details') }}</h2>
+                <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.edit.section_specifications') }}</h2>
             </div>
-            <form wire:submit="saveDetails" class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
+            <form wire:submit="saveSpecifications" class="p-5">
+                <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                     <p class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.edit.category_label') }}</p>
                     <p class="flex h-9 items-center rounded-sm border border-border bg-surface-sunken px-3 text-base text-text-secondary">
@@ -116,65 +117,12 @@
                     @enderror
                 </div>
 
-                <div class="sm:col-span-2">
-                    <p class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.edit.generated_name_label') }}</p>
-                    <p class="flex min-h-9 items-center rounded-sm border border-border bg-surface-sunken px-3 py-1.5 font-mono text-sm text-text-secondary">
-                        {{ $this->previewName !== '' ? $this->previewName : __('sellers.products.edit.generated_name_empty') }}
-                    </p>
-                    <p class="mt-1 text-xs text-text-muted">{{ __('sellers.products.edit.generated_name_caption') }}</p>
                 </div>
 
-                <div class="sm:col-span-2">
-                    <label for="field-nameExtra" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.edit.name_extra_label') }}</label>
-                    <x-input id="field-nameExtra" type="text" wire:model.blur="nameExtra" placeholder="{{ __('sellers.products.create.name_extra_placeholder') }}" :error="$errors->has('nameExtra')" />
-                    <p class="mt-1 text-xs text-text-muted">{{ __('sellers.products.edit.name_extra_caption') }}</p>
-                    @error('nameExtra')
-                        <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
-                    @enderror
-                </div>
-
-<div class="sm:col-span-2">
-                    <label for="moq-pcs" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.moq_label') }} <span class="text-danger-600">*</span></label>
-                    <div class="flex items-center gap-2">
-                        <x-input id="moq-pcs" type="number" min="1" step="1" wire:model="moqPcs" class="w-44 text-right" :error="$errors->has('moqPcs')" aria-describedby="moq-pcs-hint" />
-                        <x-select id="moq-unit" wire:model="moqUnit" class="w-32" aria-label="{{ __('sellers.products.moq_unit_label') }}" :error="$errors->has('moqUnit')">
-                            @foreach (\App\Models\Category::ALL_UNITS as $moqOption)
-                                @if ($moqOption === 'pcs' || isset($this->pricesByUnit[$moqOption]))
-                                    <option value="{{ $moqOption }}">{{ $moqOption === 'pcs' ? $product->category->pcsUnitName() : __('sellers.products.unit.'.$moqOption) }}</option>
-                                @endif
-                            @endforeach
-                        </x-select>
-                    </div>
-                    <p id="moq-pcs-hint" class="mt-1 text-xs text-text-muted">{{ __('sellers.products.moq_caption') }}</p>
-                    @error('moqPcs')
-                        <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                <div class="flex justify-end sm:col-span-2">
-                    <x-button type="submit" variant="secondary" size="sm" wire:loading.attr="disabled" wire:target="saveDetails">
-                        {{ __('sellers.products.edit.save_details') }}
-                    </x-button>
-                </div>
-            </form>
-        </div>
-
-        {{-- 2. Specifications --}}
-        <div role="tabpanel" id="product-panel-specifications" aria-labelledby="product-tab-specifications" tabindex="0" x-show="tab === 'specifications'" x-cloak class="rounded-md border border-border bg-surface-raised">
-            <div class="border-b border-border bg-surface-subtle px-5 py-3">
-                <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.edit.section_specifications') }}</h2>
-            </div>
-            <form wire:submit="saveSpecifications" class="p-5">
                 @if ($category->parameters->isEmpty())
                     <p class="text-sm text-text-secondary">{{ __('sellers.products.no_parameters') }}</p>
                 @else
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        @foreach ($category->parameters as $parameter)
-                            <div wire:key="edit-param-{{ $parameter->id }}" class="{{ $parameter->type === 'select_multiple' ? 'sm:col-span-2' : '' }}">
-                                @include('livewire.sellers.products.partials.parameter-field', ['parameter' => $parameter])
-                            </div>
-                        @endforeach
-                    </div>
+                    @include('livewire.sellers.products.partials.specifications', ['category' => $category, 'keyPrefix' => 'edit'])
 
                     <div class="mt-4 flex justify-end">
                         <x-button type="submit" variant="secondary" size="sm" wire:loading.attr="disabled" wire:target="saveSpecifications">
@@ -185,7 +133,7 @@
             </form>
         </div>
 
-        {{-- 3. Pricing --}}
+        {{-- 2. Pricing and minimum order --}}
         <div role="tabpanel" id="product-panel-pricing" aria-labelledby="product-tab-pricing" tabindex="0" x-show="tab === 'pricing'" x-cloak class="rounded-md border border-border bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.edit.section_pricing') }}</h2>
@@ -302,10 +250,34 @@
                         </tbody>
                     </table>
                 </div>
+
+                {{-- Minimum order: saved on its own --}}
+                <form wire:submit="saveMoq" class="mt-6 border-t border-border pt-5">
+<div class="sm:col-span-2">
+                    <label for="moq-pcs" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.moq_label') }} <span class="text-danger-600">*</span></label>
+                    <div class="flex items-center gap-2">
+                        <x-input id="moq-pcs" type="number" min="1" step="1" wire:model="moqPcs" class="w-44 text-right" :error="$errors->has('moqPcs')" aria-describedby="moq-pcs-hint" />
+                        <x-select id="moq-unit" wire:model="moqUnit" class="w-32" aria-label="{{ __('sellers.products.moq_unit_label') }}" :error="$errors->has('moqUnit')">
+                            @foreach (\App\Models\Category::ALL_UNITS as $moqOption)
+                                @if ($moqOption === 'pcs' || isset($this->pricesByUnit[$moqOption]))
+                                    <option value="{{ $moqOption }}">{{ $moqOption === 'pcs' ? $product->category->pcsUnitName() : __('sellers.products.unit.'.$moqOption) }}</option>
+                                @endif
+                            @endforeach
+                        </x-select>
+                    </div>
+                    <p id="moq-pcs-hint" class="mt-1 text-xs text-text-muted">{{ __('sellers.products.moq_caption') }}</p>
+                    @error('moqPcs')
+                        <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                    @enderror
+                </div>
+                    <div class="mt-4 flex justify-end">
+                        <x-button type="submit" variant="secondary" size="sm" wire:loading.attr="disabled" wire:target="saveMoq">{{ __('sellers.products.edit.save_details') }}</x-button>
+                    </div>
+                </form>
             </div>
         </div>
 
-        {{-- 4. Images --}}
+        {{-- 3. Images --}}
         <div role="tabpanel" id="product-panel-images" aria-labelledby="product-tab-images" tabindex="0" x-show="tab === 'images'" x-cloak class="rounded-md border border-border bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.images.section_title') }}</h2>
@@ -361,6 +333,37 @@
                 <p class="mt-2 text-xs text-text-muted">{{ __('sellers.products.images.count_caption', ['count' => $this->images->count()]) }}</p>
             </div>
         </div>
+        {{-- 4. Name: made by the system; the seller may add a few words --}}
+        <div role="tabpanel" id="product-panel-details" aria-labelledby="product-tab-details" tabindex="0" x-show="tab === 'details'" x-cloak class="rounded-md border border-border bg-surface-raised">
+            <div class="border-b border-border bg-surface-subtle px-5 py-3">
+                <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.edit.section_details') }}</h2>
+            </div>
+            <form wire:submit="saveDetails" class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
+                <div class="sm:col-span-2">
+                    <p class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.edit.generated_name_label') }}</p>
+                    <p class="flex min-h-9 items-center rounded-sm border border-border bg-surface-sunken px-3 py-1.5 font-mono text-sm text-text-secondary">
+                        {{ $this->previewName !== '' ? $this->previewName : __('sellers.products.edit.generated_name_empty') }}
+                    </p>
+                    <p class="mt-1 text-xs text-text-muted">{{ __('sellers.products.edit.generated_name_caption') }}</p>
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label for="field-nameExtra" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.edit.name_extra_label') }}</label>
+                    <x-input id="field-nameExtra" type="text" wire:model.blur="nameExtra" placeholder="{{ __('sellers.products.create.name_extra_placeholder') }}" :error="$errors->has('nameExtra')" />
+                    <p class="mt-1 text-xs text-text-muted">{{ __('sellers.products.edit.name_extra_caption') }}</p>
+                    @error('nameExtra')
+                        <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div class="flex justify-end sm:col-span-2">
+                    <x-button type="submit" variant="secondary" size="sm" wire:loading.attr="disabled" wire:target="saveDetails">
+                        {{ __('sellers.products.edit.save_details') }}
+                    </x-button>
+                </div>
+            </form>
+        </div>
+
         {{-- 5. Integration: optional codes for the seller's own systems; never shown to buyers --}}
         <div role="tabpanel" id="product-panel-integration" aria-labelledby="product-tab-integration" tabindex="0" x-show="tab === 'integration'" x-cloak class="rounded-md border border-border bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">

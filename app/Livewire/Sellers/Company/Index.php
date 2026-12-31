@@ -45,10 +45,6 @@ class Index extends Component
     #[Locked]
     public bool $confirmed = false;
 
-    /** The Owner pressed "Correct the INN" on a company under review. */
-    #[Locked]
-    public bool $correcting = false;
-
     /** Filled in from the register when we can match it; the user can change it. */
     public ?int $regionId = null;
 
@@ -95,34 +91,8 @@ class Index extends Component
     private function canEdit(?Seller $seller): bool
     {
         return $seller === null
-            || (($seller->status === 'rejected' || ($seller->status === 'pending' && $this->correcting))
-                && Auth::user()->isOwnerOf($seller));
-    }
-
-    private function canCorrect(?Seller $seller): bool
-    {
-        return $seller?->status === 'pending' && ! $this->correcting && Auth::user()->isOwnerOf($seller);
-    }
-
-    /** The company stays in review as it is until the corrected one is sent. */
-    public function startCorrection(): void
-    {
-        $seller = $this->seller();
-
-        abort_unless($this->canCorrect($seller), 403);
-
-        $this->changeInn();
-        $this->inn = $seller->vat_number;
-        $this->phone = $seller->phone;
-        $this->mapUrl = (string) $seller->map_url;
-        $this->correcting = true;
-    }
-
-    public function cancelCorrection(): void
-    {
-        $this->changeInn();
-        $this->logo = null;
-        $this->correcting = false;
+            // Once sent for review the company is fixed: only a rejected one can be sent again.
+            || ($seller->status === 'rejected' && Auth::user()->isOwnerOf($seller));
     }
 
     #[Computed]
@@ -313,7 +283,6 @@ class Index extends Component
         $seller ? $seller->resubmit($data) : Seller::apply(Auth::user(), $data);
 
         $this->logo = null;
-        $this->correcting = false;
     }
 
     public function render()
@@ -326,7 +295,6 @@ class Index extends Component
             'seller' => $seller,
             'lastRejection' => $lastRejection,
             'canEdit' => $this->canEdit($seller),
-            'canCorrect' => $this->canCorrect($seller),
         ])->layout('layouts.seller', [
             'title' => __('sellers.nav.section_company'),
             'breadcrumb' => [['label' => __('sellers.nav.section_company')]],

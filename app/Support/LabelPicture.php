@@ -24,6 +24,20 @@ class LabelPicture
     /** Liner plus label, in mm: only for the roll's drawn diameter, never shown as a number. */
     private const THICKNESS = 0.15;
 
+    /**
+     * Typical thickness of one wound layer in mm, by the material's English
+     * name: face stock, adhesive and liner for labels, the tape alone for
+     * textile. Averages from makers' data sheets; they only size the drawing.
+     */
+    private const THICKNESSES = [
+        'vellum' => 0.16, 'coated paper (semi-gloss)' => 0.15, 'pp' => 0.14, 'pet' => 0.12, 'polyimide' => 0.11,
+        'nylon taffeta' => 0.11, 'polyester satin' => 0.16, 'polyester taffeta' => 0.12, 'acetate satin' => 0.15,
+        'cotton' => 0.25, 'non-woven' => 0.2, 'tyvek' => 0.17, 'tpu / silicone-feel' => 0.3,
+    ];
+
+    /** A roll is never wound solid: winding tension leaves about this much air between layers. */
+    private const WINDING_SLACK = 1.06;
+
     /** Liner colour by the option's English name: [fill, edge]. */
     private const LINERS = [
         'white' => ['#F4F2EA', '#BDB8A8'], 'yellow' => ['#F2D64B', '#B79C1F'], 'blue' => ['#7FA8D9', '#4F7DB3'],
@@ -89,6 +103,17 @@ class LabelPicture
             ];
         }
 
+        return self::fromSpecs($specs);
+    }
+
+    /**
+     * From specs already read (a saved product, or a form being filled in).
+     * Null until the width is known (and, for TT labels, the height).
+     *
+     * @param  array<string, array{label: string, text: string, en: string, number: ?float}>  $specs  by parameter code
+     */
+    public static function fromSpecs(array $specs): ?self
+    {
         if (($specs[CategoryParameter::CODE_TEXTILE_WIDTH]['number'] ?? 0) > 0) {
             return new self($specs, true);
         }
@@ -140,12 +165,12 @@ class LabelPicture
         $svg .= $line($a, $b).$line([$a[0], $y - 5], [$a[0], $y + 5]).$line([$b[0], $y - 5], [$b[0], $y + 5])
             .$text(($a[0] + $b[0]) / 2, $y - 10, $width['label'].' '.$width['text']);
 
-        // Height: beside the first whole label on the strip.
+        // Height: beside the row of labels that faces the viewer.
         if (! $this->textile && $scene['labelTop'] !== null) {
             $height = $this->spec(CategoryParameter::CODE_LABEL_HEIGHT);
             // Left of the whole roll, so the text never lies on it.
             $x = $at(0, 0)[0] - 12;
-            [$a, $b] = [[$x, $at(0, $scene['labelTop'])[1]], [$x, $at(0, $scene['labelTop'] + $height['number'])[1]]];
+            [$a, $b] = [[$x, $at(0, $scene['labelTop'])[1]], [$x, $at(0, $scene['labelBottom'])[1]]];
             $svg .= $line($a, $b).$line([$x - 5, $a[1]], [$x + 5, $a[1]]).$line([$x - 5, $b[1]], [$x + 5, $b[1]])
                 .'<text x="'.round($x - 8, 1).'" y="'.round(($a[1] + $b[1]) / 2, 1).'" text-anchor="middle" font-size="13" fill="'.self::TEXT.'" '.self::FONT.' transform="rotate(-90 '.round($x - 8, 1).' '.round(($a[1] + $b[1]) / 2, 1).')">'.e($height['label'].' '.$height['text']).'</text>';
         }
@@ -239,7 +264,7 @@ class LabelPicture
      * hanging down, to scale. Drawn in the same style as the ribbon picture.
      *
      * @param  array{0: float, 1: float, 2: float, 3: float}  $box
-     * @return array{svg: string, at: \Closure, left: float, right: float, axis: float, labelLeft: float, labelTop: ?float}
+     * @return array{svg: string, at: \Closure, left: float, right: float, axis: float, labelLeft: float, labelTop: ?float, labelBottom: ?float}
      */
     private function scene(array $box): array
     {
@@ -249,7 +274,11 @@ class LabelPicture
         $gap = $this->textile ? 0.0 : max(0.0, min(20.0, (float) ($this->spec(CategoryParameter::CODE_LABEL_GAP)['number'] ?? 3)));
         $rowGap = $across > 1 ? max(0.0, min(5.0, (float) ($this->spec(CategoryParameter::CODE_LABEL_ROW_GAP)['number'] ?? 0))) : 0.0;
         $edge = $this->textile ? 0.0 : 1.5;            // liner past the labels on each side, mm
-        $width = $across * $labelWidth + ($across - 1) * $rowGap + 2 * $edge;
+        // "Width" is the whole row: with several labels across, each one is the
+        // width less the gaps between them, divided by their number.
+        $rowWidth = $labelWidth;
+        $labelWidth = max(1.0, ($rowWidth - ($across - 1) * $rowGap) / $across);
+        $width = $rowWidth + 2 * $edge;
 
         [$outer, $coreOuter, $coreInner] = $this->diameters($labelHeight + $gap, $across);
         [$r, $rCore, $rHole] = [$outer / 2, $coreOuter / 2, $coreInner / 2];
@@ -262,7 +291,7 @@ class LabelPicture
         $right = $left + $width;
         // The strip leaves the front of the roll and hangs below it: about two labels' worth.
         $pitch = $labelHeight + $gap;
-        $hang = $this->textile ? $r * 0.9 : max($r * 0.7, min($r * 2.4, $pitch * 1.7));
+        $hang = $this->textile ? $r * 0.9 : 0.0;
         [$stripTop, $stripBottom] = [$axis + $r * 0.35, 2 * $r + $hang];
         $totalWidth = $right + $r * $k;
         $scale = min(($box[2] - $box[0]) / $totalWidth, ($box[3] - $box[1]) / $stripBottom);
@@ -283,9 +312,13 @@ class LabelPicture
             .'<g transform="translate('.$n($dx).' '.$n($dy).') scale('.round($scale, 4).')">';
 
         // The wound roll: body, then the near end face with its layers and the core.
+        // A label roll shows its labels on the outer turn and has no loose strip.
         $body = 'M'.$n($left).' 0L'.$n($right).' 0A'.$n($r * $k).' '.$n($r).' 0 0 1 '.$n($right).' '.$n(2 * $r)
             .'L'.$n($left).' '.$n(2 * $r).'A'.$n($r * $k).' '.$n($r).' 0 0 1 '.$n($left).' 0Z';
-        $svg .= '<path d="'.$body.'" fill="'.$fill.'" stroke="'.$stroke.'" stroke-width="1" '.$thin.'/><path d="'.$body.'" fill="url(#'.$id.'s)"/>'
+        $wound = $this->textile ? ['', 0.0, 0.0] : $this->woundLabels($body, $id, $left, $edge, $width, $axis, $r, $k, $labelWidth, $labelHeight, $gap, $rowGap, $across);
+        $svg .= '<path d="'.$body.'" fill="'.$fill.'" stroke="'.$stroke.'" stroke-width="1" '.$thin.'/>'
+            .$wound[0]
+            .'<path d="'.$body.'" fill="url(#'.$id.'s)"/>'
             .$ellipse($right, $r, 'fill="'.$fill.'" stroke="'.$stroke.'" stroke-width="1" '.$thin)
             .$ellipse($right, $r, 'fill="url(#'.$id.'f)"');
 
@@ -296,45 +329,78 @@ class LabelPicture
         $svg .= $ellipse($right, $rCore, 'fill="#D8B483" stroke="#A9824F" stroke-width="1" '.$thin)
             .$ellipse($right, $rHole, 'fill="#FAFAFA" stroke="rgba(21,24,27,.3)" stroke-width=".8" '.$thin);
 
-        // The strip coming off the front of the roll.
-        $svg .= '<rect x="'.$n($left).'" y="'.$n($stripTop).'" width="'.$n($width).'" height="'.$n($stripBottom - $stripTop).'" fill="'.$fill.'" stroke="'.$stroke.'" stroke-width="1" '.$thin.'/>';
+        // The strip coming off the front of the roll: textile tape only.
+        $svg .= ! $this->textile ? '' : '<rect x="'.$n($left).'" y="'.$n($stripTop).'" width="'.$n($width).'" height="'.$n($stripBottom - $stripTop).'" fill="'.$fill.'" stroke="'.$stroke.'" stroke-width="1" '.$thin.'/>';
 
         $labelLeft = $left + $edge;
-        $labelTop = null;
-
-        if (! $this->textile) {
-            $svg .= '<g clip-path="url(#'.$id.'c)">';
-            $corner = min(2.0, $labelWidth * 0.06, $labelHeight * 0.06);
-
-            // Rows from just under the roll's shadow down past the cut end.
-            for ($y = $stripTop + max($gap, 2.0); $y < $stripBottom; $y += $pitch) {
-                if ($labelTop === null && $y + $labelHeight <= $stripBottom) {
-                    $labelTop = $y;
-                }
-
-                for ($column = 0; $column < $across; $column++) {
-                    $svg .= '<rect data-label x="'.$n($labelLeft + $column * ($labelWidth + $rowGap)).'" y="'.$n($y).'" width="'.$n($labelWidth).'" height="'.$n($labelHeight).'" rx="'.$n($corner).'" fill="#FFFFFF" stroke="rgba(21,24,27,.28)" stroke-width=".8" '.$thin.'/>'
-                        .($this->rfid() ? $this->inlay($labelLeft + $column * ($labelWidth + $rowGap), $y, $labelWidth, $labelHeight) : '');
-                }
-
-                if ($this->blackMark()) {
-                    // The mark sits in the gap between two rows, across the liner.
-                    $mark = max(1.5, min(3.0, $gap ?: 3.0));
-                    $svg .= '<rect data-black-mark x="'.$n($left).'" y="'.$n($y - ($gap + $mark) / 2).'" width="'.$n($width).'" height="'.$n($mark).'" fill="#1D1F22"/>';
-                }
-            }
-
-            $svg .= '</g>';
-        }
+        [$labelTop, $labelBottom] = $this->textile ? [null, null] : [$wound[1], $wound[2]];
 
         // The roll's shadow on the top of the strip.
-        $svg .= '<rect x="'.$n($left).'" y="'.$n($stripTop).'" width="'.$n($width).'" height="'.$n($stripBottom - $stripTop).'" fill="url(#'.$id.'h)"/>';
+        $svg .= ! $this->textile ? '' : '<rect x="'.$n($left).'" y="'.$n($stripTop).'" width="'.$n($width).'" height="'.$n($stripBottom - $stripTop).'" fill="url(#'.$id.'h)"/>';
 
         return [
             'svg' => $svg.'</g>',
             'at' => fn (float $x, float $y): array => [$x * $scale + $dx, $y * $scale + $dy],
-            'left' => $left, 'right' => $right, 'axis' => $axis, 'labelLeft' => $labelLeft, 'labelTop' => $labelTop,
+            'left' => $left, 'right' => $right, 'axis' => $axis, 'labelLeft' => $labelLeft, 'labelTop' => $labelTop, 'labelBottom' => $labelBottom,
         ];
+    }
+
+    /**
+     * Labels on the roll itself: rolls are wound face out, so the outer turn
+     * shows its labels. Each one follows the curve of the roll, so rows near
+     * the top and bottom edges look shorter, as on a real roll. One row faces
+     * the viewer squarely; its top and bottom are returned for the height line.
+     *
+     * @return array{0: string, 1: float, 2: float} svg, top and bottom of the front row
+     */
+    private function woundLabels(string $body, string $id, float $left, float $edge, float $width, float $axis, float $r, float $k, float $labelWidth, float $labelHeight, float $gap, float $rowGap, int $across): array
+    {
+        $n = fn (float $v): string => (string) round($v, 2);
+        // A point of the visible half: angle from the top of the roll, position along it.
+        $point = fn (float $x, float $angle): string => $n($x - $k * $r * sin($angle)).' '.$n($axis - $r * cos($angle));
+        // A patch of the surface between two angles and two positions along the roll.
+        $patch = function (float $x1, float $x2, float $a, float $b) use ($point): string {
+            $steps = max(2, (int) ceil(($b - $a) / 0.2));
+            $path = '';
+
+            for ($i = 0; $i <= $steps; $i++) {
+                $path .= ($i ? 'L' : 'M').$point($x1, $a + ($b - $a) * $i / $steps);
+            }
+
+            for ($i = $steps; $i >= 0; $i--) {
+                $path .= 'L'.$point($x2, $a + ($b - $a) * $i / $steps);
+            }
+
+            return $path.'Z';
+        };
+
+        $span = min(M_PI, $labelHeight / $r);
+        $pitch = max(0.02, ($labelHeight + $gap) / $r);
+        $front = M_PI / 2 - $span / 2;
+        $first = $front - $pitch * ceil(($front + $span) / $pitch);
+        $mark = max(1.5, min(3.0, $gap ?: 3.0)) / $r;
+        $svg = '<defs><clipPath id="'.$id.'b"><path d="'.$body.'"/></clipPath></defs><g clip-path="url(#'.$id.'b)">';
+
+        for ($from = $first, $rows = 0; $from < M_PI && $rows < 80; $from += $pitch, $rows++) {
+            [$a, $b] = [max(0.0, $from), min(M_PI, $from + $span)];
+
+            if ($b > $a) {
+                for ($column = 0; $column < $across; $column++) {
+                    $x = $left + $edge + $column * ($labelWidth + $rowGap);
+                    $svg .= '<path data-label d="'.$patch($x, $x + $labelWidth, $a, $b).'" fill="#FFFFFF" stroke="rgba(21,24,27,.28)" stroke-width=".8" vector-effect="non-scaling-stroke"/>';
+                }
+            }
+
+            // The mark sits in the gap before the row, across the whole liner.
+            $middle = $from - $gap / $r / 2;
+            [$a, $b] = [max(0.0, $middle - $mark / 2), min(M_PI, $middle + $mark / 2)];
+
+            if ($this->blackMark() && $b > $a) {
+                $svg .= '<path data-black-mark d="'.$patch($left, $left + $width, $a, $b).'" fill="#1D1F22"/>';
+            }
+        }
+
+        return [$svg.'</g>', $axis - $r * cos($front), $axis - $r * cos($front + $span)];
     }
 
     /** Labels side by side: 1 unless the product says more (at most 4 are drawn). */
@@ -344,7 +410,10 @@ class LabelPicture
             return 1;
         }
 
-        return max(1, min(4, (int) ($this->spec(CategoryParameter::CODE_LABEL_ACROSS)['en'] ?? 1)));
+        $across = $this->spec(CategoryParameter::CODE_LABEL_ACROSS);
+
+        // A typed number; older data may still hold it as a chosen option.
+        return max(1, min(4, (int) ($across['number'] ?? $across['en'] ?? 1)));
     }
 
     private function blackMark(): bool
@@ -368,10 +437,14 @@ class LabelPicture
 
         $metres = $this->textile
             ? (float) ($this->spec(CategoryParameter::CODE_TEXTILE_LENGTH)['number'] ?? 100)
-            : (float) ($this->spec(CategoryParameter::CODE_LABEL_PER_ROLL)['number'] ?? 1000) / $across * $pitch / 1000;
+            // "Labels per roll" counts rows: a row of three across is one step of the roll.
+            : (float) ($this->spec(CategoryParameter::CODE_LABEL_PER_ROLL)['number'] ?? 1000) * $pitch / 1000;
         $metres = max(5, min(600, $metres));
 
-        return [sqrt(4 * $metres * 1000 * self::THICKNESS / M_PI + $coreOuter ** 2), $coreOuter, $inner];
+        $material = $this->spec($this->textile ? CategoryParameter::CODE_TEXTILE_MATERIAL : CategoryParameter::CODE_LABEL_MATERIAL)['en'] ?? '';
+        $layer = (self::THICKNESSES[$material] ?? self::THICKNESS) * self::WINDING_SLACK;
+
+        return [sqrt(4 * $metres * 1000 * $layer / M_PI + $coreOuter ** 2), $coreOuter, $inner];
     }
 
     /**

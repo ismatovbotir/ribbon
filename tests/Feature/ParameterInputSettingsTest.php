@@ -4,10 +4,13 @@ namespace Tests\Feature;
 
 use App\Livewire\Admin\Categories\Show as AdminCategoryShow;
 use App\Livewire\Sellers\Products\Create;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\CategoryParameter;
 use App\Models\City;
 use App\Models\Country;
+use App\Models\Product;
+use App\Models\ProductParameterValue;
 use App\Models\Region;
 use App\Models\Role;
 use App\Models\Seller;
@@ -15,6 +18,7 @@ use App\Models\User;
 use App\Support\UzbekRibbonTerm;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\LabelRfidSeeder;
+use Database\Seeders\ParameterFormLayoutSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -113,7 +117,7 @@ class ParameterInputSettingsTest extends TestCase
         $component = Livewire::actingAs($seller)->test(Create::class)
             ->set('categoryId', $category->id)
             ->assertSet("parameterValues.{$rowGap->id}", '0')
-            ->set('step', 2)
+            ->set('step', 1)
             ->set("parameterValues.{$rowGap->id}", '6')
             ->call('nextStep')
             ->assertHasErrors(["parameterValues.{$rowGap->id}"]);
@@ -157,7 +161,7 @@ class ParameterInputSettingsTest extends TestCase
 
         $component = Livewire::actingAs($seller)->test(Create::class)
             ->set('categoryId', $category->id)
-            ->set('step', 2)
+            ->set('step', 1)
             ->set("parameterValues.{$type->id}", $this->optionId($type, 'Cable'))
             ->set("parameterValues.{$width->id}", '5')
             // "Universal" is the default, so the models field is hidden: what a tampered request sends is dropped.
@@ -212,5 +216,73 @@ class ParameterInputSettingsTest extends TestCase
             ['uz' => 'ribbon', 'ru' => 'lenta', 'en' => 'lenta'],
             UzbekRibbonTerm::fixTranslations(['uz' => 'lenta', 'ru' => 'lenta', 'en' => 'lenta']),
         );
+    }
+
+    public function test_the_seller_form_shows_fields_in_titled_groups_without_changing_the_title_order(): void
+    {
+        $this->seed(CatalogSeeder::class);
+        $seller = $this->sellerOwner();
+        $labels = Category::where('name->en', 'TT labels')->firstOrFail();
+
+        $groups = $labels->formGroups();
+        // The ribbon type is not asked: it comes from the compatibility table.
+        $this->assertSame(['main', 'size', 'roll'], $groups->keys()->all());
+        $this->assertFalse($this->parameter('Textile labels', 'Recommended ribbon type')->is_active);
+        $this->assertSame(['Material', 'Adhesive', 'Liner colour', 'RFID'], $groups['main']->map(fn ($p) => $p->name['en'])->values()->all());
+        $this->assertSame(['Width', 'Height', 'Gap', 'Labels across', 'Gap between labels in a row', 'Black mark'], $groups['size']->map(fn ($p) => $p->name['en'])->values()->all());
+
+        // Every seeded field has a place; the title still follows sort_order (width first).
+        $this->assertSame(0, CategoryParameter::whereNull('group_code')->count());
+        $this->assertSame('Width', $labels->parameters->first()->name['en']);
+
+        // "Labels across" is typed, from 1 to 10.
+        $across = $this->parameter('TT labels', 'Labels across');
+        $this->assertSame(['number', 1.0, 10.0, 0], [$across->type, $across->min_value, $across->max_value, $across->options->count()]);
+
+        $width = $this->parameter('TT labels', 'Width');
+        $height = $this->parameter('TT labels', 'Height');
+
+        // The picture appears beside the fields once the size is known.
+        Livewire::actingAs($seller)->test(Create::class)->set('categoryId', $labels->id)
+            ->assertSeeInOrder([__('sellers.products.groups.main'), __('sellers.products.groups.size'), __('sellers.products.groups.roll')])
+            ->assertSee(__('sellers.products.preview.empty'))
+            ->set("parameterValues.{$across->id}", '11')->call('nextStep')->assertHasErrors(["parameterValues.{$across->id}"])
+            // No number may be negative, even where the admin set no minimum.
+            ->set("parameterValues.{$width->id}", '-5')->call('nextStep')->assertHasErrors(["parameterValues.{$width->id}"])
+            ->set("parameterValues.{$across->id}", '2')->set("parameterValues.{$width->id}", '58')->set("parameterValues.{$height->id}", '40')
+            ->assertDontSee(__('sellers.products.preview.empty'))
+            ->assertSeeHtml('viewBox="0 0 480 480"');
+
+        // A category with one group shows no heading; staff can move a field to another group.
+        $os = $this->parameter('PDA / mobile computers', 'Operating system');
+        Livewire::actingAs($seller)->test(Create::class)->set('categoryId', $os->category_id)->assertDontSeeHtml('border-b border-border pb-1 text-sm font-semibold');
+        $this->assertSame(['main'], $os->category->formGroups()->keys()->all());
+
+        Livewire::actingAs($this->superAdmin())->test(AdminCategoryShow::class, ['category' => $os->category])
+            ->call('openEditDrawer', $os->id)->assertSet('paramGroup', 'main')
+            ->set('paramGroup', 'nope')->call('saveParameter')->assertHasErrors(['paramGroup'])
+            ->set('paramGroup', 'connect')->set('paramFormOrder', '7')->call('saveParameter')->assertHasNoErrors();
+        $this->assertSame(['connect', 7], [$os->fresh()->group_code, $os->fresh()->form_order]);
+    }
+
+    public function test_labels_across_chosen_as_an_option_becomes_a_number_on_existing_products(): void
+    {
+        $this->seed(CatalogSeeder::class);
+        $seller = $this->sellerOwner()->sellers()->firstOrFail();
+        $across = $this->parameter('TT labels', 'Labels across');
+
+        // Back to how live data looks before the change.
+        $across->forceFill(['type' => 'select_single', 'input_style' => 'buttons', 'min_value' => null, 'max_value' => null])->save();
+        $three = $across->options()->create(['value' => ['uz' => '3', 'ru' => '3', 'en' => '3'], 'sort_order' => 2]);
+        $product = Product::create(['seller_id' => $seller->id, 'category_id' => $across->category_id, 'brand_id' => Brand::noBrandId(), 'name' => 'L', 'slug' => ['uz' => 'l-uz', 'ru' => 'l-ru', 'en' => 'l-en']]);
+        $value = ProductParameterValue::create(['product_id' => $product->id, 'category_parameter_id' => $across->id]);
+        $value->options()->create(['category_parameter_option_id' => $three->id]);
+
+        ParameterFormLayoutSeeder::apply();
+
+        $this->assertSame('number', $across->fresh()->type);
+        $this->assertSame(3.0, (float) $value->fresh()->value_number);
+        $this->assertSame(0, $value->options()->count());
+        $this->assertSame(0, $across->options()->count());
     }
 }

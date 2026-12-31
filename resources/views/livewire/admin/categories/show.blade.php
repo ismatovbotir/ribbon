@@ -228,6 +228,20 @@
                         <x-toggle wire:model="paramActive" :label="__('admin.ui.param_active')" :caption="__('admin.ui.param_active_caption')" />
                     </div>
 
+                    {{-- Where the field sits in the seller's product form --}}
+                    <div class="mb-4 grid grid-cols-2 gap-4">
+                        <x-field :label="__('admin.ui.param_group')" for="paramGroup" :hint="__('admin.ui.param_group_hint')" :error="$errors->first('paramGroup')">
+                            <x-select id="paramGroup" wire:model="paramGroup">
+                                @foreach (\App\Models\CategoryParameter::GROUPS as $groupCode)
+                                    <option value="{{ $groupCode }}">{{ __('sellers.products.groups.'.$groupCode) }}</option>
+                                @endforeach
+                            </x-select>
+                        </x-field>
+                        <x-field :label="__('admin.ui.param_form_order')" for="paramFormOrder" :hint="__('admin.ui.param_form_order_hint')" :error="$errors->first('paramFormOrder')">
+                            <x-input id="paramFormOrder" type="number" min="0" step="1" wire:model="paramFormOrder" :error="$errors->has('paramFormOrder')" />
+                        </x-field>
+                    </div>
+
                     {{-- How sellers are asked: input kind, default value, minimum, example --}}
                     <div x-show="$wire.paramType === 'select_single'" x-collapse class="mb-4">
                         <x-field :label="__('admin.ui.param_input_style')" for="paramInputStyle" :hint="__('admin.ui.param_input_style_hint')">
@@ -240,13 +254,13 @@
 
                     <div x-show="$wire.paramType === 'number'" x-collapse class="mb-4 grid grid-cols-3 gap-4">
                         <x-field :label="__('admin.ui.param_default_number')" for="paramDefaultNumber" :error="$errors->first('paramDefaultNumber')">
-                            <x-input id="paramDefaultNumber" type="number" step="any" wire:model.blur="paramDefaultNumber" class="font-mono" />
+                            <x-input id="paramDefaultNumber" type="number" min="0" step="any" wire:model.blur="paramDefaultNumber" class="font-mono" />
                         </x-field>
                         <x-field :label="__('admin.ui.param_min_value')" for="paramMinValue" :error="$errors->first('paramMinValue')">
-                            <x-input id="paramMinValue" type="number" step="any" wire:model.blur="paramMinValue" class="font-mono" />
+                            <x-input id="paramMinValue" type="number" min="0" step="any" wire:model.blur="paramMinValue" class="font-mono" />
                         </x-field>
                         <x-field :label="__('admin.ui.param_max_value')" for="paramMaxValue" :error="$errors->first('paramMaxValue')">
-                            <x-input id="paramMaxValue" type="number" step="any" wire:model.blur="paramMaxValue" class="font-mono" />
+                            <x-input id="paramMaxValue" type="number" min="0" step="any" wire:model.blur="paramMaxValue" class="font-mono" />
                         </x-field>
                     </div>
 

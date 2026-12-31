@@ -40,12 +40,6 @@
                     <x-fact :label="__('sellers.map_url_label')"><a href="{{ $seller->map_url }}" target="_blank" rel="noopener nofollow" class="text-accent-700 hover:underline">{{ __('sellers.map_open') }}</a></x-fact>
                 @endif
             </dl>
-            @if ($canCorrect)
-                <div class="mt-5 border-t border-border pt-5">
-                    <p class="text-sm text-text-secondary">{{ __('sellers.company.wrong_inn') }}</p>
-                    <x-button type="button" variant="secondary" class="mt-3" wire:click="startCorrection" wire:loading.attr="disabled" wire:target="startCorrection">{{ __('sellers.company.correct_inn') }}</x-button>
-                </div>
-            @endif
         @elseif (! $company || ! $confirmed)
             {{-- Step 1: INN --}}
             <form wire:key="inn-step" wire:submit="checkInn" class="max-w-lg" novalidate>
@@ -58,9 +52,6 @@
                         </x-button>
                     </div>
                 </x-field>
-                @if ($correcting)
-                    <x-button type="button" variant="ghost" class="mt-3" wire:click="cancelCorrection">{{ __('sellers.company.cancel_correction') }}</x-button>
-                @endif
             </form>
         @else
             {{-- Step 2: register data (read-only) + what the register doesn't have --}}
@@ -123,9 +114,6 @@
                     </x-field>
 
                     <div class="flex justify-end gap-2 lg:col-span-2">
-                        @if ($correcting)
-                            <x-button type="button" variant="ghost" wire:click="cancelCorrection">{{ __('sellers.company.cancel_correction') }}</x-button>
-                        @endif
                         <x-button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="submit, logo">
                             {{ $seller ? __('sellers.company.resubmit') : __('sellers.company.submit') }}
                         </x-button>

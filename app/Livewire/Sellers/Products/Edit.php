@@ -11,6 +11,9 @@ use App\Models\ProductParameterValue;
 use App\Models\ProductPrice;
 use App\Models\Seller;
 use App\Rules\CoreWidthFitsRibbon;
+use App\Support\LabelPicture;
+use App\Support\ProductPicture;
+use App\Support\RibbonPicture;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -185,6 +188,13 @@ class Edit extends Component
      * from the in-progress brand/category-parameter/extra form state — see
      * Product::composeLabel() for the exact composition rule.
      */
+    /** The drawing of a ribbon or label, from the form as it stands. Null for a product with photos. */
+    #[Computed]
+    public function picturePreview(): RibbonPicture|LabelPicture|null
+    {
+        return $this->images->isEmpty() ? ProductPicture::preview($this->product->category, $this->parameterValues) : null;
+    }
+
     #[Computed]
     public function previewName(): string
     {
@@ -217,23 +227,40 @@ class Edit extends Component
         );
     }
 
-    public function saveDetails(): void
+    /** The brand offered for this product: the category's brands, the company's own, and the one it has. */
+    protected function brandRule(): array
+    {
+        return ['required', Rule::in(Brand::forCategory($this->product->category_id, $this->product->brand_id, $this->seller()->ownBrandIdFor($this->product->category))->modelKeys())];
+    }
+
+    /** The minimum order, on the Pricing tab. */
+    public function saveMoq(): void
     {
         $this->authorizeOwnProduct($this->product);
 
         $this->validate([
-            'brandId' => ['required', Rule::in(Brand::forCategory($this->product->category_id, $this->product->brand_id, $this->seller()->ownBrandIdFor($this->product->category))->modelKeys())],
-            'nameExtra' => ['nullable', 'string', 'max:255'],
             'moqPcs' => ['required', 'integer', 'min:1', 'max:1000000'],
             'moqUnit' => ['required', Rule::in($this->product->prices()->pluck('unit')->push('pcs')->all())],
         ]);
 
-        $composed = $this->composeNameAndSlug();
-
         $this->product->setMoq((int) $this->moqPcs, $this->moqUnit);
 
+        session()->flash('status', __('sellers.products.edit.details_saved'));
+    }
+
+    /** The Name tab: the words the seller adds to the generated name. */
+    public function saveDetails(): void
+    {
+        $this->authorizeOwnProduct($this->product);
+
+        $this->validate(['nameExtra' => ['nullable', 'string', 'max:255']]);
+
+        // The brand is saved with the specifications; the name is composed from what is stored.
+        $this->brandId = $this->product->brand_id;
+
+        $composed = $this->composeNameAndSlug();
+
         $this->product->update([
-            'brand_id' => $this->brandId,
             'name_extra' => $this->nameExtra,
             'name' => $composed['name'],
             // Deliberate departure from Category's slug (frozen after
@@ -312,7 +339,7 @@ class Edit extends Component
 
             $rules[$key] = match ($parameter->type) {
                 'text' => [$requiredRule, 'string', 'max:255'],
-                'number' => array_values(array_filter([$requiredRule, 'numeric', $parameter->min_value !== null ? 'min:'.($parameter->min_value + 0) : null, $parameter->max_value !== null ? 'max:'.($parameter->max_value + 0) : null])),
+                'number' => array_values(array_filter([$requiredRule, 'numeric', 'min:'.$parameter->minimum(), $parameter->max_value !== null ? 'max:'.($parameter->max_value + 0) : null])),
                 'select_single' => [
                     $requiredRule,
                     Rule::exists('category_parameter_options', 'id')->where('category_parameter_id', $parameter->id),
@@ -339,9 +366,11 @@ class Edit extends Component
     {
         $this->authorizeOwnProduct($this->product);
 
-        $this->validate($this->parameterRules());
+        $this->validate(['brandId' => $this->brandRule(), ...$this->parameterRules()]);
 
         DB::transaction(function () {
+            $this->product->update(['brand_id' => $this->brandId]);
+
             foreach ($this->product->category->parameters as $parameter) {
                 $this->persistParameterValue($parameter);
             }

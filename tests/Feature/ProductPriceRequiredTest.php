@@ -81,20 +81,19 @@ class ProductPriceRequiredTest extends TestCase
         $form->call('goToStep', 5)->assertSet('step', 1);
 
         $form->call('submit')->assertHasNoErrors()->assertSet('step', 2)
-            ->call('submit')->assertSet('step', 3)
-            ->call('submit')->assertHasErrors(['pcsPrice'])->assertSet('step', 3);
+            ->call('submit')->assertHasErrors(['pcsPrice'])->assertSet('step', 2);
         $this->assertSame(0, Product::count());
 
-        $form->set('pcsPrice', '1500')->call('submit')->assertHasNoErrors()->assertSet('step', 4)
+        $form->set('pcsPrice', '1500')->call('submit')->assertHasNoErrors()->assertSet('step', 3)
             ->call('goToStep', 2)->assertSet('step', 2);
 
         // Create called early still checks everything and shows the step with the mistake.
-        $form->set('pcsPrice', '')->call('save')->assertHasErrors(['pcsPrice'])->assertSet('step', 3);
+        $form->set('pcsPrice', '')->call('save')->assertHasErrors(['pcsPrice'])->assertSet('step', 2);
         $this->assertSame(0, Product::count());
 
         // Last step: the address the system made is only shown; Create stores the one it composes itself.
-        $form->set('pcsPrice', '1500')->call('submit')->assertSet('step', 4)
-            ->call('submit')->assertSet('step', 5)->assertSee('/products/test-roll')
+        $form->set('pcsPrice', '1500')->call('submit')->assertSet('step', 3)
+            ->call('submit')->assertSet('step', 4)->assertSee('/products/test-roll')
             ->assertSee(__('sellers.products.create.address_intro'));
         $this->assertSame(0, Product::count());
 
@@ -189,7 +188,7 @@ class ProductPriceRequiredTest extends TestCase
         $this->assertSame(40, $product->fresh()->moqInPcs());
 
         // A unit the product doesn't have is refused.
-        $edit->set('moqUnit', 'pack')->call('saveDetails')->assertHasErrors(['moqUnit']);
+        $edit->set('moqUnit', 'pack')->call('saveMoq')->assertHasErrors(['moqUnit']);
 
         // Removing the box keeps the amount, in pcs.
         $edit->call('confirmRemove', 'box')->call('removeUnit')->assertSet('moqUnit', 'pcs')->assertSet('moqPcs', 40);

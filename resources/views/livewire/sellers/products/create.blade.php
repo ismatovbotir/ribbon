@@ -9,11 +9,10 @@
 
     @php
         $stepLabels = [
-            1 => __('sellers.products.create.section_details'),
-            2 => __('sellers.products.create.section_specifications'),
-            3 => __('sellers.products.create.section_price'),
-            4 => __('sellers.products.images.section_title'),
-            5 => __('sellers.products.create.section_address'),
+            1 => __('sellers.products.create.section_specifications'),
+            2 => __('sellers.products.create.section_price'),
+            3 => __('sellers.products.images.section_title'),
+            4 => __('sellers.products.create.section_address'),
         ];
 
         // Ribbons and labels are drawn from their parameters: no photo step.
@@ -23,7 +22,7 @@
     @endphp
 
     {{-- Steps: one part of the form at a time. A passed step is a button back to it. --}}
-    <ol class="mb-6 grid {{ count($stepLabels) === 4 ? 'grid-cols-4' : 'grid-cols-5' }} gap-2" aria-label="{{ __('sellers.products.create.steps_label') }}">
+    <ol class="mb-6 grid {{ count($stepLabels) === 3 ? 'grid-cols-3' : 'grid-cols-4' }} gap-2" aria-label="{{ __('sellers.products.create.steps_label') }}">
         @foreach ($stepLabels as $number => $label)
             @php $state = $number < $step ? 'done' : ($number === $step ? 'current' : 'next'); @endphp
             <li wire:key="step-{{ $number }}" @if ($state === 'current') aria-current="step" @endif>
@@ -52,10 +51,10 @@
     </ol>
 
     <form wire:submit="submit" class="space-y-6">
-        {{-- Category & Details --}}
+        {{-- 1. What the product is: category, brand, then the category's fields --}}
         <div @class(['rounded-md border border-border bg-surface-raised', 'hidden' => $step !== 1])>
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
-                <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.create.section_details') }}</h2>
+                <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.create.section_specifications') }}</h2>
             </div>
             <div class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
                 <div>
@@ -97,50 +96,21 @@
                     @enderror
                 </div>
 
-                <div class="sm:col-span-2">
-                    <p class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.create.generated_name_label') }}</p>
-                    <p class="flex min-h-9 items-center rounded-sm border border-border bg-surface-sunken px-3 py-1.5 font-mono text-sm text-text-secondary">
-                        {{ $this->previewName !== '' ? $this->previewName : __('sellers.products.create.generated_name_empty') }}
-                    </p>
-                    <p class="mt-1 text-xs text-text-muted">{{ __('sellers.products.create.generated_name_caption') }}</p>
-                </div>
-
-                <div class="sm:col-span-2">
-                    <label for="field-nameExtra" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.create.name_extra_label') }}</label>
-                    <x-input id="field-nameExtra" type="text" wire:model.blur="nameExtra" placeholder="{{ __('sellers.products.create.name_extra_placeholder') }}" :error="$errors->has('nameExtra')" />
-                    <p class="mt-1 text-xs text-text-muted">{{ __('sellers.products.create.name_extra_caption') }}</p>
-                    @error('nameExtra')
-                        <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
-                    @enderror
-                </div>
             </div>
-        </div>
-
-        {{-- Specifications --}}
-        <div @class(['rounded-md border border-border bg-surface-raised', 'hidden' => $step !== 2])>
-            <div class="border-b border-border bg-surface-subtle px-5 py-3">
-                <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.create.section_specifications') }}</h2>
-            </div>
-
-            <div class="p-5">
+            {{-- The category's own fields, in titled groups --}}
+            <div class="border-t border-border p-5">
                 @if (! $this->selectedCategory)
                     <p class="text-sm text-text-secondary">{{ __('sellers.products.create.specifications_hint') }}</p>
                 @elseif ($this->selectedCategory->parameters->isEmpty())
                     <p class="text-sm text-text-secondary">{{ __('sellers.products.no_parameters') }}</p>
                 @else
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        @foreach ($this->selectedCategory->parameters as $parameter)
-                            <div wire:key="create-param-{{ $parameter->id }}" class="{{ $parameter->type === 'select_multiple' ? 'sm:col-span-2' : '' }}">
-                                @include('livewire.sellers.products.partials.parameter-field', ['parameter' => $parameter])
-                            </div>
-                        @endforeach
-                    </div>
+                    @include('livewire.sellers.products.partials.specifications', ['category' => $this->selectedCategory, 'keyPrefix' => 'create'])
                 @endif
             </div>
         </div>
 
         {{-- Required pcs price; pack and box are added on the edit page --}}
-        <div @class(['rounded-md border border-border bg-surface-raised', 'hidden' => $step !== 3])>
+        <div @class(['rounded-md border border-border bg-surface-raised', 'hidden' => $step !== 2])>
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.create.section_price') }}</h2>
             </div>
@@ -234,7 +204,7 @@
 
         {{-- Images (up to 4, attached once the product is created) --}}
         @unless ($this->skipsPhotos)
-        <div @class(['rounded-md border border-border bg-surface-raised', 'hidden' => $step !== 4])>
+        <div @class(['rounded-md border border-border bg-surface-raised', 'hidden' => $step !== 3])>
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.images.section_title') }}</h2>
             </div>
@@ -281,13 +251,22 @@
         @endunless
 
         {{-- Address: the system makes it from the name; the seller only sees it --}}
-        @if ($step === 5)
+        @if ($step === 4)
             <div class="rounded-md border border-border bg-surface-raised">
                 <div class="border-b border-border bg-surface-subtle px-5 py-3">
                     <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.create.section_address') }}</h2>
                 </div>
                 <div class="p-5">
                     <p class="text-sm text-text-secondary">{{ __('sellers.products.create.address_intro') }}</p>
+
+                    <div class="mt-4">
+                        <label for="field-nameExtra" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.create.name_extra_label') }}</label>
+                        <x-input id="field-nameExtra" type="text" wire:model.blur="nameExtra" placeholder="{{ __('sellers.products.create.name_extra_placeholder') }}" :error="$errors->has('nameExtra')" />
+                        <p class="mt-1 text-xs text-text-muted">{{ __('sellers.products.create.name_extra_caption') }}</p>
+                        @error('nameExtra')
+                            <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                        @enderror
+                    </div>
 
                     <dl class="mt-4 space-y-3">
                         <div>
@@ -303,6 +282,7 @@
                     </dl>
 
                     <p class="mt-4 text-xs text-text-muted">{{ __('sellers.products.create.address_note') }}</p>
+
                 </div>
             </div>
         @endif

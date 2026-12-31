@@ -54,7 +54,7 @@
         <x-input id="{{ $fieldId }}" type="text" wire:model.blur="{{ $model }}" :placeholder="$textExample" :error="$errors->has($errorKey)" />
     @elseif ($parameter->type === 'number')
         <x-input id="{{ $fieldId }}" type="number" step="any" wire:model.blur="{{ $model }}" :error="$errors->has($errorKey)"
-            :min="$parameter->min_value !== null ? $parameter->min_value + 0 : null"
+            :min="$parameter->minimum()"
             :max="$parameter->max_value !== null ? $parameter->max_value + 0 : null"
             :x-bind:placeholder="$ribbonWidthId ? '$wire.parameterValues['.$ribbonWidthId.'] || \'\'' : null"
             :x-bind:min="$ribbonWidthId ? '$wire.parameterValues['.$ribbonWidthId.'] || null' : null"
@@ -62,7 +62,7 @@
         @if ($hint)
             <p id="{{ $fieldId }}-hint" class="mt-1 text-xs text-text-muted">{{ $hint }}</p>
         @elseif ($parameter->min_value !== null && $parameter->max_value !== null)
-            <p class="mt-1 text-xs text-text-muted">{{ __('sellers.products.range_value_hint', ['min' => $parameter->min_value + 0, 'max' => $parameter->max_value + 0, 'unit' => $parameter->unit]) }}</p>
+            <p class="mt-1 text-xs text-text-muted">{{ str_replace(' .', '.', __('sellers.products.range_value_hint', ['min' => $parameter->min_value + 0, 'max' => $parameter->max_value + 0, 'unit' => $parameter->unit])) }}</p>
         @elseif ($parameter->max_value !== null)
             <p class="mt-1 text-xs text-text-muted">{{ __('sellers.products.max_value_hint', ['max' => $parameter->max_value + 0, 'unit' => $parameter->unit]) }}</p>
         @elseif ($parameter->min_value !== null)
@@ -88,7 +88,7 @@
                 </label>
             @endforeach
             @unless ($parameter->is_required)
-                <button type="button" x-show="$wire.parameterValues[{{ $parameter->id }}]" x-on:click="$wire.parameterValues[{{ $parameter->id }}] = null" class="min-h-10 px-2 text-xs text-text-secondary underline hover:text-text-primary">{{ __('sellers.products.clear_choice') }}</button>
+                <button type="button" x-show="$wire.parameterValues[{{ $parameter->id }}]" x-on:click="$wire.parameterValues[{{ $parameter->id }}] = null; $dispatch('change')" class="min-h-10 px-2 text-xs text-text-secondary underline hover:text-text-primary">{{ __('sellers.products.clear_choice') }}</button>
             @endunless
         </div>
     @elseif ($asColourList)
@@ -106,7 +106,7 @@
             <ul x-show="open" x-cloak role="listbox" aria-labelledby="{{ $fieldId }}-label" class="absolute z-(--z-dropdown) mt-1 max-h-72 w-full overflow-y-auto rounded-sm border border-border-strong bg-surface py-1 shadow-md">
                 <template x-for="option in options" x-bind:key="option.id">
                     <li role="option" x-bind:aria-selected="current && current.id === option.id">
-                        <button type="button" x-on:click="$wire.parameterValues[{{ $parameter->id }}] = option.id; open = false" class="flex min-h-10 w-full items-center gap-2 px-3 text-left text-sm text-text-primary hover:bg-surface-hover" x-bind:class="current && current.id === option.id ? 'bg-accent-50 font-semibold' : ''">
+                        <button type="button" x-on:click="$wire.parameterValues[{{ $parameter->id }}] = option.id; open = false; $dispatch('change')" class="flex min-h-10 w-full items-center gap-2 px-3 text-left text-sm text-text-primary hover:bg-surface-hover" x-bind:class="current && current.id === option.id ? 'bg-accent-50 font-semibold' : ''">
                             <span class="size-3.5 shrink-0 rounded-full border border-border-strong" x-bind:style="option.swatch ? 'background-color:' + option.swatch : 'background: repeating-linear-gradient(45deg, #fff 0 3px, #d4d4d8 3px 6px)'"></span>
                             <span x-text="option.label"></span>
                         </button>

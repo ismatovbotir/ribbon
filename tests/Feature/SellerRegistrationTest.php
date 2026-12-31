@@ -399,50 +399,15 @@ class SellerRegistrationTest extends TestCase
         $this->assertSame('https://yandex.uz/maps/-/CDabc123', Seller::sole()->map_url);
     }
 
-    public function test_the_owner_can_correct_a_wrong_inn_while_the_company_is_under_review(): void
+    public function test_a_company_sent_for_review_cannot_be_changed_by_the_seller(): void
     {
         $user = User::factory()->create();
         $this->fillCompany($user)->call('submit');
-        $adminPage = Livewire::actingAs($this->superAdmin())->test(AdminSellerShow::class, ['seller' => Seller::sole()]);
-
-        $page = Livewire::actingAs($user)->test(CompanyIndex::class)
-            ->assertSee(__('sellers.company.correct_inn'))
-            ->call('startCorrection')
-            ->assertSet('inn', '300123456')
-            ->set('inn', '399999999')->call('checkInn')->assertHasErrors('inn');
-        $this->assertSame('300123456', Seller::sole()->vat_number); // nothing lost by a failed check
-
-        $page->call('cancelCorrection')->assertSee('300123456')->call('checkInn')->assertForbidden();
 
         Livewire::actingAs($user)->test(CompanyIndex::class)
-            ->call('startCorrection')->set('inn', '301111111')->call('checkInn')->call('confirmCompany')
-            ->set('cityId', $this->city->id)->call('submit')->assertHasNoErrors()
-            ->assertSet('correcting', false)->assertSee('301111111');
-
-        $seller = Seller::sole();
-        $this->assertSame(['301111111', 'pending'], [$seller->vat_number, $seller->status]);
-
-        $openTab = Livewire::actingAs($user)->test(CompanyIndex::class);
-
-        // Staff who had the old company open must look again before deciding.
-        $this->actingAs($this->superAdmin());
-        $adminPage = $adminPage->call('approve')->assertHasErrors('reviewedInn')->assertSee('301111111');
-        $this->assertSame('pending', $seller->fresh()->status);
-        $adminPage->call('approve')->assertHasNoErrors();
-        $this->assertSame('approved', $seller->fresh()->status);
-
-        // After approval the company is fixed.
-        $this->actingAs($user);
-        $openTab->call('startCorrection')->assertForbidden();
-    }
-
-    public function test_an_employee_cannot_correct_the_inn(): void
-    {
-        $this->fillCompany(User::factory()->create())->call('submit');
-        $employee = Seller::sole()->addEmployee(['name' => 'E', 'email' => 'e@example.test', 'password' => 'password123']);
-
-        Livewire::actingAs($employee)->test(CompanyIndex::class)
-            ->assertDontSee(__('sellers.company.correct_inn'))->call('startCorrection')->assertForbidden();
+            ->assertSee('300123456')
+            ->set('inn', '301111111')->call('checkInn')->assertForbidden();
+        $this->assertSame(['300123456', 'pending'], [Seller::sole()->vat_number, Seller::sole()->status]);
     }
 
     public function test_region_and_address_can_be_changed_and_the_phone_left_empty(): void
@@ -463,9 +428,6 @@ class SellerRegistrationTest extends TestCase
         $seller = Seller::sole();
         $this->assertSame([$other->id, $otherCity->id, 'Shop 12, market', ''], [$seller->region_id, $seller->city_id, $seller->address, $seller->phone]);
 
-        // Checking the same INN again keeps what was entered.
-        Livewire::actingAs($user)->test(CompanyIndex::class)->call('startCorrection')->call('checkInn')->call('confirmCompany')
-            ->assertSet('regionId', $other->id)->assertSet('cityId', $otherCity->id)->assertSet('address', 'Shop 12, market');
     }
 
     public function test_vat_code_district_code_and_branches_are_saved_without_personal_numbers(): void

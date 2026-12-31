@@ -61,9 +61,11 @@ class LabelPictureTest extends TestCase
 
         foreach ($values as $code => $value) {
             $parameter = CategoryParameter::where('category_id', $category->id)->where('code', $code)->firstOrFail();
-            $row = ProductParameterValue::create(['product_id' => $product->id, 'category_parameter_id' => $parameter->id, 'value_number' => is_string($value) ? null : $value]);
+            // A number field given as text ("2" labels across) is still a number.
+            $asOption = is_string($value) && $parameter->type !== 'number';
+            $row = ProductParameterValue::create(['product_id' => $product->id, 'category_parameter_id' => $parameter->id, 'value_number' => $asOption ? null : $value]);
 
-            if (is_string($value)) {
+            if ($asOption) {
                 $row->options()->create(['category_parameter_option_id' => $parameter->options()->where('value->en', $value)->firstOrFail()->id]);
             }
         }
@@ -157,12 +159,23 @@ class LabelPictureTest extends TestCase
             $this->assertSame($drawn, $form->instance()->skipsPhotos(), $name);
             $this->assertSame($drawn, ProductPicture::drawsCategory($category->load('parameters')), $name);
 
-            // From the price step, Next lands on the address step where photos are skipped.
-            $form->set('step', 3)->set('pcsPrice', '1500')->call('nextStep')->assertSet('step', $drawn ? 5 : 4);
+            // From the price step, Next lands on the name step where photos are skipped.
+            $form->set('step', 2)->set('pcsPrice', '1500')->call('nextStep')->assertSet('step', $drawn ? 4 : 3);
 
             if ($drawn) {
                 $form->assertDontSee(__('sellers.products.images.caption'));
             }
         }
+    }
+
+    public function test_the_width_is_shared_between_the_labels_across(): void
+    {
+        $product = $this->product('TT labels', ['label_width' => 90, 'label_height' => 40, 'label_across' => 3, 'label_row_gap' => 3]);
+        $svg = ProductPicture::for($product->load(['images', 'parameterValues.categoryParameter', 'parameterValues.options.categoryParameterOption']))->detail('L');
+
+        // (90 - 2 gaps of 3) / 3 = 28 mm each, three in a row.
+        // Wound face out: the roll itself shows its labels, three in each row.
+        $this->assertSame(0, substr_count($svg, 'data-label') % 3);
+        $this->assertGreaterThan(0, substr_count($svg, 'data-label'));
     }
 }

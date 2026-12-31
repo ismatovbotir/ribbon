@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['category_id', 'code', 'name', 'type', 'unit', 'is_required', 'is_filterable', 'sort_order', 'input_style', 'default_number', 'min_value', 'max_value', 'placeholder', 'is_active', 'show_when_option_id'])]
+#[Fillable(['category_id', 'code', 'name', 'type', 'unit', 'is_required', 'is_filterable', 'sort_order', 'group_code', 'form_order', 'input_style', 'default_number', 'min_value', 'max_value', 'placeholder', 'is_active', 'show_when_option_id'])]
 class CategoryParameter extends Model
 {
     public const CODE_RIBBON_WIDTH = 'ribbon_width';
@@ -112,6 +112,13 @@ class CategoryParameter extends Model
 
     public const CODE_TEXTILE_RFID = 'textile_rfid';
 
+    /**
+     * Titled groups of the seller's product form, in the order they are
+     * shown. A field without a group goes under "extra". Names are in
+     * lang sellers.products.groups.*.
+     */
+    public const GROUPS = ['main', 'size', 'roll', 'media', 'connect', 'options', 'license', 'compat', 'extra'];
+
     public const LABEL_PICTURE_CODES = [
         self::CODE_LABEL_WIDTH, self::CODE_LABEL_HEIGHT, self::CODE_LABEL_PER_ROLL, self::CODE_LABEL_GAP, self::CODE_LABEL_BLACK_MARK,
         self::CODE_LABEL_CORE, self::CODE_LABEL_MATERIAL, self::CODE_LABEL_LINER, self::CODE_LABEL_ACROSS, self::CODE_LABEL_ROW_GAP,
@@ -140,7 +147,17 @@ class CategoryParameter extends Model
             'max_value' => 'float',
             'is_filterable' => 'boolean',
             'sort_order' => 'integer',
+            'form_order' => 'integer',
         ];
+    }
+
+    /**
+     * The smallest number a seller may enter: the admin's minimum, and never
+     * below zero (no size, length or count is negative).
+     */
+    public function minimum(): float|int
+    {
+        return max(0, ($this->min_value ?? 0) + 0);
     }
 
     /**

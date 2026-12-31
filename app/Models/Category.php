@@ -157,6 +157,23 @@ class Category extends Model
     }
 
     /** The parameters sellers fill and buyers see. */
+    /**
+     * The category's fields as the seller's form shows them: by group (in
+     * CategoryParameter::GROUPS order), then by position in the form.
+     * `sort_order` is not used for this: it orders the product title.
+     *
+     * @return Collection<string, Collection<int, CategoryParameter>> group code => fields
+     */
+    public function formGroups(): Collection
+    {
+        $rank = array_flip(CategoryParameter::GROUPS);
+        $group = fn (CategoryParameter $parameter): string => isset($rank[$parameter->group_code]) ? $parameter->group_code : 'extra';
+
+        return $this->parameters
+            ->sortBy(fn (CategoryParameter $parameter) => [$rank[$group($parameter)], $parameter->form_order ?? 10000, $parameter->sort_order, $parameter->id])
+            ->groupBy($group);
+    }
+
     public function parameters(): HasMany
     {
         return $this->hasMany(CategoryParameter::class)->where('is_active', true)->orderBy('sort_order');

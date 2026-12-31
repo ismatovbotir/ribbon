@@ -25,6 +25,52 @@ class ProductPicture
         return RibbonPicture::for($product) ?? LabelPicture::for($product);
     }
 
+    /**
+     * The drawing for a product still being typed in the seller's form, from
+     * the form's own values (keyed by parameter id: a number, or an option
+     * id). Null until the key sizes are filled in.
+     *
+     * @param  array<int, mixed>  $values
+     */
+    public static function preview(?Category $category, array $values): RibbonPicture|LabelPicture|null
+    {
+        if (! static::drawsCategory($category)) {
+            return null;
+        }
+
+        $locale = app()->getLocale();
+        $fallback = config('ribbon.locales')[0];
+        $specs = [];
+
+        foreach ($category->parameters as $parameter) {
+            $raw = $values[$parameter->id] ?? null;
+
+            if ($parameter->code === null || $raw === null || $raw === '' || is_array($raw)) {
+                continue;
+            }
+
+            $number = $parameter->type === 'number' && is_numeric($raw) ? (float) $raw : null;
+            $option = $parameter->type === 'select_single' ? $parameter->options->firstWhere('id', (int) $raw) : null;
+            $text = $number !== null
+                ? ((string) ($number + 0)).($parameter->unit ? ' '.$parameter->unit : '')
+                : (string) ($option?->value[$locale] ?? $option?->value[$fallback] ?? '');
+
+            if ($text === '') {
+                continue;
+            }
+
+            $specs[$parameter->code] = [
+                'label' => (string) ($parameter->name[$locale] ?? $parameter->name[$fallback] ?? ''),
+                'text' => $text,
+                'en' => mb_strtolower(trim((string) ($option?->value['en'] ?? ''))),
+                'number' => $number,
+            ];
+        }
+
+        return RibbonPicture::fromSpecs(array_intersect_key($specs, array_flip(CategoryParameter::RIBBON_PICTURE_CODES)))
+            ?? LabelPicture::fromSpecs(array_intersect_key($specs, array_flip(CategoryParameter::LABEL_PICTURE_CODES)));
+    }
+
     /** Whether products of this category get a drawing, so a photo is not asked for when adding one. */
     public static function drawsCategory(?Category $category): bool
     {

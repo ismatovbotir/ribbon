@@ -11,7 +11,9 @@ use App\Models\ProductParameterValue;
 use App\Models\Seller;
 use App\Rules\CoreWidthFitsRibbon;
 use App\Services\SubscriptionService;
+use App\Support\LabelPicture;
 use App\Support\ProductPicture;
+use App\Support\RibbonPicture;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -27,8 +29,8 @@ class Create extends Component
     use AuthorizesSeller;
     use WithFileUploads;
 
-    /** Steps of the form: details, specifications, price, images, then the address the system made. */
-    public const STEPS = 5;
+    /** Steps of the form: what the product is (brand and specifications), prices, photos, then the name and address the system made. */
+    public const STEPS = 4;
 
     /** Units a seller may add besides the mandatory pcs. */
     /** @return list<string> pack and box, plus roll where the category sells in rolls */
@@ -196,6 +198,13 @@ class Create extends Component
      * Product::composeLabel() for the exact composition rule. Not persisted
      * directly; save() recomposes name+slug once more at submit time.
      */
+    /** The drawing of a ribbon or label, from what is filled in so far. */
+    #[Computed]
+    public function picturePreview(): RibbonPicture|LabelPicture|null
+    {
+        return ProductPicture::preview($this->selectedCategory, $this->parameterValues);
+    }
+
     #[Computed]
     public function previewName(): string
     {
@@ -362,7 +371,7 @@ class Create extends Component
 
             $rules[$key] = match ($parameter->type) {
                 'text' => [$requiredRule, 'string', 'max:255'],
-                'number' => array_values(array_filter([$requiredRule, 'numeric', $parameter->min_value !== null ? 'min:'.($parameter->min_value + 0) : null, $parameter->max_value !== null ? 'max:'.($parameter->max_value + 0) : null])),
+                'number' => array_values(array_filter([$requiredRule, 'numeric', 'min:'.$parameter->minimum(), $parameter->max_value !== null ? 'max:'.($parameter->max_value + 0) : null])),
                 'select_single' => [
                     $requiredRule,
                     Rule::exists('category_parameter_options', 'id')->where('category_parameter_id', $parameter->id),
@@ -409,10 +418,9 @@ class Create extends Component
                 ],
                 // Only a brand offered in the chosen category.
                 'brandId' => ['required', Rule::in(Brand::forCategory($this->categoryId ?: null, null, $this->ownBrandId())->modelKeys())],
-                'nameExtra' => ['nullable', 'string', 'max:255'],
+                ...($this->selectedCategory ? $this->parameterRules($this->selectedCategory) : []),
             ],
-            2 => $this->selectedCategory ? $this->parameterRules($this->selectedCategory) : [],
-            3 => [
+            2 => [
                 'pcsPrice' => ['required', 'numeric', 'min:0.01'],
                 'unitRows' => ['array', 'max:'.count($this->extraUnits())],
                 'unitRows.*.unit' => ['required', Rule::in($this->extraUnits()), 'distinct'],
@@ -421,6 +429,7 @@ class Create extends Component
                 'moqPcs' => ['required', 'integer', 'min:1', 'max:1000000'],
                 'moqUnit' => ['required', Rule::in(['pcs', ...array_column($this->unitRows, 'unit')])],
             ],
+            4 => ['nameExtra' => ['nullable', 'string', 'max:255']],
             default => [],
         };
     }
@@ -443,7 +452,7 @@ class Create extends Component
     }
 
     /** The photo step. */
-    public const PHOTO_STEP = 4;
+    public const PHOTO_STEP = 3;
 
     /**
      * Ribbons and labels are drawn from their parameters, so the form does
@@ -464,7 +473,7 @@ class Create extends Component
         }
     }
 
-    /** The form's submit (Enter key included): Next on steps 1 to 3, Create on the last one. */
+    /** The form's submit (Enter key included): Next on every step but the last, Create on the last one. */
     public function submit(): void
     {
         $this->step < self::STEPS ? $this->nextStep() : $this->save();

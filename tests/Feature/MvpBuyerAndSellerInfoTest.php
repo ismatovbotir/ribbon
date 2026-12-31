@@ -212,7 +212,7 @@ class MvpBuyerAndSellerInfoTest extends TestCase
             ->test(Edit::class, ['product' => $product])
             ->assertSet('moqPcs', 10)
             ->set('moqPcs', 50)
-            ->call('saveDetails')
+            ->call('saveMoq')
             ->assertHasNoErrors();
 
         $this->assertSame(50, $product->fresh()->moqInPcs());

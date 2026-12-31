@@ -19,7 +19,7 @@
         <x-storefront.icon name="chevron-down" class="size-4 text-text-muted group-open:rotate-180" stroke="2" />
     </summary>
     <div class="grid grid-cols-2 gap-2 pb-3 {{ $sheet ? '' : 'px-4' }}">
-        <x-input type="number" inputmode="decimal" aria-label="{{ ($parameter->name[$locale] ?? '').' - '.__('storefront.catalog.filters_min') }}" placeholder="{{ __('storefront.catalog.filters_min') }}" wire:model.live.blur="numMin.{{ $parameter->id }}" class="{{ $inputClass }}" />
-        <x-input type="number" inputmode="decimal" aria-label="{{ ($parameter->name[$locale] ?? '').' - '.__('storefront.catalog.filters_max') }}" placeholder="{{ __('storefront.catalog.filters_max') }}" wire:model.live.blur="numMax.{{ $parameter->id }}" class="{{ $inputClass }}" />
+        <x-input type="number" min="0" inputmode="decimal" aria-label="{{ ($parameter->name[$locale] ?? '').' - '.__('storefront.catalog.filters_min') }}" placeholder="{{ __('storefront.catalog.filters_min') }}" wire:model.live.blur="numMin.{{ $parameter->id }}" class="{{ $inputClass }}" />
+        <x-input type="number" min="0" inputmode="decimal" aria-label="{{ ($parameter->name[$locale] ?? '').' - '.__('storefront.catalog.filters_max') }}" placeholder="{{ __('storefront.catalog.filters_max') }}" wire:model.live.blur="numMax.{{ $parameter->id }}" class="{{ $inputClass }}" />
     </div>
 </details>
