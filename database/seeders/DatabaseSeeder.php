@@ -26,6 +26,7 @@ class DatabaseSeeder extends Seeder
                 GeographySeeder::class,
                 BrandSeeder::class,      // "No Brand" must land at id 1
                 CatalogSeeder::class,
+                BrandInfoSeeder::class,  // after the catalog: it makes the rest of the brands
                 PageSeeder::class,
                 ArticleSeeder::class,
                 BotAnswerSeeder::class,  // after articles: links the guide; bot stays off until staff switch it on

@@ -20,6 +20,7 @@ use App\Services\Bot\Ai\ClaudeClient;
 use App\Services\Bot\Ai\FakeClaudeClient;
 use App\Services\Content\ContentWriter;
 use App\Services\SitemapGeneratorService;
+use Database\Seeders\BrandInfoSeeder;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
@@ -440,5 +441,27 @@ class BrandPagesTest extends TestCase
             ->call('saveBrand')->assertForbidden();
 
         $this->assertFalse($brand->fresh()->is_active);
+    }
+
+    public function test_the_seeder_gives_known_brands_a_site_and_a_description_without_overwriting_staff_text(): void
+    {
+        $zebra = Brand::create(['name' => 'Zebra']);
+        $edited = Brand::create(['name' => 'Sato', 'website' => 'https://example.test', 'description' => array_fill_keys(config('ribbon.locales'), 'Written by staff.')]);
+        $unknown = Brand::create(['name' => 'Some Unknown Brand']);
+
+        BrandInfoSeeder::apply();
+        BrandInfoSeeder::apply();
+
+        $zebra->refresh();
+        $this->assertSame('https://www.zebra.com', $zebra->website);
+        $this->assertTrue($zebra->hasPage());
+        $this->assertStringContainsString('ribbonlar', $zebra->description['uz']);
+        $this->assertStringNotContainsString('lenta', $zebra->description['uz']);
+        $this->assertStringContainsString('label printers, barcode scanners, mobile computers, thermal transfer ribbons and labels', $zebra->description['en']);
+
+        $this->assertSame('https://example.test', $edited->fresh()->website);
+        $this->assertSame('Written by staff.', $edited->fresh()->description['ru']);
+        $this->assertFalse($unknown->fresh()->hasPage());
+        $this->get('/brands/'.$zebra->slug)->assertOk()->assertSee('www.zebra.com');
     }
 }
