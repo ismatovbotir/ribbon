@@ -31,6 +31,12 @@ return new class extends Migration
             $table->unsignedInteger('messages_count')->default(0);
             $table->unsignedInteger('ai_turns')->default(0);
             $table->timestamp('last_message_at')->nullable();
+            // What the buyer has told the assistant so far (business type, labels, printer, ...).
+            $table->json('profile')->nullable();
+            // Options of the last AI qualifying question, so button presses resolve server-side.
+            $table->json('pending')->nullable();
+            // The AI greets once per session.
+            $table->timestamp('greeted_at')->nullable();
             $table->timestamps();
 
             $table->index(['channel', 'last_message_at']);

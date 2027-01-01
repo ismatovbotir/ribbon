@@ -16,6 +16,8 @@ return new class extends Migration
             // "keyword: ...", "ai", "finder", "fallback" ...
             $table->string('matched_by', 60)->nullable();
             $table->timestamp('created_at')->nullable();
+
+            $table->index('chat_session_id');
         });
     }
 

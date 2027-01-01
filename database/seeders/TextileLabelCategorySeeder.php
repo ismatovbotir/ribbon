@@ -13,8 +13,8 @@ use Illuminate\Support\Str;
 /**
  * The "Textile labels" category (care-label tapes in rolls), as the owner
  * decided on 2026-12-30: paid, placed right after TT labels, and the old
- * "Textile / satin" material leaves TT labels. Applied once by a migration
- * and by CatalogSeeder on a fresh database; afterwards it is edited in the
+ * "Textile / satin" material leaves TT labels. Applied by
+ * CatalogSeeder when the database is built; afterwards it is edited in the
  * admin. Creates only what is missing.
  */
 class TextileLabelCategorySeeder extends Seeder
@@ -103,8 +103,6 @@ class TextileLabelCategorySeeder extends Seeder
             'sort_order' => $sortOrder,
             'icon' => 'label-roll',
             // One piece is a roll here: shown as "pcs (roll)" in seller forms.
-            // An older migration runs this before the one that adds the column
-            // (which then sets it itself).
             ...(Schema::hasColumn('categories', 'pcs_is_roll') ? ['pcs_is_roll' => true] : []),
         ]);
     }

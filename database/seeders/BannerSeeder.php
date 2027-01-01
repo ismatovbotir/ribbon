@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class BannerSeeder extends Seeder
 {
-    /** By the picture each one replaced (the first demo set), so the 2026-12-30 migration can find the old rows. */
+    /** Keyed by the picture each one replaced (the first demo set). */
     public const DEMO = [
         'banners/zebra-scanners.jpg' => [
             'key' => 'zebra',

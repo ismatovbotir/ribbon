@@ -83,7 +83,7 @@ class DemoCatalogSeeder extends Seeder
     {
         $ribbon = fn (string $type, int $width, int $length, string $side, string $core) => [
             'Type' => $type, 'Width' => $width, 'Length' => $length, 'Ink side' => $side, 'Core' => $core,
-            'Notch' => 'No notch', 'TTO' => 'No', 'Colour' => 'Black',
+            'Notch' => 'No notch', 'TTO' => 'No', 'Colour' => 'Black', 'Position on core' => 'Centre',
         ];
         $printer = fn (string $class, string $dpi, int $width, int $ribbonLength, array $interfaces) => [
             'Class' => $class, 'Print method' => 'Thermal transfer', 'Resolution' => $dpi, 'Max print width' => $width, 'Ribbon: max width' => $width + 6,

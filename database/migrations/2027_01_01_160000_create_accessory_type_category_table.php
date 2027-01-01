@@ -1,6 +1,5 @@
 <?php
 
-use Database\Seeders\AccessoryFormSeeder;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -20,10 +19,10 @@ return new class extends Migration
             $table->foreignId('category_id')->constrained()->cascadeOnDelete();
             $table->timestamps();
 
-            $table->unique(['accessory_type_option_id', 'category_id']);
+            // Explicit name: the default one is over MySQL's 64-character limit.
+            $table->unique(['accessory_type_option_id', 'category_id'], 'accessory_type_category_pair_unique');
+            $table->index('category_id');
         });
-
-        AccessoryFormSeeder::apply();
     }
 
     public function down(): void

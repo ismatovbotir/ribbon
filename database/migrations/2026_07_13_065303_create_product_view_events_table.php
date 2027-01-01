@@ -37,6 +37,8 @@ return new class extends Migration
             $table->timestamp('occurred_at');
             $table->index(['seller_id', 'type', 'occurred_at']);
             $table->index(['product_id', 'type', 'occurred_at']);
+            // Platform-wide analytics: one event type over a date range.
+            $table->index(['type', 'occurred_at']);
         });
     }
 

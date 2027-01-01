@@ -42,6 +42,12 @@ class CategoryParameter extends Model
         return $this->type === 'text' && $this->input_style === self::INPUT_COLOUR;
     }
 
+    /** The "Centre" option of the ribbon position field, by its English name. */
+    public function centreOptionId(): ?int
+    {
+        return $this->options->first(fn ($option) => mb_strtolower((string) ($option->value['en'] ?? '')) === 'centre')?->id;
+    }
+
     /**
      * The value a new product starts with (seller's creation steps only):
      * the default option id, the list of default option ids, the default
@@ -90,10 +96,16 @@ class CategoryParameter extends Model
 
     public const CODE_RIBBON_COLOUR = 'ribbon_colour';
 
+    /** Where the ribbon sits on a wider core: left, centre or right. Drawn and filterable, never in the title. */
+    public const CODE_RIBBON_POSITION = 'ribbon_position';
+
+    /** Fields the generated title leaves out. */
+    public const TITLE_HIDDEN_CODES = [self::CODE_RIBBON_POSITION];
+
     /** What the automatic ribbon drawing reads, see App\Support\RibbonPicture. */
     public const RIBBON_PICTURE_CODES = [
         self::CODE_RIBBON_TYPE, self::CODE_RIBBON_WIDTH, self::CODE_RIBBON_LENGTH, self::CODE_RIBBON_INK_SIDE,
-        self::CODE_RIBBON_CORE, self::CODE_RIBBON_CORE_WIDTH, self::CODE_RIBBON_NOTCH, self::CODE_RIBBON_COLOUR,
+        self::CODE_RIBBON_CORE, self::CODE_RIBBON_CORE_WIDTH, self::CODE_RIBBON_NOTCH, self::CODE_RIBBON_COLOUR, self::CODE_RIBBON_POSITION,
     ];
 
     /** Ribbon Type (Wax / Wax-resin / Resin): rows of the compatibility matrix. */

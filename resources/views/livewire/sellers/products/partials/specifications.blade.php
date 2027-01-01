@@ -13,7 +13,7 @@
 @endphp
 
 {{-- A choice changed: the picture is drawn on the server, so ask for it again. --}}
-<div @class(['grid grid-cols-1 gap-6', 'lg:grid-cols-[30%_minmax(0,1fr)]' => $draws]) @if ($draws) x-on:change="$wire.$refresh()" @endif>
+<div @class(['grid grid-cols-1 gap-6', 'lg:grid-cols-[30%_minmax(0,1fr)]' => $draws]) @if ($draws) x-on:change.debounce.150ms="$wire.$refresh()" @endif>
     @if ($draws)
         {{-- Stays in view while the seller works down the fields beside it. --}}
         <aside class="mx-auto w-2/3 text-center sm:w-1/2 lg:sticky lg:top-4 lg:w-full lg:self-start" aria-live="polite">

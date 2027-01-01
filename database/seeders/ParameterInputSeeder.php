@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Schema;
  * How each category parameter is asked and what a new product starts with,
  * as the owner decided on 2026-12-30 (one parameter at a time). Starting
  * values only: afterwards they are edited in the admin, so this is applied
- * once by a migration and by CatalogSeeder on a fresh database. Categories,
+ * by CatalogSeeder when the database is built. Categories,
  * parameters and options are found by their English names; whatever is
  * missing is skipped.
  *
@@ -51,6 +51,7 @@ class ParameterInputSeeder extends Seeder
                 'Ink side' => ['input' => 'dropdown', 'default' => 'OUT'],
                 'Core' => ['input' => 'dropdown', 'default' => '1"'],
                 'Notch' => ['input' => 'checkbox', 'default' => 'No notch'],
+                'Position on core' => ['input' => 'dropdown', 'default' => 'Centre'],
                 'TTO' => ['input' => 'checkbox', 'default' => 'No'],
                 'Colour' => ['input' => 'dropdown', 'default' => 'Black', 'swatches' => [
                     'Black' => '#1D1F22', 'White' => '#F6F6F2', 'Red' => '#C62828', 'Blue' => '#1F4FA3',
@@ -132,7 +133,6 @@ class ParameterInputSeeder extends Seeder
         if ($parameter->type === 'number') {
             $parameter->default_number = is_numeric($setting['default'] ?? null) ? $setting['default'] : $parameter->default_number;
             $parameter->min_value = $setting['min'] ?? $parameter->min_value;
-            // An older migration runs this before the one that adds the column.
             if (Schema::hasColumn('category_parameters', 'max_value')) {
                 $parameter->max_value = $setting['max'] ?? $parameter->max_value;
             }

@@ -20,7 +20,7 @@ class ParameterFormLayoutSeeder extends Seeder
         'Thermal transfer ribbons' => [
             'main' => ['Type', 'Colour', 'TTO'],
             'size' => ['Width', 'Length'],
-            'roll' => ['Ink side', 'Core', 'Core width', 'Notch'],
+            'roll' => ['Ink side', 'Core', 'Core width', 'Position on core', 'Notch'],
             'compat' => ['Printhead type', 'Application / industry'],
         ],
         'TT labels' => [

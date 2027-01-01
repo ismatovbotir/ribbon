@@ -42,7 +42,7 @@ return new class extends Migration
             $table->string('cover_image_path')->nullable();
             // Optional tags to catalog categories live in the
             // article_category pivot table (many-to-many — an article can
-            // relate to several categories) — see that migration.
+            // relate to several categories).
             // Null = draft (never shown on the storefront). A real
             // timestamp — even a future one — means published; storefront
             // queries additionally check it's not in the future, matching

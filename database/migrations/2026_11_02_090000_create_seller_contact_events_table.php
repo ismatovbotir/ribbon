@@ -16,7 +16,8 @@ return new class extends Migration
         // same visitor on the same product within a day is counted once.
         Schema::create('seller_contact_events', function (Blueprint $table) {
             $table->id();
-            $table->foreignUlid('product_id')->constrained()->cascadeOnDelete();
+            // Empty for a reveal on the company page.
+            $table->foreignUlid('product_id')->nullable()->constrained()->cascadeOnDelete();
             $table->foreignId('seller_id')->constrained()->cascadeOnDelete();
             $table->enum('type', ['phone_reveal']);
             $table->string('visitor_hash', 32);

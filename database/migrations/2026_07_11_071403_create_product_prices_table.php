@@ -14,7 +14,8 @@ return new class extends Migration
         Schema::create('product_prices', function (Blueprint $table) {
             $table->id();
             $table->foreignUlid('product_id')->constrained()->cascadeOnDelete();
-            $table->enum('unit', ['pcs', 'pack', 'box']);
+            // pcs, pack, box or roll; the closed set is app-enforced.
+            $table->string('unit', 8);
             // How many pcs this unit represents. Always 1 for unit=pcs;
             // seller enters it directly for pack/box (not derived from
             // each other — a box's pcs-count isn't required to be a clean

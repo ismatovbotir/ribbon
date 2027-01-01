@@ -33,6 +33,13 @@
     $ribbonWidthId = $isCoreWidth
         ? CategoryParameter::where('category_id', $parameter->category_id)->where('code', CategoryParameter::CODE_RIBBON_WIDTH)->value('id')
         : null;
+    // Ribbon position: always shown, but a choice only when the core is wider than the ribbon; otherwise Centre.
+    $positionLock = null;
+    if ($parameter->code === CategoryParameter::CODE_RIBBON_POSITION) {
+        $sizeIds = CategoryParameter::where('category_id', $parameter->category_id)
+            ->whereIn('code', [CategoryParameter::CODE_RIBBON_WIDTH, CategoryParameter::CODE_RIBBON_CORE_WIDTH])->pluck('id', 'code');
+        $positionLock = 'Number($wire.parameterValues['.(int) $sizeIds[CategoryParameter::CODE_RIBBON_CORE_WIDTH].'] || 0) > Number($wire.parameterValues['.(int) $sizeIds[CategoryParameter::CODE_RIBBON_WIDTH].'] || 0)';
+    }
     $textExample = $parameter->placeholder[$locale] ?? $parameter->placeholder[$fallbackLocale] ?? null;
 
     // Shown only when another answer is chosen (e.g. model names only for "Specific printer models").
@@ -58,7 +65,7 @@
         {{-- Our own colour picker: a click picks, a double click picks and closes.
              The code it gives (#RRGGBB) is what is saved. --}}
         <div class="relative flex h-control items-center gap-2"
-            x-data="colourPicker(() => $wire.parameterValues[{{ $parameter->id }}], (code) => { $wire.parameterValues[{{ $parameter->id }}] = code })"
+            x-data="colourPicker(() => $wire.parameterValues[{{ $parameter->id }}], (code) => { $wire.parameterValues[{{ $parameter->id }}] = code; $dispatch('change') })"
             x-on:keydown.escape.stop="close(); $refs.trigger.focus()"
             x-on:click.outside="close()">
             <button type="button" x-ref="trigger" id="{{ $fieldId }}" aria-labelledby="{{ $fieldId }}-label" aria-haspopup="dialog" x-bind:aria-expanded="open"
@@ -172,8 +179,13 @@
             </ul>
         </div>
     @elseif ($parameter->type === 'select_single')
-        <x-select id="{{ $fieldId }}" wire:model="{{ $model }}" :error="$errors->has($errorKey)">
-            <option value="">{{ $selectPlaceholder }}</option>
+        <x-select id="{{ $fieldId }}" wire:model="{{ $model }}" :error="$errors->has($errorKey)"
+            :x-bind:disabled="$positionLock ? '! ('.$positionLock.')' : null"
+            :x-effect="$positionLock ? 'if (! ('.$positionLock.') && String($wire.parameterValues['.$parameter->id.'] ?? \'\') !== \''.$parameter->centreOptionId().'\') { $wire.parameterValues['.$parameter->id.'] = \''.(int) $parameter->centreOptionId().'\'; $nextTick(() => { $el.value = \''.(int) $parameter->centreOptionId().'\' }); $dispatch(\'change\') }' : null">
+            {{-- The position has exactly its three choices, no empty one. --}}
+            @unless ($positionLock)
+                <option value="">{{ $selectPlaceholder }}</option>
+            @endunless
             @foreach ($parameter->options as $option)
                 <option value="{{ $option->id }}">{{ $optionLabel($option) }}</option>
             @endforeach

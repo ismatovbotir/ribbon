@@ -110,13 +110,16 @@ class CatalogSeeder extends Seeder
                     [['Ink side', 'Сторона краски', "Bo'yoq tomoni"], 'select_single', true, true, ['IN', 'OUT'], CategoryParameter::CODE_RIBBON_INK_SIDE],
                     [['Core', 'Втулка', 'Vtulka'], 'select_single', true, true, ['0.5"', '1"'], CategoryParameter::CODE_RIBBON_CORE],
                     [['Core width', 'Ширина втулки', 'Vtulka kengligi'], 'number', false, false, 'mm', CategoryParameter::CODE_RIBBON_CORE_WIDTH],
+                    [['Position on core', 'Положение на втулке', 'Vtulkada joylashuvi'], 'select_single', true, true, [
+                        ['Left', 'Слева', 'Chap'], ['Centre', 'По центру', "O'rta"], ['Right', 'Справа', "O'ng"],
+                    ], CategoryParameter::CODE_RIBBON_POSITION],
                     [['Notch', 'Насечка', 'Kesik'], 'select_single', true, true, [['Notched', 'С насечкой', 'Kesikli'], ['No notch', 'Без насечки', 'Kesiksiz']], CategoryParameter::CODE_RIBBON_NOTCH],
                     ['TTO', 'select_single', true, true, self::YES_NO],
                     [['Colour', 'Цвет', 'Rangi'], 'select_single', true, true, [
                         ['Black', 'Чёрный', 'Qora'], ['White', 'Белый', 'Oq'], ['Red', 'Красный', 'Qizil'],
                         ['Blue', 'Синий', "Ko'k"], ['Green', 'Зелёный', 'Yashil'], ['Yellow', 'Жёлтый', 'Sariq'],
                         ['Silver', 'Серебряный', 'Kumush'], ['Gold', 'Золотой', 'Oltin'], ['Other', 'Другой', 'Boshqa'],
-                    ]],
+                    ], CategoryParameter::CODE_RIBBON_COLOUR],
                     [['Printhead type', 'Тип печатающей головки', 'Bosma kallak turi'], 'select_single', false, true, self::PRINTHEAD],
                     [['Application / industry', 'Применение / отрасль', 'Qo\'llanilishi / soha'], 'select_multiple', false, true, [
                         ['Logistics', 'Логистика', 'Logistika'], ['Retail', 'Розница', 'Chakana savdo'],

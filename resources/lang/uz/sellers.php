@@ -493,4 +493,13 @@ return [
     'telegram.vat_not_payer' => "<b>:company</b>: QQS holati tekshirildi. Endi QQS to'lovchi emas deb ko'rsatiladi.",
     'telegram.vat_declined' => "<b>:company</b>: QQS holati bo'yicha so'rov rad etildi. Holat o'zgarmadi.",
     'telegram.vat_reason' => 'Sabab: :reason',
+
+    // Product edit: SEO tab (addresses, read-only)
+    'products.seo.title' => 'SEO',
+    'products.seo.intro' => "Mahsulotning saytdagi manzili brend, model va asosiy xususiyatlardan avtomatik tuziladi. Xususiyat o'zgarsa, manzil ham yangilanadi.",
+    'products.seo.current' => 'Joriy manzil',
+    'products.seo.open' => 'Saytda ochish',
+    'products.seo.hidden' => "Mahsulot hozir saytda ko'rinmayapti.",
+    'products.seo.old' => 'Eski manzillar',
+    'products.seo.old_hint' => "Eski manzillar ishlayveradi: ular joriy manzilga yo'naltiradi.",
 ];

@@ -167,25 +167,33 @@ class RibbonPicture
         [$r, $rCore, $rHole] = [$outer / 2, $coreOuter / 2, $coreInner / 2];
         $width = max(10.0, min(330.0, (float) $this->spec(CategoryParameter::CODE_RIBBON_WIDTH)['number']));
         $coreWidth = max($width, min(360.0, (float) ($this->spec(CategoryParameter::CODE_RIBBON_CORE_WIDTH)['number'] ?? 0)));
-        $over = max(($coreWidth - $width) / 2, 3.0);   // core past the ribbon, drawn at least 3 mm
+        // Core past the ribbon on the far (left) and near (right) side. In the centre both are
+        // equal and drawn at least 3 mm; pushed to one side, that side is nearly flush.
+        $extra = $coreWidth - $width;
+        $position = $extra >= 6 ? ($this->spec(CategoryParameter::CODE_RIBBON_POSITION)['en'] ?? 'centre') : 'centre';
+        [$overLeft, $overRight] = match ($position) {
+            'left' => [0.8, $extra - 0.8],
+            'right' => [$extra - 0.8, 0.8],
+            default => [max($extra / 2, 3.0), max($extra / 2, 3.0)],
+        };
         $k = 0.38;                                     // end faces seen at an angle: ellipse rx = r × k
         [$fill, $edge, $light] = $this->colour();
         $notched = ($this->spec(CategoryParameter::CODE_RIBBON_NOTCH)['en'] ?? null) === 'notched';
 
         // Millimetres: the core's far (left) end starts at x = rCore × k, the roll's top is y = 0.
-        $coreLeft = max($rCore * $k, $r * $k - $over);
-        [$left, $axis] = [$coreLeft + $over, $r];
-        [$right, $coreRight] = [$left + $width, $left + $width + $over];
+        $coreLeft = max($rCore * $k, $r * $k - $overLeft);
+        [$left, $axis] = [$coreLeft + $overLeft, $r];
+        [$right, $coreRight] = [$left + $width, $left + $width + $overRight];
         $totalWidth = max($coreRight + $rCore * $k, $right + $r * $k);
         $scale = min(($box[2] - $box[0]) / $totalWidth, ($box[3] - $box[1]) / (2 * $r));
         $dx = ($box[0] + $box[2]) / 2 - $totalWidth * $scale / 2;
         $dy = ($box[1] + $box[3]) / 2 - $r * $scale;
 
         $n = fn (float $v): string => (string) round($v, 2);
-        $id = 'rp'.substr(md5(implode('|', [$width, $coreWidth, $r, $rHole, $fill, (int) $notched, $scale])), 0, 8);
+        $id = 'rp'.substr(md5(implode('|', [$width, $coreWidth, $position, $r, $rHole, $fill, (int) $notched, $scale])), 0, 8);
         $thin = 'vector-effect="non-scaling-stroke"';
         $slot = max(3.0, $rCore * 0.3);                // slot width, mm
-        $depth = min(5.0, max($over, 2.5));            // slot depth along the core, mm
+        $depth = min(5.0, max($overLeft, 2.5));            // slot depth along the core, mm
         $tube = fn (float $from, float $to, float $radius, int $sweep): string => 'M'.$n($from).' '.$n($axis - $radius).'L'.$n($to).' '.$n($axis - $radius)
             .'A'.$n($radius * $k).' '.$n($radius).' 0 0 '.$sweep.' '.$n($to).' '.$n($axis + $radius).'L'.$n($from).' '.$n($axis + $radius);
         $ellipse = fn (float $x, float $radius, string $attributes): string => '<ellipse cx="'.$n($x).'" cy="'.$n($axis).'" rx="'.$n($radius * $k).'" ry="'.$n($radius).'" '.$attributes.'/>';

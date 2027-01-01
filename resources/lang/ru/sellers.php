@@ -493,4 +493,13 @@ return [
     'telegram.vat_not_payer' => '<b>:company</b>: статус НДС проверен. Теперь показывается как не плательщик НДС.',
     'telegram.vat_declined' => '<b>:company</b>: запрос по статусу НДС отклонён. Статус остался прежним.',
     'telegram.vat_reason' => 'Причина: :reason',
+
+    // Product edit: SEO tab (addresses, read-only)
+    'products.seo.title' => 'SEO',
+    'products.seo.intro' => 'Адрес товара на сайте составляется автоматически из бренда, модели и основных характеристик. Если характеристики меняются, адрес обновляется.',
+    'products.seo.current' => 'Текущий адрес',
+    'products.seo.open' => 'Открыть на сайте',
+    'products.seo.hidden' => 'Товар сейчас не виден на сайте.',
+    'products.seo.old' => 'Старые адреса',
+    'products.seo.old_hint' => 'Старые адреса продолжают работать: они ведут на текущий адрес.',
 ];

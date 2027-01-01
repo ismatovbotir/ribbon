@@ -21,7 +21,7 @@ return new class extends Migration
         // Short-lived, single-use deep-link tokens. Only the hash is stored.
         Schema::create('telegram_link_tokens', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('user_id')->index()->constrained()->cascadeOnDelete();
             $table->string('token_hash')->unique();
             $table->timestamp('expires_at');
             $table->timestamps();

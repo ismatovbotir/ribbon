@@ -23,7 +23,7 @@ return new class extends Migration
             $table->unsignedInteger('times')->default(1);
             $table->timestamp('last_asked_at');
             $table->timestamp('resolved_at')->nullable();
-            $table->foreignId('bot_answer_id')->nullable()->constrained('bot_answers')->nullOnDelete();
+            $table->foreignId('bot_answer_id')->nullable()->index()->constrained('bot_answers')->nullOnDelete();
             $table->timestamps();
 
             $table->index(['resolved_at', 'last_asked_at']);

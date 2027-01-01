@@ -16,9 +16,11 @@ return new class extends Migration
             // JSON, keyed by locale (config('ribbon.locales')): {"uz":"...","ru":"...","en":"..."}
             // Admin-authored content is required in all locales — enforce at the app layer.
             $table->json('title');
-            $table->string('image_path');
+            // Empty for a designed banner, which is drawn from `design`.
+            $table->string('image_path')->nullable();
             $table->string('mobile_image_path')->nullable();
             $table->string('link_url')->nullable();
+            $table->json('design')->nullable();
             $table->string('placement');
             // Targets this banner to a specific category (meaningful for
             // `category_top`; ignored for `home_hero`/`home_secondary`).

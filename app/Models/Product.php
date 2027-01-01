@@ -213,6 +213,13 @@ class Product extends Model
             $values[$core->id] = (string) ((float) $values[$width->id] + 0);
         }
 
+        // A ribbon can only sit left or right on a core that is wider than it: otherwise it is in the centre.
+        $position = $parameters->firstWhere('code', CategoryParameter::CODE_RIBBON_POSITION);
+
+        if ($position && $core && $width && ! ((float) ($values[$core->id] ?? 0) > (float) ($values[$width->id] ?? 0))) {
+            $values[$position->id] = $position->centreOptionId() ?? ($values[$position->id] ?? null);
+        }
+
         return $values;
     }
 
@@ -311,7 +318,7 @@ class Product extends Model
             $isBlank = $raw === null || $raw === '' || (is_array($raw) && $raw === []);
 
             // A colour code says nothing in a title.
-            if ($isBlank || $parameter->isColour()) {
+            if ($isBlank || $parameter->isColour() || in_array($parameter->code, CategoryParameter::TITLE_HIDDEN_CODES, true)) {
                 continue;
             }
 

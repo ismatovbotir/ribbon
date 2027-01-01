@@ -24,6 +24,8 @@ return new class extends Migration
             // company identity). Seller-uploaded via Livewire's
             // WithFileUploads; validated jpg/png, max 1MB, at the UI layer.
             $table->string('logo_path')->nullable();
+            // Set for a company's own brand; one per company.
+            $table->foreignId('seller_id')->nullable()->unique()->constrained()->nullOnDelete();
             $table->timestamps();
         });
     }

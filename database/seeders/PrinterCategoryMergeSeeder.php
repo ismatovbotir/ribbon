@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
  * their values; each gets the class of the category it came from, and the
  * old category addresses keep working (categories.old_slugs).
  *
- * Applied once by a migration and by CatalogSeeder on a fresh database;
+ * Applied by CatalogSeeder when the database is built;
  * afterwards it is edited in the admin. Finds things by their English
  * names and does nothing when the two old categories are not there.
  */

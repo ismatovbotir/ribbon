@@ -49,6 +49,7 @@ class RibbonPictureTest extends TestCase
             CategoryParameter::CODE_RIBBON_NOTCH => ['Notch', 'select_single', null],
             CategoryParameter::CODE_RIBBON_INK_SIDE => ['Ink side', 'select_single', null],
             CategoryParameter::CODE_RIBBON_COLOUR => ['Colour', 'select_single', null],
+            CategoryParameter::CODE_RIBBON_POSITION => ['Position on core', 'select_single', null],
         ] as $code => [$name, $type, $unit]) {
             $this->parameters[$code] = CategoryParameter::create(['category_id' => $this->category->id, 'code' => $code, 'name' => $t($name), 'type' => $type, 'unit' => $unit, 'sort_order' => $sort++]);
         }
@@ -99,6 +100,38 @@ class RibbonPictureTest extends TestCase
         $this->assertStringContainsString('#1D1F22', $plain->detail('x')); // black when no colour is given
         $this->assertSame(2, substr_count($picture->thumb(), 'data-notch')); // the two notches
         $this->assertStringNotContainsString('data-notch', $plain->thumb());
+    }
+
+    public function test_the_ribbon_is_drawn_left_centre_or_right_on_a_wider_core_and_the_title_leaves_it_out(): void
+    {
+        $draw = fn (?string $position, int $core = 150) => RibbonPicture::for($this->ribbon(array_filter([
+            CategoryParameter::CODE_RIBBON_WIDTH => 110, CategoryParameter::CODE_RIBBON_LENGTH => 300,
+            CategoryParameter::CODE_RIBBON_CORE_WIDTH => $core, CategoryParameter::CODE_RIBBON_POSITION => $position,
+        ])))->detail('x');
+
+        // Three different drawings; no answer is the centre.
+        $this->assertNotSame($draw('Left'), $draw('Right'));
+        $this->assertNotSame($draw('Left'), $draw('Centre'));
+        $this->assertSame(preg_replace('/rp[0-9a-f]{8}/', 'id', $draw(null)), preg_replace('/rp[0-9a-f]{8}/', 'id', $draw('Centre')));
+        // A core no wider than the ribbon has nowhere to move it.
+        $this->assertSame(preg_replace('/rp[0-9a-f]{8}/', 'id', $draw('Left', 110)), preg_replace('/rp[0-9a-f]{8}/', 'id', $draw('Centre', 110)));
+
+        // Saved as Centre when the core is not wider than the ribbon.
+        $parameters = CategoryParameter::where('category_id', $this->category->id)->with('options')->get();
+        $positionParameter = $parameters->firstWhere('code', CategoryParameter::CODE_RIBBON_POSITION);
+        $id = fn (string $name) => $positionParameter->options->first(fn ($option) => $option->value['en'] === $name)->id;
+        [$widthId, $coreId] = [$this->parameters[CategoryParameter::CODE_RIBBON_WIDTH]->id, $this->parameters[CategoryParameter::CODE_RIBBON_CORE_WIDTH]->id];
+        $this->assertSame($id('Centre'), Product::withCoreWidth($parameters, [$widthId => 110, $coreId => '', $positionParameter->id => $id('Left')])[$positionParameter->id]);
+        $this->assertSame($id('Left'), Product::withCoreWidth($parameters, [$widthId => 110, $coreId => 150, $positionParameter->id => $id('Left')])[$positionParameter->id]);
+
+        // Never in the generated title.
+        $position = $this->parameters[CategoryParameter::CODE_RIBBON_POSITION]->load('options');
+        $left = $position->options->first(fn ($option) => $option->value['en'] === 'Left');
+        $title = Product::composeLabel(null, CategoryParameter::where('category_id', $this->category->id)->with('options')->get(), [
+            $this->parameters[CategoryParameter::CODE_RIBBON_WIDTH]->id => 110, $position->id => $left->id,
+        ], null, 'en');
+        $this->assertStringContainsString('110mm', $title);
+        $this->assertStringNotContainsString('Left', $title);
     }
 
     public function test_no_drawing_with_a_photo_without_a_width_or_for_other_products(): void

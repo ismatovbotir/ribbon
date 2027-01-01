@@ -24,6 +24,11 @@ return new class extends Migration
             // the seller-facing language-select field deliberately orders
             // its options uz/en/ru.
             $table->string('locale', 2)->default('uz');
+            // The person's own number (digits only), never shown to buyers;
+            // the public company phone is sellers.phone.
+            $table->string('mobile', 15)->nullable();
+            // Set when they share the same number from Telegram.
+            $table->timestamp('mobile_verified_at')->nullable();
             $table->rememberToken();
             $table->timestamps();
         });

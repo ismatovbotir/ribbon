@@ -20,12 +20,24 @@ return new class extends Migration
             // is enforced at the app layer (JSON columns can't carry a
             // portable unique constraint on a nested key).
             $table->json('slug');
+            // Earlier addresses (all locales), answered with a redirect.
+            $table->json('old_slugs')->nullable();
+            // Stable public identifier for integrations.
+            $table->uuid('uuid')->nullable()->unique();
             $table->boolean('is_active')->default(true);
             // Free vs paid category (CLAUDE.md "Revenue model"): false = anyone
             // may list here for free (Ribbons); true = products are only
             // storefront-visible while the seller's subscription (+ grace)
             // covers today. Admin-controlled; never hard-code a category.
             $table->boolean('requires_subscription')->default(true);
+            // How sellers sell and what the product form asks in this category.
+            $table->boolean('sells_in_rolls')->default(false);
+            $table->boolean('pcs_is_roll')->default(false);
+            $table->boolean('allows_seller_brand')->default(false);
+            $table->boolean('requires_article')->default(false);
+            $table->boolean('requires_model')->default(false);
+            $table->boolean('asks_model')->default(false);
+            $table->boolean('asks_description')->default(false);
             $table->unsignedInteger('sort_order')->default(0);
             // Super Admin-uploaded category illustration. Validated
             // jpg/png, max 1MB, at the UI layer (Livewire's
@@ -34,10 +46,8 @@ return new class extends Migration
             // Mega-menu icon (spec 22): a name from App\Support\Icon::CATEGORY_ICONS,
             // validated in the admin form; null = generic `product` icon.
             $table->string('icon', 40)->nullable();
-            // Optional "How to choose" guide shown in the mega menu. Plain
-            // column, not a FK: `articles` is created after this table, so
-            // the nullOnDelete is done by Article's `deleted` event instead.
-            $table->unsignedBigInteger('guide_article_id')->nullable()->index();
+            // Optional "How to choose" guide shown in the mega menu.
+            $table->foreignId('guide_article_id')->nullable()->index()->constrained('articles')->nullOnDelete();
             $table->timestamps();
 
             $table->index(['is_active', 'sort_order']);

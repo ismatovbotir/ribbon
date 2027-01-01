@@ -20,6 +20,10 @@ return new class extends Migration
             // (BrandSeeder) — every product has *some* brand, even when the
             // seller doesn't pick a real one.
             $table->foreignId('brand_id')->default(1)->constrained();
+            // Required for devices (categories.requires_model).
+            $table->string('model', 80)->nullable();
+            // The seller's own article number (categories.requires_article).
+            $table->string('article', 60)->nullable();
             // Auto-composed, read-only in the seller UI: [brand name, unless
             // "No Brand"] + [each filled category parameter's display value,
             // in sort_order] + [name_extra]. Plain string, not translated
@@ -41,13 +45,27 @@ return new class extends Migration
             // creation. See Product::composeNameAndSlug() /
             // Product::generateUniqueSlug().
             $table->json('slug');
+            // Addresses the product had before; they redirect and are never reused.
+            $table->json('old_slugs')->nullable();
+            // Free text, only where categories.asks_description.
+            $table->text('description')->nullable();
+            // Integration codes from the seller's own systems.
+            $table->string('erp_code', 64)->nullable();
+            $table->string('acc_code', 64)->nullable();
+            $table->string('class_code', 17)->nullable();
+            $table->string('package_code', 9)->nullable();
             // Minimum order quantity, always expressed in pcs.
             $table->unsignedInteger('moq_pcs')->default(1);
+            // Unit the seller stated the minimum order in.
+            $table->string('moq_unit', 8)->default('pcs');
             // Catalog moderation, mirrors sellers.status.
             $table->enum('status', ['pending', 'approved', 'rejected', 'suspended'])->default('pending');
             $table->foreignId('moderated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('moderated_at')->nullable();
             $table->text('rejection_reason')->nullable();
+            // Super Admin's "I saw it" on the new-products list.
+            $table->timestamp('seen_at')->nullable();
+            $table->foreignId('seen_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
 
             // Catalog page: approved products of one category, newest first.
@@ -57,6 +75,11 @@ return new class extends Migration
             // Seller dashboard list + storefront scope join through seller.
             $table->index(['seller_id', 'status', 'created_at']);
             $table->index('brand_id');
+            // "New, not seen" list in admin.
+            $table->index(['status', 'seen_at']);
+            // An ERP code may be empty, but a filled one is unique inside one company.
+            $table->unique(['seller_id', 'erp_code']);
+            $table->index(['seller_id', 'article']);
         });
 
         // Per-locale slug lookups (`where("slug->{$locale}", ...)`) hit this on

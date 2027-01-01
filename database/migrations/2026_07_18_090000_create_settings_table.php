@@ -33,6 +33,9 @@ return new class extends Migration
             // Fallback SEO tags used when a storefront page doesn't supply
             // its own $metaDescription/$ogImage to the layout.
             $table->text('default_meta_description')->nullable();
+            // JSON keyed by locale; default_meta_description stays as the
+            // fallback for a locale left empty here.
+            $table->json('seo_descriptions')->nullable();
             $table->string('default_og_image_path')->nullable();
             // DB-editable Telegram bot config — supersedes the .env-based
             // TELEGRAM_BOT_TOKEN the notification jobs originally read
@@ -73,6 +76,10 @@ return new class extends Migration
             // Rule-based chat bot (no AI) switches: off until staff have taught and tested it.
             $table->boolean('bot_web_enabled')->default(false);
             $table->boolean('bot_telegram_enabled')->default(false);
+            $table->boolean('bot_ai_enabled')->default(false);
+            // Writing help (content_tasks) and its monthly spend limit.
+            $table->boolean('content_ai_enabled')->default(false);
+            $table->unsignedSmallInteger('content_ai_monthly_usd')->default(5);
             $table->timestamps();
         });
     }

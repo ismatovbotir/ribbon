@@ -14,15 +14,16 @@ return new class extends Migration
         Schema::create('offer_request_items', function (Blueprint $table) {
             $table->id();
             $table->foreignId('offer_request_id')->constrained()->cascadeOnDelete();
-            $table->foreignUlid('product_id')->constrained()->cascadeOnDelete();
+            // Restrict: deleting a product must never take buyer requests with it.
+            $table->foreignUlid('product_id')->constrained()->restrictOnDelete();
             // Denormalized alongside product_id rather than joined through
             // it: staff need to see/group the per-seller split directly
             // without an extra join, and a product's seller never changes
             // after creation, so this isn't a normalization risk.
-            $table->foreignId('seller_id')->constrained();
+            $table->foreignId('seller_id')->constrained()->restrictOnDelete();
             // Matches product_prices.unit — the buyer selects a specific
             // unit/quantity combination when adding an item.
-            $table->enum('unit', ['pcs', 'pack', 'box']);
+            $table->string('unit', 8);
             $table->unsignedInteger('quantity');
             // Snapshot of that unit's price at the moment the buyer
             // submitted the request, since product_prices.price can change

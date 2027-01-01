@@ -34,20 +34,14 @@ return new class extends Migration
 
             $table->index(['status', 'id']);
             $table->index('created_at');
-        });
-
-        Schema::table('settings', function (Blueprint $table) {
-            $table->boolean('content_ai_enabled')->default(false);
-            $table->unsignedSmallInteger('content_ai_monthly_usd')->default(5);
+            // Cascades from a deleted article or page.
+            $table->index('article_id');
+            $table->index('page_id');
         });
     }
 
     public function down(): void
     {
-        Schema::table('settings', function (Blueprint $table) {
-            $table->dropColumn(['content_ai_enabled', 'content_ai_monthly_usd']);
-        });
-
         Schema::dropIfExists('content_tasks');
     }
 };

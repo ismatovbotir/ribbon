@@ -740,6 +740,13 @@ class Edit extends Component
         return $this->product->images()->get();
     }
 
+    /** Whether buyers can open the product now (the shared storefront visibility scope). */
+    #[Computed]
+    public function onStorefront(): bool
+    {
+        return Product::query()->visibleOnStorefront()->whereKey($this->product->getKey())->exists();
+    }
+
     /**
      * Ribbons and labels are drawn from their parameters, so their page has
      * no Images tab. A product that still has photos from before keeps the

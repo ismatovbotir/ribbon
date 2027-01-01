@@ -493,4 +493,13 @@ return [
     'telegram.vat_not_payer' => '<b>:company</b>: VAT status checked. Now shown as not a VAT payer.',
     'telegram.vat_declined' => '<b>:company</b>: the VAT status request was declined. The status stays as it was.',
     'telegram.vat_reason' => 'Reason: :reason',
+
+    // Product edit: SEO tab (addresses, read-only)
+    'products.seo.title' => 'SEO',
+    'products.seo.intro' => 'The address of this product on the site is built automatically from the brand, model and key specifications. When those change, the address is updated.',
+    'products.seo.current' => 'Current address',
+    'products.seo.open' => 'Open on the site',
+    'products.seo.hidden' => 'The product is not shown on the site right now.',
+    'products.seo.old' => 'Old addresses',
+    'products.seo.old_hint' => 'Old addresses keep working: they lead to the current one.',
 ];

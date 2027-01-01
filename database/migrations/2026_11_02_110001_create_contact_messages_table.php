@@ -18,6 +18,7 @@ return new class extends Migration
             $table->id();
             // contact | chat (corner button) | cant_find (reserved for the Phase 2 demand form)
             $table->string('source', 20)->default('contact');
+            $table->string('name', 120)->nullable();
             $table->string('phone', 32);
             $table->text('message')->nullable();
             $table->string('locale', 2);

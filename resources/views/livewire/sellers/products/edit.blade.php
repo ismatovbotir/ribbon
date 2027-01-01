@@ -49,7 +49,7 @@
     --}}
     <div
         x-data="{
-            tabs: @js($this->hidesImages ? ['specifications', 'pricing', 'details', 'integration'] : ['specifications', 'pricing', 'images', 'details', 'integration']),
+            tabs: @js($this->hidesImages ? ['specifications', 'pricing', 'details', 'seo', 'integration'] : ['specifications', 'pricing', 'images', 'details', 'seo', 'integration']),
             tab: 'specifications',
             init() {
                 const fromHash = window.location.hash.slice(1);
@@ -72,6 +72,7 @@
                 'pricing' => __('sellers.products.edit.section_pricing'),
                 ...($this->hidesImages ? [] : ['images' => __('sellers.products.images.section_title')]),
                 'details' => __('sellers.products.edit.section_details'),
+                'seo' => __('sellers.products.seo.title'),
                 'integration' => __('sellers.products.integration.title'),
             ] as $tabKey => $tabLabel)
                 <button type="button" role="tab" id="product-tab-{{ $tabKey }}" aria-controls="product-panel-{{ $tabKey }}" x-ref="tab-{{ $tabKey }}"
@@ -416,6 +417,41 @@
         </div>
 
         {{-- 5. Integration: optional codes for the seller's own systems; never shown to buyers --}}
+        {{-- SEO: the product's public addresses, read-only (Product::composeAddressLabel() makes them). --}}
+        <div role="tabpanel" id="product-panel-seo" aria-labelledby="product-tab-seo" tabindex="0" x-show="tab === 'seo'" x-cloak class="rounded-md border border-border bg-surface-raised">
+            <div class="border-b border-border bg-surface-subtle px-5 py-3">
+                <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.seo.title') }}</h2>
+            </div>
+            <div class="p-5">
+                <p class="mb-4 text-sm text-text-secondary">{{ __('sellers.products.seo.intro') }}</p>
+                <h3 class="mb-2 text-sm font-medium text-text-primary">{{ __('sellers.products.seo.current') }}</h3>
+                <dl class="divide-y divide-border rounded-sm border border-border">
+                    @foreach (config('ribbon.locales') as $locale)
+                        @continue(blank($product->slug[$locale] ?? null))
+                        <div class="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-baseline sm:gap-4">
+                            <dt class="w-10 shrink-0 text-xs font-medium uppercase text-text-muted">{{ $locale }}</dt>
+                            <dd class="min-w-0 break-all font-mono text-sm text-text-primary">/products/{{ $product->slug[$locale] }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+                @if ($this->onStorefront && filled(collect($product->slug)->first()))
+                    <a href="{{ route('storefront.products.show', ['productSlug' => $product->slug[app()->getLocale()] ?? collect($product->slug)->first()]) }}" target="_blank" rel="noopener" class="mt-3 inline-block text-sm font-medium text-accent-700 underline">{{ __('sellers.products.seo.open') }}</a>
+                @else
+                    <p class="mt-3 text-sm text-text-muted">{{ __('sellers.products.seo.hidden') }}</p>
+                @endif
+
+                @if (filled($product->old_slugs))
+                    <h3 class="mb-2 mt-6 text-sm font-medium text-text-primary">{{ __('sellers.products.seo.old') }}</h3>
+                    <ul class="divide-y divide-border rounded-sm border border-border">
+                        @foreach ($product->old_slugs as $oldSlug)
+                            <li class="break-all px-3 py-2 font-mono text-sm text-text-secondary">/products/{{ $oldSlug }}</li>
+                        @endforeach
+                    </ul>
+                    <p class="mt-2 text-sm text-text-muted">{{ __('sellers.products.seo.old_hint') }}</p>
+                @endif
+            </div>
+        </div>
+
         <div role="tabpanel" id="product-panel-integration" aria-labelledby="product-tab-integration" tabindex="0" x-show="tab === 'integration'" x-cloak class="rounded-md border border-border bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.integration.title') }}</h2>
