@@ -61,6 +61,18 @@
                     </div>
                 </div>
             </div>
+
+            {{-- Own brand, next to the logo: the name and logo the company's own products are sold under. --}}
+            <form wire:submit="saveBrandName" class="mt-5 space-y-4 border-t border-border pt-5">
+                <fieldset @disabled(! $isOwner) class="space-y-4">
+                    <x-field :label="__('sellers.brand.label')" for="brand-name" :hint="__('sellers.brand.hint', ['company' => $seller->name])" :error="$errors->first('brandName')">
+                        <x-input id="brand-name" type="text" maxlength="{{ \App\Models\Seller::BRAND_NAME_MAX }}" wire:model="brandName" :error="$errors->has('brandName')" />
+                    </x-field>
+                    @if ($isOwner)
+                        <x-button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="saveBrandName">{{ __('sellers.brand.save') }}</x-button>
+                    @endif
+                </fieldset>
+            </form>
         </div>
     </div>
 
@@ -155,23 +167,6 @@
         </form>
     </div>
 
-
-    {{-- Own brand: the name the company's ribbons and labels are sold under. --}}
-    <div class="mb-6 rounded-md border border-border-strong bg-surface-raised">
-        <div class="border-b border-border bg-surface-subtle px-5 py-3">
-            <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.brand.section') }}</h2>
-        </div>
-        <form wire:submit="saveBrandName" class="space-y-4 px-5 py-5">
-            <fieldset @disabled(! $isOwner) class="space-y-4">
-                <x-field :label="__('sellers.brand.label')" for="brand-name" :hint="__('sellers.brand.hint', ['company' => $seller->name])" :error="$errors->first('brandName')">
-                    <x-input id="brand-name" type="text" maxlength="{{ \App\Models\Seller::BRAND_NAME_MAX }}" wire:model="brandName" :error="$errors->has('brandName')" />
-                </x-field>
-                @if ($isOwner)
-                    <x-button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="saveBrandName">{{ __('sellers.brand.save') }}</x-button>
-                @endif
-            </fieldset>
-        </form>
-    </div>
 
     {{-- Public page: its address and the "about" text, which staff check before it is shown. --}}
     <div class="mt-6 rounded-md border border-border bg-surface-raised">

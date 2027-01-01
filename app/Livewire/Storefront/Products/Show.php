@@ -453,6 +453,8 @@ class Show extends Component
 
         $langSuffix = $locale !== $defaultLocale ? '?lang='.$locale : '';
 
+        $brandPageUrl = $this->product->brand?->pageUrl();
+
         $productNode = array_filter([
             '@context' => 'https://schema.org',
             '@type' => 'Product',
@@ -466,6 +468,7 @@ class Show extends Component
                 ? array_filter([
                     '@type' => 'Brand',
                     'name' => $this->product->brand->name,
+                    'url' => $brandPageUrl ? $brandPageUrl.$langSuffix : null,
                     'logo' => $this->product->brand->logo_path ? Storage::disk('public')->url($this->product->brand->logo_path) : null,
                 ])
                 : null,

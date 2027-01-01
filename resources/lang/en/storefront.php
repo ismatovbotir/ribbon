@@ -51,6 +51,8 @@ return [
     'seo.articles_title' => 'Articles on Thermal Transfer Ribbons and Auto-ID',
     'seo.articles_description' => 'Guides and background on thermal transfer ribbons, printers, barcode scanners and the auto-ID industry — history, types, use cases, and technical explainers.',
     'seo.article_title' => ':title',
+    'seo.sellers_description' => 'Verified companies in Uzbekistan selling thermal transfer ribbons, labels, label printers, barcode scanners and PDAs on Ribbon. See their products.',
+    'seo.brands_description' => 'Brands of thermal transfer ribbons, label printers, barcode scanners and auto-ID supplies: about each maker, with its official website.',
     'catalog.breadcrumb_label' => 'Breadcrumb',
     'articles.list_heading' => 'Articles',
 
@@ -458,4 +460,11 @@ return [
     'sellers_list.sort_region_desc' => 'Region: Z–A',
     'sellers_list.sorted_asc' => 'sorted ascending',
     'sellers_list.sorted_desc' => 'sorted descending',
+    'nav.brands' => 'Brands',
+    'brands.title' => 'Brands',
+    'brands.intro' => 'Makers of auto-ID equipment and supplies.',
+    'brands.empty_title' => 'No brands yet',
+    'brands.empty_body' => 'Check back soon.',
+    'brands.official_site' => 'Official website',
+    'brands.view_products' => 'View products',
 ];

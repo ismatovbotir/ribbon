@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Article;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Page;
 use App\Models\Product;
@@ -96,6 +97,11 @@ class SitemapGeneratorService
         $groups = [
             $this->homeGroup(),
             $this->articlesIndexGroup(),
+            // The sellers list; only its plain address, never a sorted copy.
+            [
+                'urlsByLocale' => $this->queryLocaleUrls(url('/sellers')),
+                'lastmod' => now(),
+            ],
             // /contact is always live (its intro page row is optional).
             [
                 'urlsByLocale' => $this->queryLocaleUrls(url('/contact')),
@@ -117,6 +123,7 @@ class SitemapGeneratorService
             $this->categoryGroups(),
             $this->productGroups(),
             $this->sellerGroups(),
+            $this->brandGroups(),
             $this->articleGroups('article', 'storefront.articles.show'),
             $this->articleGroups('news', 'storefront.news.show'),
             $this->pageGroups(),
@@ -186,6 +193,29 @@ class SitemapGeneratorService
                 'lastmod' => $seller->updated_at,
             ])
             ->all();
+    }
+
+    /**
+     * The brands list and every brand page. With no brand page the list is
+     * noindex, so nothing is listed.
+     *
+     * @return array<int, array{urlsByLocale: array<string, string>, lastmod: ?CarbonInterface}>
+     */
+    private function brandGroups(): array
+    {
+        $brands = Brand::query()->withPage()->orderBy('name')->get();
+
+        if ($brands->isEmpty()) {
+            return [];
+        }
+
+        return [
+            ['urlsByLocale' => $this->queryLocaleUrls(url('/brands')), 'lastmod' => now()],
+            ...$brands->map(fn (Brand $brand) => [
+                'urlsByLocale' => $this->queryLocaleUrls(route('storefront.brands.show', ['brandSlug' => $brand->slug])),
+                'lastmod' => $brand->updated_at,
+            ])->all(),
+        ];
     }
 
     /**

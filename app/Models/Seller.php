@@ -53,6 +53,13 @@ class Seller extends Model
     protected static function bootSeller(): void
     {
         // Every company gets an address for its public page.
+        // The company's logo is its own brand's logo.
+        static::saved(function (Seller $seller) {
+            if ($seller->wasChanged('logo_path')) {
+                Brand::where('seller_id', $seller->id)->update(['logo_path' => $seller->logo_path]);
+            }
+        });
+
         static::saving(function (Seller $seller) {
             if (blank($seller->slug) && filled($seller->name)) {
                 $seller->slug = static::uniqueSlug($seller->name, $seller->id);
@@ -181,12 +188,13 @@ class Seller extends Model
             return $brand;
         }
 
+        // The company's logo is its brand's logo.
         if (! $brand) {
-            return Brand::create(['name' => $name, 'seller_id' => $this->id]);
+            return Brand::create(['name' => $name, 'seller_id' => $this->id, 'logo_path' => $this->logo_path]);
         }
 
-        if ($brand->name !== $name) {
-            $brand->update(['name' => $name]);
+        if ($brand->name !== $name || $brand->logo_path !== $this->logo_path) {
+            $brand->update(['name' => $name, 'logo_path' => $this->logo_path]);
         }
 
         return $brand;

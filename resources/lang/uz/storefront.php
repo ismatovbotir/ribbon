@@ -46,6 +46,8 @@ return [
     'seo.articles_title' => 'Termotransfer ribbonlar va avto-ID haqida maqolalar',
     'seo.articles_description' => "Termotransfer ribbonlar, printerlar, shtrix-kod skanerlari va avto-ID sanoati haqida — tarix, turlari, qo'llanilishi va texnik tushuntirishlar.",
     'seo.article_title' => ':title',
+    'seo.sellers_description' => "Ribbondagi tekshirilgan sotuvchi kompaniyalar: termotransfer ribbonlar, yorliqlar, yorliq printerlari, shtrix-kod skanerlari va PDA. Mahsulotlarini ko'ring.",
+    'seo.brands_description' => "Termotransfer ribbonlar, yorliq printerlari, shtrix-kod skanerlari va avto-ID sarf materiallari brendlari: ishlab chiqaruvchilar haqida va rasmiy saytlari.",
     'catalog.breadcrumb_label' => 'Sahifa yo\'li',
     'articles.list_heading' => 'Maqolalar',
 
@@ -453,4 +455,11 @@ return [
     'sellers_list.sort_region_desc' => 'Hudud: Z–A',
     'sellers_list.sorted_asc' => "o'sish tartibida saralangan",
     'sellers_list.sorted_desc' => 'kamayish tartibida saralangan',
+    'nav.brands' => 'Brendlar',
+    'brands.title' => 'Brendlar',
+    'brands.intro' => 'Avto-identifikatsiya uskunalari va sarf materiallari ishlab chiqaruvchilari.',
+    'brands.empty_title' => 'Hozircha brendlar yoʻq',
+    'brands.empty_body' => 'Keyinroq qayta kiring.',
+    'brands.official_site' => 'Rasmiy sayt',
+    'brands.view_products' => 'Mahsulotlarni koʻrish',
 ];

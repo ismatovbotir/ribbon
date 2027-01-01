@@ -102,6 +102,43 @@ class Index extends Component
             'categories' => $categoryNames->get($seller->id, ''),
         ]);
 
+        // --- SEO ---
+        // Sorted and paginated copies all name the plain list as canonical;
+        // each language is its own canonical, or its hreflang would be ignored.
+        $url = route('storefront.sellers.index');
+        $alternates = collect(config('ribbon.locales'))
+            ->mapWithKeys(fn (string $loc) => [$loc => $loc === $fallback ? $url : $url.'?lang='.$loc])
+            ->all();
+        $canonicalUrl = $alternates[$locale] ?? $url;
+        $alternates['x-default'] = $url;
+        $langSuffix = $locale !== $fallback ? '?lang='.$locale : '';
+
+        $structuredData = [
+            [
+                '@context' => 'https://schema.org',
+                '@type' => 'BreadcrumbList',
+                'itemListElement' => [
+                    ['@type' => 'ListItem', 'position' => 1, 'name' => __('storefront.catalog.breadcrumb_home'), 'item' => url('/').$langSuffix],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => __('storefront.sellers_list.title'), 'item' => $canonicalUrl],
+                ],
+            ],
+        ];
+
+        if ($rows->isNotEmpty()) {
+            $offset = ($sellers->currentPage() - 1) * self::PER_PAGE;
+
+            // Name and page only: a company's contacts and INN never go here.
+            $structuredData[] = [
+                '@context' => 'https://schema.org',
+                '@type' => 'ItemList',
+                'itemListElement' => $rows->values()->map(fn (array $row, int $index) => [
+                    '@type' => 'ListItem',
+                    'position' => $offset + $index + 1,
+                    'item' => ['@type' => 'Organization', 'name' => $row['name'], 'url' => $row['url'].$langSuffix],
+                ])->all(),
+            ];
+        }
+
         return view('livewire.storefront.sellers.index', [
             'sellers' => $sellers,
             'rows' => $rows,
@@ -111,6 +148,10 @@ class Index extends Component
             'forSellersPublished' => Page::query()->isPublished()->where('key', 'for-sellers')->exists(),
         ])->layout('layouts.storefront', [
             'title' => __('storefront.sellers_list.title'),
+            'metaDescription' => __('storefront.seo.sellers_description'),
+            'canonicalUrl' => $canonicalUrl,
+            'hreflangAlternates' => $alternates,
+            'structuredData' => $structuredData,
             // Only the default order is indexed; sorted copies of it are not.
             'robots' => $this->sort === '' ? 'index,follow' : 'noindex,follow',
             'navCategories' => Category::navList(),

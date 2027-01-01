@@ -50,6 +50,8 @@ use App\Livewire\Sellers\Requests\Index as SellerRequestsIndex;
 use App\Livewire\Sellers\TelegramBot;
 use App\Livewire\Storefront\Articles\Index as StorefrontArticlesIndex;
 use App\Livewire\Storefront\Articles\Show as StorefrontArticlesShow;
+use App\Livewire\Storefront\Brands\Index as StorefrontBrandsIndex;
+use App\Livewire\Storefront\Brands\Show as StorefrontBrandsShow;
 use App\Livewire\Storefront\Catalog\Show as StorefrontCatalogShow;
 use App\Livewire\Storefront\Contact as StorefrontContact;
 use App\Livewire\Storefront\Home as StorefrontHome;
@@ -177,6 +179,10 @@ Route::get('/request', StorefrontOfferRequestShow::class)->name('storefront.offe
 // The public list of selling companies. A fixed path, so it cannot clash with
 // /sellers/{sellerSlug} below.
 Route::get('/sellers', StorefrontSellersIndex::class)->name('storefront.sellers.index');
+
+// Brand pages: only brands with a filled description have one (Brand::hasPage()).
+Route::get('/brands', StorefrontBrandsIndex::class)->name('storefront.brands.index');
+Route::get('/brands/{brandSlug}', StorefrontBrandsShow::class)->name('storefront.brands.show');
 
 // Public seller sign-up: creates the person's account, signs them in and
 // sends them to /seller/company to enter their company.

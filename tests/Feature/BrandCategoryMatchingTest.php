@@ -70,12 +70,13 @@ class BrandCategoryMatchingTest extends TestCase
     public function test_an_admin_matches_a_brand_with_categories(): void
     {
         Livewire::actingAs($this->admin())->test(AdminBrands::class)
+            ->call('openCreate')
             ->set('name', 'Armor')
             ->set('categoryIds', [(string) $this->ribbons->id, '999999'])
-            ->call('createBrand')
+            ->call('saveBrand')
             ->assertHasErrors(['categoryIds.1'])
             ->set('categoryIds', [(string) $this->ribbons->id])
-            ->call('createBrand')
+            ->call('saveBrand')
             ->assertHasNoErrors();
 
         $armor = Brand::where('name', 'Armor')->firstOrFail();
@@ -83,9 +84,9 @@ class BrandCategoryMatchingTest extends TestCase
 
         Livewire::actingAs($this->admin())->test(AdminBrands::class)
             ->call('startEdit', $armor->id)
-            ->assertSet('editingCategoryIds', [(string) $this->ribbons->id])
-            ->set('editingCategoryIds', [(string) $this->ribbons->id, (string) $this->printers->id])
-            ->call('updateBrand')
+            ->assertSet('categoryIds', [(string) $this->ribbons->id])
+            ->set('categoryIds', [(string) $this->ribbons->id, (string) $this->printers->id])
+            ->call('saveBrand')
             ->assertHasNoErrors();
 
         $this->assertCount(2, $armor->categories()->get());
@@ -97,10 +98,11 @@ class BrandCategoryMatchingTest extends TestCase
         $armor->categories()->sync([$this->ribbons->id]);
         $zebra = Brand::create(['name' => 'Zebra']);
         $zebra->categories()->sync([$this->printers->id]);
-        $generic = Brand::create(['name' => 'Generic']); // no categories: offered everywhere
+        $generic = Brand::create(['name' => 'Generic']); // no categories: offered nowhere
 
-        $this->assertSame([Brand::NO_BRAND, 'Armor', 'Generic'], Brand::forCategory($this->ribbons->id)->pluck('name')->all());
-        $this->assertSame([Brand::NO_BRAND, 'Generic', 'Zebra'], Brand::forCategory($this->printers->id)->pluck('name')->all());
+        $this->assertSame([Brand::NO_BRAND, 'Armor'], Brand::forCategory($this->ribbons->id)->pluck('name')->all());
+        $this->assertSame([Brand::NO_BRAND, 'Zebra'], Brand::forCategory($this->printers->id)->pluck('name')->all());
+        $this->assertSame([Brand::NO_BRAND], Brand::forCategory(null)->pluck('name')->all());
         // A product keeps its brand selectable after the matching changed.
         $this->assertTrue(Brand::forCategory($this->ribbons->id, $zebra->id)->contains('id', $zebra->id));
 
@@ -113,7 +115,24 @@ class BrandCategoryMatchingTest extends TestCase
 
         // A brand of another category sent by a tampered request is refused.
         $form->set('brandId', $armor->id)->call('nextStep')->assertHasErrors(['brandId']);
+        // So is a brand matched to no category.
+        $form->set('brandId', $generic->id)->call('nextStep')->assertHasErrors(['brandId']);
         $form->set('brandId', $zebra->id)->call('nextStep')->assertHasNoErrors(['brandId']);
-        $form->set('brandId', $generic->id)->call('nextStep')->assertHasNoErrors(['brandId']);
+    }
+
+    public function test_a_sellers_own_brand_is_ticked_for_every_category(): void
+    {
+        $this->sellerOwner();
+        $seller = Seller::query()->firstOrFail();
+        $brand = Brand::create(['name' => 'Own Mark', 'seller_id' => $seller->id]);
+
+        $this->assertEqualsCanonicalizing(Category::pluck('id')->all(), $brand->categories()->pluck('categories.id')->all());
+
+        // A category added later is ticked too.
+        $new = Category::create(['name' => array_fill_keys(config('ribbon.locales'), 'New'), 'slug' => array_fill_keys(config('ribbon.locales'), 'new-cat'), 'is_active' => true]);
+        $this->assertTrue($brand->categories()->whereKey($new->id)->exists());
+
+        // Still never offered to another company.
+        $this->assertFalse(Brand::forCategory($new->id)->contains('id', $brand->id));
     }
 }

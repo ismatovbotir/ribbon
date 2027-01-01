@@ -11,6 +11,8 @@
     $selectedPrice = $orderedPrices->firstWhere('unit', $selectedUnit) ?? $vitrinPrice;
     $images = $product->images;
     $brandName = ($product->brand && $product->brand->id !== 1) ? $product->brand->name : null;
+    // Only brands with a page of their own are linked (Brand::hasPage()).
+    $brandUrl = $brandName ? $product->brand->pageUrl() : null;
     $minQty = $selectedPrice ? $product->minQtyForPrice($selectedPrice) : 1;
     $moq = $product->moqInPcs();
 
@@ -23,7 +25,7 @@
     // Datasheet rows: brand first (when real), then every category parameter in admin order.
     $datasheet = collect();
     if ($brandName) {
-        $datasheet->push(['label' => __('storefront.product_detail.brand_label'), 'value' => $brandName]);
+        $datasheet->push(['label' => __('storefront.product_detail.brand_label'), 'value' => $brandName, 'url' => $brandUrl]);
     }
     if (filled($product->model)) {
         $datasheet->push(['label' => __('storefront.product_detail.model_label'), 'value' => $product->model]);
@@ -100,12 +102,23 @@
             <h1 class="min-w-0 text-xl font-semibold text-balance text-text-primary md:text-2xl">{{ $displayName }}@if ($pickedColour) <span role="img" aria-label="{{ __('storefront.product_detail.colour_label', ['code' => $pickedColour]) }}" class="ml-1 inline-block size-[0.8em] rounded-full border border-border-strong align-baseline" style="background-color: {{ $pickedColour }}"></span>@endif</h1>
             {{-- The product's maker, not a partner claim about the seller: it stays with the title, away from the seller line. The name is in the text below, so alt is empty. --}}
             @if ($brandName && $product->brand->logo_path)
-                <img src="{{ Storage::disk('public')->url($product->brand->logo_path) }}" alt="" width="128" height="64" data-brand-logo class="h-10 w-20 shrink-0 rounded-sm border border-border bg-white object-contain md:h-16 md:w-32">
+                @if ($brandUrl)
+                    {{-- The name below is the link for keyboards and screen readers; this is its click target on the logo. --}}
+                    <a href="{{ $brandUrl }}" wire:navigate tabindex="-1" aria-hidden="true" class="shrink-0">
+                        <img src="{{ Storage::disk('public')->url($product->brand->logo_path) }}" alt="" width="128" height="64" data-brand-logo class="h-10 w-20 shrink-0 rounded-sm border border-border bg-white object-contain md:h-16 md:w-32">
+                    </a>
+                @else
+                    <img src="{{ Storage::disk('public')->url($product->brand->logo_path) }}" alt="" width="128" height="64" data-brand-logo class="h-10 w-20 shrink-0 rounded-sm border border-border bg-white object-contain md:h-16 md:w-32">
+                @endif
             @endif
         </div>
         <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-secondary">
             @if ($brandName)
-                <span>{{ $brandName }}</span>
+                @if ($brandUrl)
+                    <a href="{{ $brandUrl }}" wire:navigate class="hit text-accent-700 hover:underline">{{ $brandName }}</a>
+                @else
+                    <span>{{ $brandName }}</span>
+                @endif
                 <span aria-hidden="true">&middot;</span>
             @endif
             {{-- Partner badge stays off until approved brand-authorization data exists (CLAUDE.md: self-claims are never shown). --}}
@@ -308,7 +321,11 @@
                                         @if (! empty($row['swatch']))
                                             <span aria-hidden="true" class="mr-1 inline-block size-3.5 rounded-full border border-border-strong align-middle" style="background-color: {{ $row['swatch'] }}"></span>
                                         @endif
-                                        {{ $row['value'] }}
+                                        @if (! empty($row['url']))
+                                            <a href="{{ $row['url'] }}" wire:navigate class="hit text-accent-700 hover:underline">{{ $row['value'] }}</a>
+                                        @else
+                                            {{ $row['value'] }}
+                                        @endif
                                         @if (! empty($row['copy']))
                                             {{-- Part-number copy (spec 20 8.5): only rows flagged `copy`; hidden when the Clipboard API is unavailable. --}}
                                             <button

@@ -39,6 +39,8 @@ class BrandSeeder extends Seeder
             Brand::firstOrCreate(['name' => $name]);
         }
 
+        Brand::fillMissingSlugs();
+
         BrandLogos::install();
     }
 }

@@ -10,6 +10,7 @@ use Anthropic\Core\Exceptions\RateLimitException;
 use App\Exceptions\ContentTaskFailed;
 use App\Models\Article;
 use App\Models\Banner;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\ContentTask;
 use App\Models\Page;
@@ -138,6 +139,7 @@ TXT;
                 'improve' => $this->improve($task),
                 'telegram' => $this->telegram($task),
                 'banner' => $this->banner($task),
+                'brand' => $this->brand($task),
             };
 
             $task->update(['status' => 'ready', 'result' => $result]);
@@ -252,6 +254,37 @@ TXT;
         );
 
         return ['text' => trim(strip_tags($post['text'])), 'numbers' => $this->newNumbers($this->flatten($material), $post)];
+    }
+
+    /**
+     * A brand page description in every language. Unlike articles, Claude
+     * writes from its own knowledge (owner, 2027-01-01), so a person checks
+     * and saves it. Only the brand's name, website and category names are sent.
+     *
+     * @return array{description: array<string, string>}
+     */
+    private function brand(ContentTask $task): array
+    {
+        $locales = config('ribbon.locales');
+        $schema = $this->schema(array_fill_keys($locales, ''));
+
+        $data = $this->ask(
+            $task,
+            'Write the description of one manufacturer brand for its page on Ribbon, in '.implode(', ', array_map($this->language(...), $locales)).'. Return one field per language code: '.implode(', ', $locales).".\n\n"
+            ."2 to 4 short paragraphs per language, separated by a blank line, at most 1500 characters per language. Plain text: no HTML, no Markdown, no headings, no lists. Factual and neutral: what the company makes and what it is known for in auto-ID (labels, ribbons, printers, barcode scanners, mobile computers). The categories in the material are those the brand is listed under on Ribbon.\n"
+            ."No prices, no superlatives (\"best\", \"number one\", \"leading\"), no claims about Ribbon or its sellers, no invented numbers, years, addresses or certifications. If you are not sure of a fact, leave it out; if you do not know the company, say only what the material shows. You cannot open the website: it only identifies which company is meant.\n"
+            .'Each language is written naturally, not word for word. Uzbek is in Latin script and says \"ribbon/ribbonlar\", never \"lenta\". In Russian the first mention may be \"термотрансферная лента (риббон)\", then \"риббон\".',
+            array_filter(['brand' => $task->input['name'], 'website' => $task->input['website'] ?? null, 'categories' => $task->input['categories'] ?? []]),
+            $schema,
+        );
+
+        $description = array_map(fn ($text) => Brand::cleanText((string) $text), $data);
+
+        if (in_array('', $description, true)) {
+            throw new ContentTaskFailed('invalid');
+        }
+
+        return ['description' => $description];
     }
 
     /**

@@ -157,9 +157,10 @@
         $searchQuery = request()->routeIs('storefront.search') && is_string(request('q')) ? request('q') : '';
         $catalogActive = request()->routeIs('storefront.catalog.show', 'storefront.products.show');
 
-        // Content menu (spec 19 3.3): Sellers, Articles (news included), header-flagged CMS pages (max 3), Contact. Home comes first in the strip / drawer.
+        // Content menu (spec 19 3.3): Sellers, Brands, Articles (news included), header-flagged CMS pages (max 3), Contact. Home comes first in the strip / drawer.
         $currentPath = '/'.ltrim(request()->path(), '/');
         $sellersLink = ['label' => __('storefront.nav.sellers'), 'url' => route('storefront.sellers.index'), 'active' => request()->routeIs('storefront.sellers.*'), 'icon' => 'store'];
+        $brandsLink = ['label' => __('storefront.nav.brands'), 'url' => route('storefront.brands.index'), 'active' => request()->routeIs('storefront.brands.*'), 'icon' => 'tag'];
         $contentLinks = [
             ['label' => __('storefront.articles.title'), 'url' => route('storefront.articles.index'), 'active' => request()->routeIs('storefront.articles.*', 'storefront.news.*'), 'icon' => 'book'],
         ];
@@ -175,7 +176,7 @@
             ];
         }
         $contentLinks[] = ['label' => __('storefront.nav.contact'), 'url' => route('storefront.contact'), 'active' => request()->routeIs('storefront.contact'), 'icon' => 'email', 'iconOnly' => true];
-        $stripLinks = [['label' => __('storefront.nav.home'), 'url' => route('storefront.home'), 'active' => request()->routeIs('storefront.home'), 'icon' => 'home', 'iconOnly' => true], $sellersLink, ...$contentLinks];
+        $stripLinks = [['label' => __('storefront.nav.home'), 'url' => route('storefront.home'), 'active' => request()->routeIs('storefront.home'), 'icon' => 'home', 'iconOnly' => true], $sellersLink, $brandsLink, ...$contentLinks];
 
         // The "why sell here" page, linked only while it is published.
         $forSellersUrl = \App\Models\Page::query()->isPublished()->where('key', 'for-sellers')->exists() ? route('storefront.pages.for-sellers') : null;
@@ -310,6 +311,7 @@
                 <div class="px-2">
                     <a href="{{ route('storefront.home') }}" wire:navigate x-on:click="drawerOpen = false" @if (request()->routeIs('storefront.home')) aria-current="page" @endif class="{{ $drawerRow }} {{ request()->routeIs('storefront.home') ? $drawerOn : $drawerOff }}"><span class="flex min-w-0 items-center gap-3"><x-storefront.icon name="home" class="size-5 shrink-0 text-text-muted" /><span>{{ __('storefront.nav.home') }}</span></span></a>
                     <a href="{{ $sellersLink['url'] }}" wire:navigate x-on:click="drawerOpen = false" @if ($sellersLink['active']) aria-current="page" @endif class="{{ $drawerRow }} {{ $sellersLink['active'] ? $drawerOn : $drawerOff }}"><span class="flex min-w-0 items-center gap-3"><x-storefront.icon name="store" class="size-5 shrink-0 text-text-muted" /><span>{{ $sellersLink['label'] }}</span></span></a>
+                    <a href="{{ $brandsLink['url'] }}" wire:navigate x-on:click="drawerOpen = false" @if ($brandsLink['active']) aria-current="page" @endif class="{{ $drawerRow }} {{ $brandsLink['active'] ? $drawerOn : $drawerOff }}"><span class="flex min-w-0 items-center gap-3"><x-storefront.icon name="tag" class="size-5 shrink-0 text-text-muted" /><span>{{ $brandsLink['label'] }}</span></span></a>
                 </div>
 
                 <p class="px-4 pt-4 pb-1 text-xs font-semibold text-text-muted uppercase tracking-[0.04em]">{{ __('storefront.nav.catalog') }}</p>
@@ -400,6 +402,7 @@
                         <p class="{{ $footerHeading }}">{{ __('storefront.footer.sellers_heading') }}</p>
                         <ul class="mt-2">
                             <li><a href="{{ route('storefront.sellers.index') }}" wire:navigate class="{{ $footerLink }}">{{ __('storefront.nav.sellers') }}</a></li>
+                            <li><a href="{{ route('storefront.brands.index') }}" wire:navigate class="{{ $footerLink }}">{{ __('storefront.nav.brands') }}</a></li>
                             @if ($forSellersUrl)
                                 <li><a href="{{ $forSellersUrl }}" wire:navigate class="{{ $footerLink }}">{{ __('storefront.nav.for_sellers') }}</a></li>
                             @endif

@@ -84,5 +84,7 @@ class BrandCategorySeeder extends Seeder
                 }
             }
         }
+
+        Brand::fillMissingSlugs();
     }
 }

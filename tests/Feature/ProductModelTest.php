@@ -45,6 +45,8 @@ class ProductModelTest extends TestCase
         ]);
         DB::table('categories')->where('id', $this->devices->id)->update(['requires_model' => true]);
         $this->devices->refresh();
+        // A brand is offered only in the categories it is matched to.
+        $this->zebra->categories()->sync([$this->devices->id]);
     }
 
     private function seller(string $key): Seller
@@ -83,6 +85,7 @@ class ProductModelTest extends TestCase
             'is_active' => true,
             'requires_subscription' => false,
         ]);
+        $this->zebra->categories()->syncWithoutDetaching([$plain->id]);
 
         $this->form(category: $plain)->set('model', 'ZT411')->call('save')->assertHasNoErrors();
         // Not asked there, so not stored and not in the title.

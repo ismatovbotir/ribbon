@@ -11,6 +11,7 @@ use App\Models\Country;
 use App\Models\Product;
 use App\Models\Region;
 use App\Models\Seller;
+use App\Services\SitemapGeneratorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -234,6 +235,36 @@ class StorefrontSellersListTest extends TestCase
         $this->get('/sellers?sort=name&dir=asc')->assertSee('content="noindex,follow"', false);
     }
 
+    public function test_the_list_has_meta_a_plain_canonical_and_public_structured_data(): void
+    {
+        $seller = $this->seller('Listed LLC', 1);
+        $url = route('storefront.sellers.index');
+
+        $html = $this->get('/sellers?sort=name&dir=asc')->assertOk()
+            ->assertSee('<link rel="canonical" href="'.$url.'">', false)
+            ->assertSee('<link rel="alternate" hreflang="ru" href="'.$url.'?lang=ru">', false)
+            ->assertSee('<link rel="alternate" hreflang="x-default" href="'.$url.'">', false)
+            ->assertSee('<meta name="description" content="'.e(__('storefront.seo.sellers_description')).'">', false)
+            ->getContent();
+
+        preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $html, $found);
+        $schemas = collect($found[1])->map(fn (string $json) => json_decode($json, true))->keyBy('@type');
+
+        $this->assertSame($url, $schemas['BreadcrumbList']['itemListElement'][1]['item']);
+        $this->assertSame(
+            ['@type' => 'Organization', 'name' => 'Listed LLC', 'url' => $seller->publicUrl()],
+            $schemas['ItemList']['itemListElement'][0]['item'],
+        );
+
+        foreach ([$seller->phone, $seller->vat_number, 'Secret street'] as $private) {
+            $this->assertStringNotContainsString($private, implode('', $found[1]));
+        }
+
+        $this->assertStringContainsString('<loc>'.$url.'</loc>', app(SitemapGeneratorService::class)->generate());
+
+        $this->get('/sellers?lang=ru')->assertSee('<link rel="canonical" href="'.$url.'?lang=ru">', false);
+    }
+
     public function test_the_call_to_sellers_comes_before_the_table(): void
     {
         $this->seller('Listed LLC', 1);
@@ -258,7 +289,7 @@ class StorefrontSellersListTest extends TestCase
         preg_match('#<nav aria-label="'.preg_quote(__('storefront.nav.main_label'), '#').'".*?</nav>#s', $html, $strip);
         preg_match_all('#<a\s+href="([^"]*)"[^>]*class="inline-flex h-11#', $strip[0], $links);
         $this->assertSame(
-            [route('storefront.home'), $sellers, route('storefront.articles.index'), route('storefront.contact')],
+            [route('storefront.home'), $sellers, route('storefront.brands.index'), route('storefront.articles.index'), route('storefront.contact')],
             $links[1],
         );
 
@@ -308,7 +339,8 @@ class StorefrontSellersListTest extends TestCase
         $only = $this->main('/articles?only=articles');
         $this->assertStringContainsString('Title guide', $only);
         $this->assertStringNotContainsString('Title newsy', $only);
-        $this->get('/articles?only=articles')->assertSee('noindex', false);
+        $this->get('/articles?only=articles')->assertSee('noindex', false)
+            ->assertSee('<link rel="canonical" href="'.route('storefront.articles.index').'">', false);
 
         $news = $this->main('/news');
         $this->assertStringContainsString('Title newsy', $news);

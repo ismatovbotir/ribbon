@@ -297,15 +297,21 @@ class SellerProductsByCategoryTest extends TestCase
 
     public function test_no_brand_is_first_and_selected_by_default_even_when_it_is_not_id_1(): void
     {
-        Brand::create(['name' => 'Armor']);
+        $category = $this->category('Rolls', false, 9);
+        $armor = Brand::create(['name' => 'Armor']);
         $noBrand = Brand::firstOrCreate(['name' => Brand::NO_BRAND]);
-        Brand::create(['name' => 'Zebra']);
+        $zebra = Brand::create(['name' => 'Zebra']);
+        $armor->categories()->sync([$category->id]);
+        $zebra->categories()->sync([$category->id]);
+        Brand::create(['name' => 'Unmatched Brand']); // matched to no category: offered nowhere
         $this->assertNotSame(1, $noBrand->id);
         $this->actAs($this->seller());
 
         Livewire::test(ProductsCreate::class)
             ->assertSet('brandId', $noBrand->id)
-            ->assertSeeInOrder([__('sellers.products.no_brand'), 'Armor', 'Zebra']);
+            ->set('categoryId', $category->id)
+            ->assertSeeInOrder([__('sellers.products.no_brand'), 'Armor', 'Zebra'])
+            ->assertDontSee('Unmatched Brand');
     }
 
     public function test_ribbons_and_labels_can_be_sold_under_the_sellers_own_brand(): void

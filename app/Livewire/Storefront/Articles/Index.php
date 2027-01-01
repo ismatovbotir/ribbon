@@ -82,9 +82,11 @@ class Index extends Component
 
         $langSuffix = $locale !== $defaultLocale ? '?lang='.$locale : '';
 
-        $canonicalQuery = $current === 'articles' ? ['only' => 'articles'] : [];
+        // The articles-only view names the plain list as canonical; its page
+        // numbers do not match the mixed list's, so they are dropped too.
+        $canonicalQuery = [];
 
-        if ($page > 1) {
+        if ($page > 1 && $current !== 'articles') {
             $canonicalQuery['page'] = $page;
         }
 

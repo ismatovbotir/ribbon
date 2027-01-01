@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\Article;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Page;
 use App\Models\Product;
 use App\Models\Seller;
+use Illuminate\Support\Str;
 
 /**
  * /llms.txt: a short Markdown guide to the site for language models (the
@@ -20,6 +22,8 @@ class LlmsTxtService
     private const ARTICLES = 40;
 
     private const SELLERS = 100;
+
+    private const BRANDS = 100;
 
     public function render(): string
     {
@@ -62,10 +66,23 @@ class LlmsTxtService
 
         if ($sellers->isNotEmpty()) {
             array_push($lines, '', '## Sellers', '');
+            $lines[] = '- [All sellers]('.$this->en(route('storefront.sellers.index')).'): the list of companies selling on Ribbon';
 
             foreach ($sellers as $seller) {
                 $lines[] = '- ['.$this->text($seller->name).']('.$this->en(route('storefront.sellers.show', ['sellerSlug' => $seller->slug])).'): verified company, '
                     .$seller->visible_products_count.' '.((int) $seller->visible_products_count === 1 ? 'product' : 'products').' listed';
+            }
+        }
+
+        $brands = Brand::query()->withPage()->orderBy('name')->limit(self::BRANDS)->get();
+
+        if ($brands->isNotEmpty()) {
+            array_push($lines, '', '## Brands', '');
+            $lines[] = '- [All brands]('.$this->en(route('storefront.brands.index')).'): makers of auto-ID equipment and supplies';
+
+            foreach ($brands as $brand) {
+                $summary = $this->text(Str::limit(Str::squish($brand->description['en'] ?? ''), 160, '…', preserveWords: true));
+                $lines[] = '- ['.$this->text($brand->name).']('.$this->en(route('storefront.brands.show', ['brandSlug' => $brand->slug])).'): '.$summary;
             }
         }
 

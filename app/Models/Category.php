@@ -174,9 +174,18 @@ class Category extends Model
         return Str::isUuid($uuid) ? static::query()->where('uuid', $uuid)->first() : null;
     }
 
+    /** The brands offered in this category. */
+    public function brands(): BelongsToMany
+    {
+        return $this->belongsToMany(Brand::class, 'brand_category');
+    }
+
     /** Every category gets its uuid when it is created. */
     protected static function booted(): void
     {
+        // Companies' own brands are ticked for every category, a new one included.
+        static::created(fn (Category $category) => Brand::tickSellerBrandsFor($category));
+
         static::creating(function (Category $category) {
             $category->uuid ??= (string) Str::uuid();
         });
