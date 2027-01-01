@@ -86,8 +86,8 @@ class DemoCatalogSeeder extends Seeder
             'Notch' => 'No notch', 'TTO' => 'No', 'Colour' => 'Black',
         ];
         $printer = fn (string $class, string $dpi, int $width, int $ribbonLength, array $interfaces) => [
-            'Class' => $class, 'Resolution' => $dpi, 'Max print width' => $width, 'Ribbon: max width' => $width + 6,
-            'Ribbon: max length' => $ribbonLength, 'Ribbon: core' => ['1"'], 'Ribbon: ink side' => ['OUT'],
+            'Class' => $class, 'Print method' => 'Thermal transfer', 'Resolution' => $dpi, 'Max print width' => $width, 'Ribbon: max width' => $width + 6,
+            'Ribbon: max length' => $ribbonLength, 'Ribbon: core' => ['1"'],
             'Printhead type' => 'Flat head', 'Interfaces' => $interfaces,
             'Cutter' => 'Optional (sold separately)', 'Peeler' => 'Optional (sold separately)', 'Rewinder' => 'Not available',
         ];
@@ -106,10 +106,8 @@ class DemoCatalogSeeder extends Seeder
             ['category' => 'Label printers', 'brand' => 'Zebra', 'extra' => 'ZT411', 'price' => 14500000, 'image' => 'banners/honeywell-printers.jpg', 'values' => $printer('Industrial', '300 dpi', 104, 450, ['USB', 'Ethernet', 'Bluetooth'])],
             ['category' => 'Barcode scanners', 'brand' => 'Zebra', 'extra' => 'DS2208', 'price' => 620000, 'image' => 'banners/zebra-scanners.jpg', 'values' => ['Form factor' => 'Handheld', 'Symbologies' => '2D', 'Interfaces' => ['USB']]],
             ['category' => 'Barcode scanners', 'brand' => 'Honeywell', 'extra' => 'MS7120 Orbit', 'price' => 1450000, 'image' => 'banners/zebra-scanners.jpg', 'values' => ['Form factor' => 'Presentation', 'Symbologies' => '1D', 'Interfaces' => ['USB', 'RS-232']]],
-            ['category' => 'PDA / mobile computers', 'brand' => 'Zebra', 'extra' => 'TC21', 'price' => 6800000, 'image' => 'banners/zebra-scanners.jpg', 'values' => ['Operating system' => 'Android', 'Screen size' => 5, 'Scanner' => '2D']],
-            ['category' => 'PDA / mobile computers', 'brand' => 'Urovo', 'extra' => 'DT40', 'price' => 4200000, 'image' => 'banners/zebra-scanners.jpg', 'values' => ['Operating system' => 'Android', 'Screen size' => 5, 'Scanner' => '2D']],
-            ['category' => 'Label design & printing software', 'brand' => 'Seagull Scientific', 'extra' => 'BarTender', 'price' => 9800000, 'image' => 'banners/honeywell-printers.jpg', 'values' => ['Edition' => 'Professional', 'License type' => 'Perpetual', 'Deployment' => ['Windows desktop'], 'Printers licensed' => 1, 'Features' => ['Database connection'], 'Interface language' => ['Russian', 'English'], 'Delivery' => 'Electronic licence key', 'Support / maintenance included' => 'Yes']],
-            ['category' => 'Label design & printing software', 'brand' => 'Loftware', 'extra' => 'NiceLabel', 'price' => 4500000, 'image' => 'banners/honeywell-printers.jpg', 'values' => ['Edition' => 'Designer', 'License type' => 'Subscription (annual)', 'Deployment' => ['Windows desktop', 'Cloud / web'], 'Users / seats' => 1, 'Interface language' => ['Russian', 'English'], 'Delivery' => 'Electronic licence key', 'Support / maintenance included' => 'Yes']],
+            ['category' => 'PDA / mobile computers', 'brand' => 'Zebra', 'extra' => 'TC21', 'price' => 6800000, 'image' => 'banners/zebra-scanners.jpg', 'values' => ['Form factor' => 'Full touch', 'Android version' => 'Android 11', 'Screen size' => 5, 'RAM' => '3 GB', 'Storage' => '32 GB', 'Scanner' => '2D']],
+            ['category' => 'PDA / mobile computers', 'brand' => 'Urovo', 'extra' => 'DT40', 'price' => 4200000, 'image' => 'banners/zebra-scanners.jpg', 'values' => ['Form factor' => 'Full touch', 'Android version' => 'Android 11', 'Screen size' => 5, 'RAM' => '3 GB', 'Storage' => '32 GB', 'Scanner' => '2D']],
         ];
     }
 
@@ -172,7 +170,10 @@ class DemoCatalogSeeder extends Seeder
             default => now()->subDays(30),
         }])->save();
 
-        return $seller;
+        // Seeders run with model events off, so the public address is set here.
+        SellerAddressSeeder::apply();
+
+        return $seller->refresh();
     }
 
     /**
@@ -185,19 +186,23 @@ class DemoCatalogSeeder extends Seeder
         $parameters = $category->parameters->sortBy('sort_order')->values();
         $values = $this->resolveValues($parameters, $spec['values']);
         $extra = $spec['extra'] ?? null;
+        // For a device the short text is its model name.
+        $model = $category->requires_model ? $extra : null;
+        $extra = $model ? null : $extra;
 
-        $label = Product::composeLabel($brand, $parameters, $values, $extra, config('ribbon.locales')[0]);
+        $label = Product::composeLabel($brand, $parameters, $values, $extra, config('ribbon.locales')[0], $model);
 
         if ($seller->products()->where('category_id', $category->id)->where('name', $label)->exists()) {
             return;
         }
 
-        ['name' => $name, 'slug' => $slug] = Product::composeNameAndSlug($brand, $parameters, $values, $extra);
+        ['name' => $name, 'slug' => $slug] = Product::composeNameAndSlug($brand, $parameters, $values, $extra, null, $model);
 
         $product = $seller->products()->create([
             'category_id' => $category->id,
             'brand_id' => $brand->id,
             'name' => $name,
+            'model' => $model,
             'name_extra' => $extra,
             'slug' => $slug,
             'status' => 'approved',

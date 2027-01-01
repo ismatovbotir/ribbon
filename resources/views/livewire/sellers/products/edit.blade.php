@@ -49,7 +49,7 @@
     --}}
     <div
         x-data="{
-            tabs: ['specifications', 'pricing', 'images', 'details', 'integration'],
+            tabs: @js($this->hidesImages ? ['specifications', 'pricing', 'details', 'integration'] : ['specifications', 'pricing', 'images', 'details', 'integration']),
             tab: 'specifications',
             init() {
                 const fromHash = window.location.hash.slice(1);
@@ -70,7 +70,7 @@
             @foreach ([
                 'specifications' => __('sellers.products.edit.section_specifications'),
                 'pricing' => __('sellers.products.edit.section_pricing'),
-                'images' => __('sellers.products.images.section_title'),
+                ...($this->hidesImages ? [] : ['images' => __('sellers.products.images.section_title')]),
                 'details' => __('sellers.products.edit.section_details'),
                 'integration' => __('sellers.products.integration.title'),
             ] as $tabKey => $tabLabel)
@@ -94,7 +94,7 @@
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.edit.section_specifications') }}</h2>
             </div>
             <form wire:submit="saveSpecifications" class="p-5">
-                <div @class(['mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2', 'lg:grid-cols-3' => $product->category->requires_article])>
+                <div @class(['mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2', 'lg:grid-cols-3' => $product->category->requires_article || $product->category->asksModel()])>
                 <div>
                     <p class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.edit.category_label') }}</p>
                     <p class="flex h-9 items-center rounded-sm border border-border bg-surface-sunken px-3 text-base text-text-secondary">
@@ -117,6 +117,19 @@
                     @enderror
                 </div>
 
+                @if ($product->category->asksModel())
+                    <div>
+                        <label for="field-model" class="mb-1 block text-sm font-medium text-text-primary">
+                            {{ __('sellers.products.model.label') }} @if ($product->category->requires_model)<span class="text-danger-600">*</span>@endif
+                        </label>
+                        <x-input id="field-model" type="text" maxlength="80" wire:model.blur="model" class="font-mono" placeholder="{{ __('sellers.products.model.placeholder') }}" :error="$errors->has('model')" aria-describedby="field-model-hint" />
+                        <p id="field-model-hint" class="mt-1 text-xs text-text-muted">{{ __('sellers.products.model.hint') }}</p>
+                        @error('model')
+                            <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                @endif
+
                 @if ($product->category->requires_article)
                     <div>
                         <label for="field-article" class="mb-1 block text-sm font-medium text-text-primary">
@@ -136,6 +149,17 @@
                     <p class="text-sm text-text-secondary">{{ __('sellers.products.no_parameters') }}</p>
                 @else
                     @include('livewire.sellers.products.partials.specifications', ['category' => $category, 'keyPrefix' => 'edit'])
+
+                    @if ($category->asks_description)
+                        <div class="mt-5">
+                            <label for="field-description" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.description.label') }}</label>
+                            <x-textarea id="field-description" rows="4" maxlength="{{ \App\Models\Product::DESCRIPTION_MAX }}" wire:model.blur="description" placeholder="{{ __('sellers.products.description.placeholder') }}" :error="$errors->has('description')" aria-describedby="field-description-hint" />
+                            <p id="field-description-hint" class="mt-1 text-xs text-text-muted">{{ __('sellers.products.description.hint', ['max' => \App\Models\Product::DESCRIPTION_MAX]) }}</p>
+                            @error('description')
+                                <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    @endif
 
                     <div class="mt-4 flex justify-end">
                         <x-button type="submit" variant="secondary" size="sm" wire:loading.attr="disabled" wire:target="saveSpecifications">
@@ -302,6 +326,7 @@
             </div>
         </div>
 
+        @unless ($this->hidesImages)
         {{-- 3. Images --}}
         <div role="tabpanel" id="product-panel-images" aria-labelledby="product-tab-images" tabindex="0" x-show="tab === 'images'" x-cloak class="rounded-md border border-border bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">
@@ -340,7 +365,7 @@
                         </div>
                     @endforeach
 
-                    @if ($this->images->count() < 4)
+                    @if ($this->images->count() < 4 && ! $this->drawn)
                         <label wire:key="product-image-upload-slot" class="relative flex h-24 w-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border-strong text-xs text-text-secondary hover:border-accent-300 hover:text-text-primary focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-700">
                             <span class="text-lg leading-none" aria-hidden="true">+</span>
                             <span>{{ __('sellers.products.images.add') }}<span class="sr-only"> {{ __('sellers.products.images.section_title') }}</span></span>
@@ -358,6 +383,7 @@
                 <p class="mt-2 text-xs text-text-muted">{{ __('sellers.products.images.count_caption', ['count' => $this->images->count()]) }}</p>
             </div>
         </div>
+        @endunless
         {{-- 4. Name: made by the system; the seller may add a few words --}}
         <div role="tabpanel" id="product-panel-details" aria-labelledby="product-tab-details" tabindex="0" x-show="tab === 'details'" x-cloak class="rounded-md border border-border bg-surface-raised">
             <div class="border-b border-border bg-surface-subtle px-5 py-3">

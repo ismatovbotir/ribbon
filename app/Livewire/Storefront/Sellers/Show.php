@@ -176,7 +176,8 @@ class Show extends Component
                 '@type' => 'BreadcrumbList',
                 'itemListElement' => [
                     ['@type' => 'ListItem', 'position' => 1, 'name' => __('storefront.nav.home'), 'item' => url('/').$langSuffix],
-                    ['@type' => 'ListItem', 'position' => 2, 'name' => $seller->name, 'item' => $canonicalUrl],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => __('storefront.sellers_list.title'), 'item' => route('storefront.sellers.index').$langSuffix],
+                    ['@type' => 'ListItem', 'position' => 3, 'name' => $seller->name, 'item' => $canonicalUrl],
                 ],
             ],
         ];

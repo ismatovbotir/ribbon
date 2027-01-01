@@ -45,6 +45,10 @@ class Edit extends Component
     /** The seller's own article; required for ribbons and labels, unique inside the company. */
     public ?string $article = null;
 
+    public ?string $model = null;
+
+    public ?string $description = null;
+
     /**
      * The only seller-editable piece of `name` — appended to the end of the
      * auto-composed name (see Product::composeLabel()). Everything else
@@ -131,6 +135,8 @@ class Edit extends Component
         $this->nameExtra = $product->name_extra;
         $this->erpCode = $product->erp_code;
         $this->article = $product->article;
+        $this->model = $product->model;
+        $this->description = $product->description;
         $this->accCode = $product->acc_code;
         $this->classCode = $product->class_code;
         $this->packageCode = $product->package_code;
@@ -229,6 +235,12 @@ class Edit extends Component
         return $this->images->isEmpty() ? ProductPicture::preview($this->product->category, $this->parameterValues) : null;
     }
 
+    /** The model as it is stored: trimmed, and only where the category asks for one. */
+    private function modelName(): ?string
+    {
+        return $this->product->category->asksModel() ? (trim((string) $this->model) ?: null) : null;
+    }
+
     #[Computed]
     public function previewName(): string
     {
@@ -238,6 +250,7 @@ class Edit extends Component
             $this->parameterValues,
             $this->nameExtra,
             config('ribbon.locales')[0],
+            $this->modelName(),
         );
     }
 
@@ -258,6 +271,7 @@ class Edit extends Component
             $this->parameterValues,
             $this->nameExtra,
             $this->product->id,
+            $this->modelName(),
         );
     }
 
@@ -278,6 +292,9 @@ class Edit extends Component
         ]);
 
         $this->product->setMoq((int) $this->moqPcs, $this->moqUnit);
+
+        // Stays live; back on the Super Admin's "not seen" list.
+        $this->product->changedBySeller();
 
         session()->flash('status', __('sellers.products.edit.details_saved'));
     }
@@ -303,6 +320,9 @@ class Edit extends Component
             // just at creation time.
             'slug' => $composed['slug'],
         ]);
+
+        // Stays live; back on the Super Admin's "not seen" list.
+        $this->product->changedBySeller();
 
         session()->flash('status', __('sellers.products.edit.details_saved'));
     }
@@ -403,11 +423,26 @@ class Edit extends Component
         $this->validate([
             'brandId' => $this->brandRule(),
             'article' => Product::articleRules($this->product->category, $this->product->seller_id, $this->product->id),
+            'model' => [...Product::modelRules($this->product->category), function (string $attribute, mixed $value, \Closure $fail) {
+                // The same brand, model and specifications twice is one product listed twice.
+                // Where the model is optional, two products without one are not compared.
+                $twin = $this->modelName() || $this->product->category->requires_model
+                    ? Product::duplicateOf($this->product->category, $this->product->seller_id, $this->previewName(), $this->product->id)
+                    : null;
+
+                if ($twin) {
+                    $fail(__('sellers.products.model.duplicate', ['name' => $twin->name]));
+                }
+            }],
+            'description' => Product::descriptionRules(),
             ...$this->parameterRules(),
-        ], attributes: ['article' => __('sellers.products.article.label')]);
+        ], attributes: ['article' => __('sellers.products.article.label'), 'model' => __('sellers.products.model.label')]);
+
+        // An empty core width is the ribbon's own width.
+        $this->parameterValues = Product::withCoreWidth($this->product->category->parameters, $this->parameterValues);
 
         DB::transaction(function () {
-            $this->product->update(['brand_id' => $this->brandId, 'article' => trim((string) $this->article) ?: null]);
+            $this->product->update(['brand_id' => $this->brandId, 'article' => trim((string) $this->article) ?: null, 'model' => $this->modelName(), 'description' => Product::cleanDescription($this->product->category, $this->description)]);
 
             foreach ($this->product->category->parameters as $parameter) {
                 $this->persistParameterValue($parameter);
@@ -432,6 +467,9 @@ class Edit extends Component
         LabelRoll::sync($this->product);
         $this->fillPriceForm();
         unset($this->rollLocked);
+
+        // Stays live; back on the Super Admin's "not seen" list.
+        $this->product->changedBySeller();
 
         session()->flash('status', __('sellers.products.edit.specifications_saved'));
     }
@@ -540,6 +578,8 @@ class Edit extends Component
             $this->product->setMoq($moqQuantity, $unit);
         }
 
+        // Stays live; back on the Super Admin's "not seen" list.
+        $this->product->changedBySeller();
         $this->product->unsetRelation('prices');
     }
 
@@ -630,6 +670,8 @@ class Edit extends Component
         ];
 
         $this->addingUnit[$unit] = false;
+        // Stays live; back on the Super Admin's "not seen" list.
+        $this->product->changedBySeller();
         $this->product->unsetRelation('prices');
     }
 
@@ -678,6 +720,8 @@ class Edit extends Component
 
         unset($this->priceForm[$this->removingUnit]);
 
+        // Stays live; back on the Super Admin's "not seen" list.
+        $this->product->changedBySeller();
         $this->product->unsetRelation('prices');
         $this->removingUnit = null;
         $this->showRemoveConfirm = false;
@@ -697,6 +741,23 @@ class Edit extends Component
     }
 
     /**
+     * Ribbons and labels are drawn from their parameters, so their page has
+     * no Images tab. A product that still has photos from before keeps the
+     * tab, so the seller can remove them; nothing new can be added.
+     */
+    #[Computed]
+    public function hidesImages(): bool
+    {
+        return ProductPicture::drawsCategory($this->product->category) && $this->images->isEmpty();
+    }
+
+    #[Computed]
+    public function drawn(): bool
+    {
+        return ProductPicture::drawsCategory($this->product->category);
+    }
+
+    /**
      * Validates and immediately persists a single freshly-picked image as
      * the next ProductImage row (sort_order = current max + 1), then
      * clears the single-file control so the next pick starts fresh. Drops
@@ -709,6 +770,13 @@ class Edit extends Component
     public function updatedNewImageUpload(): void
     {
         $this->authorizeOwnProduct($this->product);
+
+        // No new photos for a drawn category (ribbons, labels), whatever the client sends.
+        if (ProductPicture::drawsCategory($this->product->category)) {
+            $this->reset('newImageUpload');
+
+            return;
+        }
 
         $this->validateOnly('newImageUpload', [
             'newImageUpload' => ['image', 'mimes:jpg,jpeg,png', 'max:1024'],
@@ -728,6 +796,8 @@ class Edit extends Component
         ]);
 
         $this->newImageUpload = null;
+        // Stays live; back on the Super Admin's "not seen" list.
+        $this->product->changedBySeller();
         $this->product->unsetRelation('images');
     }
 
@@ -749,6 +819,8 @@ class Edit extends Component
         // from the middle of the set.
         $this->renumberImages();
 
+        // Stays live; back on the Super Admin's "not seen" list.
+        $this->product->changedBySeller();
         $this->product->unsetRelation('images');
     }
 

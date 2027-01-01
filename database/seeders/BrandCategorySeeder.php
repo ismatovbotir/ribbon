@@ -56,8 +56,6 @@ class BrandCategorySeeder extends Seeder
             'PDA / mobile computers' => self::MOBILE,
             // Accessories follow the device: every printer, scanner and mobile computer brand.
             'Accessories' => array_values(array_unique([...self::PRINTERS, ...self::SCANNERS, ...self::MOBILE])),
-            // Vendors, and the product names sellers and buyers actually look for.
-            'Label design & printing software' => ['Zebra', 'Seagull Scientific', 'BarTender', 'Loftware', 'NiceLabel', 'TEKLYNX', 'Godex', 'GoLabel', 'TSC', 'Sato', 'Cab', 'Toshiba TEC'],
         ];
     }
 

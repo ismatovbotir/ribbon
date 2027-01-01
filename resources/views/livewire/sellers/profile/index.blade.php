@@ -96,20 +96,26 @@
         <form wire:submit="saveBusinessInfo" class="space-y-5 p-5">
             <p class="text-xs text-text-muted">{{ __('sellers.profile.business_caption') }}</p>
             <fieldset @disabled(! $isOwner) class="space-y-5">
-                @if ($seller->vat_reg_code)
-                    <div>
-                        <p class="mb-1 text-sm font-medium text-text-primary">{{ __('sellers.company.vat_code') }}</p>
-                        <p class="font-mono text-sm text-text-primary">{{ $seller->vat_reg_code }}</p>
-                    </div>
-                @else
-                    <x-field :label="__('sellers.profile.vat_payer_label')" for="vat-payer" :error="$errors->first('vatPayer')">
-                        <x-select id="vat-payer" wire:model="vatPayer" class="max-w-xs" :error="$errors->has('vatPayer')">
-                            <option value="">{{ __('sellers.profile.vat_payer_unset') }}</option>
-                            <option value="yes">{{ __('sellers.profile.vat_payer_yes') }}</option>
-                            <option value="no">{{ __('sellers.profile.vat_payer_no') }}</option>
-                        </x-select>
-                    </x-field>
-                @endif
+                {{-- Set by the Super Admin only. The Owner may ask for a re-check, one open request at a time. --}}
+                @php
+                    $vatOpen = $seller->openVatRequest();
+                    $vatLast = $vatOpen ? null : $seller->lastVatAnswer();
+                @endphp
+                <div>
+                    <p class="mb-1 text-sm font-medium text-text-primary">{{ __('storefront.seller.vat_payer') }}</p>
+                    <p class="text-sm text-text-primary">{{ $seller->is_vat_payer === null ? __('sellers.profile.vat_payer_unset') : ($seller->is_vat_payer ? __('sellers.profile.vat_payer_yes') : __('sellers.company.not_vat_payer')) }}@if ($seller->vat_reg_code) <span class="font-mono text-text-secondary">· {{ $seller->vat_reg_code }}</span>@endif</p>
+                    <p class="mt-1 text-xs text-text-muted">{{ __('sellers.profile.vat_set_by_staff') }}</p>
+                    @if ($vatOpen)
+                        <p class="mt-2 text-sm text-text-secondary" role="status">{{ __('sellers.profile.vat_request_open', ['date' => $vatOpen->created_at->format('d.m.Y')]) }}</p>
+                    @else
+                        @if ($vatLast)
+                            <p class="mt-2 text-sm text-text-secondary">{{ __('sellers.profile.vat_answer_'.$vatLast->decision, ['date' => $vatLast->answered_at->format('d.m.Y')]) }}@if ($vatLast->reason) {{ __('sellers.telegram.vat_reason', ['reason' => $vatLast->reason]) }}@endif</p>
+                        @endif
+                        @if ($isOwner)
+                            <x-button type="button" variant="secondary" size="sm" class="mt-2" wire:click="requestVatCheck" wire:loading.attr="disabled" wire:target="requestVatCheck">{{ __('sellers.profile.vat_request_button') }}</x-button>
+                        @endif
+                    @endif
+                </div>
 
                 <fieldset>
                     <legend class="mb-1.5 text-sm font-medium text-text-primary">{{ __('sellers.profile.payment_methods_label') }}</legend>

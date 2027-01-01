@@ -1,4 +1,4 @@
-@props(['links', 'forSellersUrl', 'forSellersActive' => false, 'mega' => null, 'catalogActive' => false])
+@props(['links', 'mega' => null, 'catalogActive' => false])
 
 {{-- Secondary, non-sticky content menu (spec 19 3.3 + spec 20 10.3). lg+ only.
      Icon first; 'iconOnly' links (home, contact) keep their word for screen readers, crawlers and the tooltip. --}}
@@ -13,15 +13,6 @@
     <div class="no-scrollbar flex min-w-0 items-center justify-center-safe gap-1 overflow-x-auto">
         @foreach ($links as $l)
             @php($iconOnly = $l['iconOnly'] ?? false)
-            {{-- For sellers sits just before Contact. --}}
-            @if (($l['key'] ?? null) === 'contact')
-            <a
-                href="{{ $forSellersUrl }}"
-                wire:navigate
-                @if ($forSellersActive) aria-current="page" @endif
-                class="mx-2 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-sm border border-accent-700 bg-surface px-3 text-sm font-semibold whitespace-nowrap text-accent-700 hover:bg-accent-50"
-            ><x-storefront.icon name="store" class="size-5" />{{ __('storefront.nav.for_sellers') }}</a>
-            @endif
             <a
                 href="{{ $l['url'] }}"
                 wire:navigate

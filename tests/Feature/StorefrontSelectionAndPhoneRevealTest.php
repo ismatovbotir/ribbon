@@ -4,12 +4,15 @@ namespace Tests\Feature;
 
 use App\Livewire\Storefront\Articles\Index as ArticlesIndex;
 use App\Livewire\Storefront\Catalog\Show as CatalogShow;
+use App\Livewire\Storefront\OfferRequest\Modal;
 use App\Livewire\Storefront\Products\Show as ProductShow;
 use App\Livewire\Storefront\Search;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\City;
 use App\Models\Country;
+use App\Models\OfferRequest;
+use App\Models\OfferRequestItem;
 use App\Models\Product;
 use App\Models\Region;
 use App\Models\Seller;
@@ -73,18 +76,34 @@ class StorefrontSelectionAndPhoneRevealTest extends TestCase
         return collect(session('offer_selection', []))->flatten(1)->values()->all();
     }
 
-    public function test_quick_add_adds_vitrin_unit_with_moq_qty_and_dispatches_count(): void
+    public function test_quick_add_uses_the_sellers_order_unit_and_minimum_and_dispatches_count(): void
     {
+        // The buyer never chooses a unit: it is the unit the seller gave the minimum order in,
+        // even when another unit is the one priced on the storefront.
         $product = $this->makeProduct();
         $product->prices()->where('unit', 'pcs')->update(['price' => 100]);
-        $box = $product->prices()->create(['unit' => 'box', 'qty_in_pcs' => 10, 'price' => 900, 'is_vitrin' => true]);
+        $product->prices()->create(['unit' => 'box', 'qty_in_pcs' => 10, 'price' => 900, 'is_vitrin' => false]);
+        $product->setMoq(2, 'box');
+
+        $this->assertSame('box', $product->fresh()->orderUnit());
 
         Livewire::test(Search::class)
             ->call('quickAdd', $product->id)
             ->assertDispatched('selection-changed', count: 1);
 
-        $this->assertSame([['product_id' => $product->id, 'unit' => 'box', 'qty' => $product->minQtyForPrice($box)]], $this->lines());
-        $this->assertSame(1, $product->minQtyForPrice($box));
+        $this->assertSame([['product_id' => $product->id, 'unit' => 'box', 'qty' => 2]], $this->lines());
+    }
+
+    public function test_the_order_unit_is_pieces_when_the_seller_set_the_minimum_in_pieces(): void
+    {
+        $product = $this->makeProduct();
+        $product->prices()->create(['unit' => 'box', 'qty_in_pcs' => 10, 'price' => 900, 'is_vitrin' => true]);
+
+        $this->assertSame('pcs', $product->fresh()->orderUnit());
+
+        Livewire::test(Search::class)->call('quickAdd', $product->id);
+
+        $this->assertSame([['product_id' => $product->id, 'unit' => 'pcs', 'qty' => 1]], $this->lines());
     }
 
     public function test_quick_add_is_idempotent_on_every_surface(): void
@@ -125,15 +144,56 @@ class StorefrontSelectionAndPhoneRevealTest extends TestCase
         $this->get('/products/s-uz')->assertNotFound();
     }
 
-    public function test_request_offer_adds_idempotently_validates_unit_and_redirects(): void
+    public function test_the_request_window_sends_the_request_and_shows_the_sent_message_in_place(): void
+    {
+        $this->makeProduct();
+        Livewire::test(ProductShow::class, ['productSlug' => 'p1-uz'])->call('requestOffer');
+
+        // Closed: nothing of the form is rendered. The storefront page carries the window.
+        $this->get('/')->assertOk()->assertSeeLivewire(Modal::class);
+        $window = Livewire::test(Modal::class)
+            ->assertDontSeeHtml('req-phone')
+            ->dispatch('open-offer-request')
+            ->assertSet('open', true)
+            ->assertSeeHtml('req-phone');
+
+        // Too fast is a bot: it sees "sent", nothing is stored.
+        $window->set('phone', '+998901112233')->call('submit')->assertSet('submitted', true);
+        $this->assertSame(0, OfferRequest::count());
+        $window->call('closeModal')->assertSet('open', false)->assertSet('submitted', false)->assertSet('phone', '');
+
+        $this->travel(5)->seconds();
+        $window->dispatch('open-offer-request')
+            ->call('submit')->assertHasErrors(['phone'])
+            ->set('phone', '+998901112233')->call('submit')
+            ->assertHasNoErrors()
+            ->assertSet('submitted', true)->assertSet('open', true)
+            ->assertSee(__('storefront.offer_request.confirmation_title'))
+            ->assertDispatched('selection-changed', count: 0);
+
+        $this->assertSame(1, OfferRequest::count());
+        $this->assertSame(1, OfferRequestItem::count());
+
+        // The /request page still works and does not carry a second copy of the form.
+        $this->get('/request')->assertOk()->assertDontSeeLivewire(Modal::class);
+    }
+
+    public function test_request_offer_adds_idempotently_in_the_sellers_unit_and_opens_the_request_window(): void
     {
         $product = $this->makeProduct();
         $product->prices()->create(['unit' => 'pack', 'qty_in_pcs' => 5, 'price' => 450, 'is_vitrin' => false]);
+        $product->setMoq(2, 'pack');
 
         $component = Livewire::test(ProductShow::class, ['productSlug' => 'p1-uz'])
-            ->set('selectedUnit', 'pack')->set('qty', 3)
+            ->assertSet('selectedUnit', 'pack')
+            // The unit is shown, not chosen.
+            ->assertSee(__('storefront.product_detail.order_unit_label'))
+            ->assertDontSeeHtml('role="radiogroup"')
+            ->set('qty', 3)
             ->call('requestOffer')
-            ->assertRedirect(route('storefront.offer-request.show'))
+            // The request window opens on the same page.
+            ->assertNoRedirect()
+            ->assertDispatched('open-offer-request')
             ->assertDispatched('selection-changed', count: 1);
 
         $component->call('requestOffer');
@@ -141,16 +201,18 @@ class StorefrontSelectionAndPhoneRevealTest extends TestCase
         $this->assertSame([['product_id' => $product->id, 'unit' => 'pack', 'qty' => 3]], $this->lines());
     }
 
-    public function test_request_offer_rejects_unit_not_in_product_price_rows(): void
+    public function test_a_buyer_cannot_choose_the_unit(): void
     {
         $product = $this->makeProduct();
+        $product->prices()->create(['unit' => 'box', 'qty_in_pcs' => 10, 'price' => 900, 'is_vitrin' => false]);
 
-        Livewire::test(ProductShow::class, ['productSlug' => 'p1-uz'])
-            ->set('selectedUnit', 'box')
-            ->call('requestOffer')
-            ->assertNotFound();
+        // A unit sent by the client is ignored: the line is in the seller's order unit.
+        $this->assertTrue(OfferSelectionService::ensure($product->id, 'box', 4));
+        $this->assertSame([['product_id' => $product->id, 'unit' => 'pcs', 'qty' => 4]], $this->lines());
 
-        $this->assertSame([], $this->lines());
+        // The product page's unit cannot be changed from the browser.
+        $this->expectExceptionMessage('Cannot update locked property');
+        Livewire::test(ProductShow::class, ['productSlug' => 'p1-uz'])->set('selectedUnit', 'box');
     }
 
     public function test_request_offer_refuses_product_hidden_after_page_load(): void

@@ -117,6 +117,11 @@ class RibbonCoreWidthTest extends TestCase
         $component->set($key, 40)->call('saveSpecifications')->assertHasErrors([$key]);
         $component->set($key, 110)->call('saveSpecifications')->assertHasNoErrors();
         $component->set($key, null)->call('saveSpecifications')->assertHasNoErrors();
+
+        // Left empty, the core is saved as wide as the ribbon, and the title does not mention it.
+        $component->assertSet($key, '60');
+        $this->assertSame(60.0, (float) $product->parameterValues()->where('category_parameter_id', $this->coreWidth->id)->value('value_number'));
+        $this->assertStringNotContainsString('60mm 60', json_encode($product->fresh()->name));
     }
 
     public function test_seeded_ribbon_category_has_optional_unfiltered_core_width(): void

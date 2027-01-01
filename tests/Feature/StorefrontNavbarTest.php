@@ -15,7 +15,7 @@ class StorefrontNavbarTest extends TestCase
             ->assertSee('<span class="sr-only">'.__('storefront.nav.home').'</span>', false)
             ->assertSee('<span class="sr-only">'.__('storefront.nav.contact').'</span>', false)
             ->assertSee('<span class="sr-only">'.e(__('storefront.nav.selection_label')).'</span>', false)
-            ->assertSee('title="'.__('storefront.nav.selection_label').'"', false);
+            ->assertSee('title="'.e(__('storefront.nav.selection_label')).'"', false);
     }
 
     public function test_the_compact_language_menu_links_to_every_language(): void

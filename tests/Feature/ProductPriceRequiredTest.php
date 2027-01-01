@@ -210,7 +210,8 @@ class ProductPriceRequiredTest extends TestCase
         $product = Product::sole();
         $price = $product->prices()->sole();
 
-        $this->assertSame('pending', $product->status);
+        // Live at once: no staff approval (see ProductPublishedWithoutApprovalTest).
+        $this->assertSame('approved', $product->status);
         $this->assertSame('pcs', $price->unit);
         $this->assertTrue($price->is_vitrin);
         $this->assertEquals(12500, $price->price);

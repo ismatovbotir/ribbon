@@ -18,7 +18,7 @@
     $navCounts = $seller->products()->toBase()->selectRaw('category_id, count(*) as total')->groupBy('category_id')->pluck('total', 'category_id');
     $navCategories = \App\Models\Category::query()
         ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $navCounts->keys()))
-        ->orderBy('sort_order')->orderBy('id')->get(['id', 'name', 'slug', 'icon']);
+        ->orderBy('sort_order')->orderBy('id')->get(['id', 'uuid', 'name', 'slug', 'icon']);
     // The icon the admin chose for the category; a generic one when it has none or the name is unknown.
     $navIcon = fn ($icon) => $icon && isset(\App\Support\Icon::MAP[\App\Support\Icon::ALIASES[$icon] ?? $icon]) ? $icon : 'product';
     // The category of the page being viewed: the list and the new-product steps carry it in the address, a product has its own.
@@ -27,8 +27,8 @@
     $navCurrentCategory = match (true) {
         ! request()->routeIs('seller.products.*') => null,
         $navProduct instanceof \App\Models\Product => $navProduct->category_id,
-        is_string($navRouteCategory) => \App\Models\Category::findBySlugOrId($navRouteCategory)?->id,
-        default => request()->integer('category') ?: null,
+        is_string($navRouteCategory) => $navCategories->firstWhere('uuid', $navRouteCategory)?->id,
+        default => null,
     };
 @endphp
 @php

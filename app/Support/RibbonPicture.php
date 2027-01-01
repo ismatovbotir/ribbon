@@ -194,6 +194,7 @@ class RibbonPicture
 
         $svg = '<defs>'
             .'<linearGradient id="'.$id.'s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".28" stop-color="#fff" stop-opacity=".07"/><stop offset=".72" stop-color="#000" stop-opacity=".06"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient>'
+            .'<linearGradient id="'.$id.'h" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5A4226"/><stop offset=".6" stop-color="#8A683C"/><stop offset="1" stop-color="#A9824F"/></linearGradient>'
             .'<radialGradient id="'.$id.'f" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></radialGradient>'
             .'</defs>'
             .'<g transform="translate('.$n($dx).' '.$n($dy).') scale('.round($scale, 4).')">';
@@ -220,7 +221,7 @@ class RibbonPicture
         $near = $tube($right, $coreRight, $rCore, 1).'A'.$n($rCore * $k).' '.$n($rCore).' 0 0 1 '.$n($right).' '.$n($axis - $rCore).'Z';
         $svg .= '<path d="'.$near.'" '.$core.'/><path d="'.$near.'" fill="url(#'.$id.'s)"/>'
             .$ellipse($coreRight, $rCore, $core)
-            .$ellipse($coreRight, $rHole, 'fill="#FAFAFA" stroke="rgba(21,24,27,.3)" stroke-width=".8" '.$thin);
+            .$ellipse($coreRight, $rHole, 'fill="url(#'.$id.'h)" stroke="#6E5230" stroke-width=".8" '.$thin);
 
         if ($notched) {
             // The slot runs along the horizontal diameter: the ring is cut at 3 o'clock (open) and at 9 o'clock (dark inside).

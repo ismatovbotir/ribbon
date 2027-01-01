@@ -37,7 +37,7 @@
 
     {{-- Category tiles (real links; this grid is the home page's category nav) --}}
     <section aria-labelledby="home-categories-heading" class="page-wrap pt-6 pb-band-sm md:pt-4 md:pb-band">
-        <h2 id="home-categories-heading" class="scroll-mt-28 text-center text-lg font-semibold text-text-primary md:text-xl">{{ __('storefront.home.categories_heading') }}</h2>
+        <h2 id="home-categories-heading" class="scroll-mt-28 text-center text-xl font-semibold text-text-primary md:text-2xl">{{ __('storefront.home.categories_heading') }}</h2>
 
         @if ($categories->isEmpty())
             <div class="mt-4 rounded-md border border-border-strong">
@@ -129,9 +129,7 @@
     @if ($recentArticles->isNotEmpty())
         <section aria-labelledby="home-articles-heading" class="bg-surface-band">
             <div class="page-wrap py-band-sm md:py-band">
-                <x-storefront.section-heading center id="home-articles-heading" :title="__('storefront.home.articles_heading')" :href="route('storefront.articles.index')" :link-label="__('storefront.home.articles_view_all')">
-                    <a href="{{ route('storefront.news.index') }}" wire:navigate class="inline-flex h-11 items-center gap-1 text-sm font-medium text-accent-700 hover:underline">{{ __('storefront.nav.news') }}<x-storefront.icon name="arrow-right" class="size-4" stroke="2" /></a>
-                </x-storefront.section-heading>
+                <x-storefront.section-heading center id="home-articles-heading" :title="__('storefront.home.articles_heading')" :href="route('storefront.articles.index')" :link-label="__('storefront.home.articles_view_all')" />
                 <div class="grid-balanced mt-6 [--gap:1.5rem] max-sm:[&>*:nth-child(3)]:hidden sm:[--cols:2] lg:[--cols:3]">
                     @foreach ($recentArticles as $article)
                         <x-storefront.article-card :article="$article" :media="$recentArticles->contains(fn ($a) => filled($a->cover_image_path))" />

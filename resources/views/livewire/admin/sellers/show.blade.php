@@ -82,6 +82,26 @@
                 @if ($seller->vat_reg_code)
                     <x-fact :label="__('sellers.company.vat_code')" :mono="true">{{ $seller->vat_reg_code }}</x-fact>
                 @endif
+                @if ($this->canSetVat())
+                    @php($vatOpen = $seller->openVatRequest())
+                    <x-fact :label="__('admin.sellers.vat_set_label')">
+                        @if ($vatOpen)
+                            <p class="mb-2 text-sm font-medium text-warning-700" role="status">{{ __('admin.sellers.vat_request_open', ['date' => $vatOpen->created_at->format('d.m.Y H:i')]) }}</p>
+                        @endif
+                        <div class="flex flex-wrap items-center gap-2">
+                            <x-button type="button" variant="secondary" size="sm" wire:click="answerVat('payer')">{{ __('admin.sellers.vat_payer') }}</x-button>
+                            <x-button type="button" variant="secondary" size="sm" wire:click="answerVat('not_payer')">{{ __('admin.sellers.vat_not_payer') }}</x-button>
+                            @if ($vatOpen)
+                                <x-button type="button" variant="secondary" size="sm" wire:click="answerVat('declined')">{{ __('admin.sellers.vat_decline') }}</x-button>
+                            @endif
+                        </div>
+                        <label for="vatReason" class="mt-2 block text-xs text-text-muted">{{ __('admin.sellers.vat_reason_label') }}</label>
+                        <x-input id="vatReason" type="text" maxlength="500" wire:model.blur="vatReason" class="mt-1 max-w-md" :error="$errors->has('vatReason')" />
+                        @error('vatReason')
+                            <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                        @enderror
+                    </x-fact>
+                @endif
                 @if ($seller->district_code)
                     <x-fact :label="__('sellers.company.district_code')" :mono="true">{{ $seller->district_code }}</x-fact>
                 @endif

@@ -143,27 +143,25 @@
     {{--
         Buyer storefront shell (specs 18, 19, 20): enterprise look (slight radius, borders first, elev-* only on
         header-after-scroll / mega panel / drawer / bottom bars). 56/64px sticky header with the lg+ Catalog mega
-        trigger, non-sticky content strip (lg+), search row + category chips below lg, left drawer below lg,
+        trigger, non-sticky content strip (lg+), search row below md with the one Catalog button (opens the left drawer below lg),
         exactly one fixed bottom bar per page chosen by $bottomBar ('selection' | 'product' | 'none').
-        Layout variables: $hideCategoryNav (chip row), $hideContentNav (lg+ strip; request page).
+        Layout variable: $hideContentNav (lg+ strip; request page).
     --}}
     @php
         $bottomBar = $bottomBar ?? 'selection';
-        $hideCategoryNav = $hideCategoryNav ?? false;
         $hideContentNav = $hideContentNav ?? false;
         $selectionCount = \App\Services\OfferSelectionService::count();
         $navCategories = $navCategories ?? \App\Models\Category::navList();
         $currentLocale = app()->getLocale();
         $defaultLocale = config('ribbon.locales')[0];
-        $activeCategorySlug = request()->route('categorySlug');
         $searchQuery = request()->routeIs('storefront.search') && is_string(request('q')) ? request('q') : '';
         $catalogActive = request()->routeIs('storefront.catalog.show', 'storefront.products.show');
 
-        // Content menu (spec 19 3.3): Articles, News, header-flagged CMS pages (max 3), Contact. Home is added by the strip / drawer.
+        // Content menu (spec 19 3.3): Sellers, Articles (news included), header-flagged CMS pages (max 3), Contact. Home comes first in the strip / drawer.
         $currentPath = '/'.ltrim(request()->path(), '/');
+        $sellersLink = ['label' => __('storefront.nav.sellers'), 'url' => route('storefront.sellers.index'), 'active' => request()->routeIs('storefront.sellers.*'), 'icon' => 'store'];
         $contentLinks = [
-            ['label' => __('storefront.articles.title'), 'url' => route('storefront.articles.index'), 'active' => request()->routeIs('storefront.articles.*'), 'icon' => 'book'],
-            ['label' => __('storefront.nav.news'), 'url' => route('storefront.news.index'), 'active' => request()->routeIs('storefront.news.*'), 'icon' => 'article'],
+            ['label' => __('storefront.articles.title'), 'url' => route('storefront.articles.index'), 'active' => request()->routeIs('storefront.articles.*', 'storefront.news.*'), 'icon' => 'book'],
         ];
         foreach ($menuPages['header'] as $headerPage) {
             if ($headerPage['key'] === 'for-sellers') {
@@ -176,22 +174,25 @@
                 'icon' => 'document',
             ];
         }
-        $contentLinks[] = ['label' => __('storefront.nav.contact'), 'url' => route('storefront.contact'), 'active' => request()->routeIs('storefront.contact'), 'icon' => 'email', 'iconOnly' => true, 'key' => 'contact'];
-        $stripLinks = [['label' => __('storefront.nav.home'), 'url' => route('storefront.home'), 'active' => request()->routeIs('storefront.home'), 'icon' => 'home', 'iconOnly' => true], ...$contentLinks];
+        $contentLinks[] = ['label' => __('storefront.nav.contact'), 'url' => route('storefront.contact'), 'active' => request()->routeIs('storefront.contact'), 'icon' => 'email', 'iconOnly' => true];
+        $stripLinks = [['label' => __('storefront.nav.home'), 'url' => route('storefront.home'), 'active' => request()->routeIs('storefront.home'), 'icon' => 'home', 'iconOnly' => true], $sellersLink, ...$contentLinks];
 
-        $forSellersPublished = \App\Models\Page::query()->isPublished()->where('key', 'for-sellers')->exists();
-        $forSellersUrl = $forSellersPublished ? route('storefront.pages.for-sellers') : route('sellers.register');
-        $forSellersActive = request()->routeIs('storefront.pages.for-sellers');
+        // The "why sell here" page, linked only while it is published.
+        $forSellersUrl = \App\Models\Page::query()->isPublished()->where('key', 'for-sellers')->exists() ? route('storefront.pages.for-sellers') : null;
+
+        // Below lg the one Catalog control opens the drawer; it looks like the desktop Catalog button.
+        $catalogButton = 'h-11 shrink-0 items-center gap-2 rounded-sm border px-3 text-sm font-semibold whitespace-nowrap text-white hover:bg-accent-800 border-accent-700 bg-accent-700';
 
         $legalAddress = $settings->office_address[$currentLocale] ?? ($settings->office_address[$defaultLocale] ?? '');
         $legalAddress = implode(' · ', array_filter(array_map('trim', preg_split('/\R/', (string) $legalAddress) ?: [])));
         $footerLink = 'inline-flex min-h-11 items-center text-sm text-text-secondary hover:text-accent-700 hover:underline lg:min-h-8';
         $footerHeading = 'text-sm font-semibold text-text-primary';
+        $companyPages = collect($menuPages['footer']['company'])->reject(fn ($p) => ($p['key'] ?? null) === 'for-sellers');
         $hasContactInfo = $settings->admin_phone || $settings->admin_email || $settings->isTelegramBotConnected() || $settings->telegram_channel_url;
     @endphp
     <body
         class="storefront bg-surface text-base text-text-primary antialiased {{ $bottomBar === 'selection' && $selectionCount > 0 ? 'pb-[calc(var(--spacing-bar-slim)+env(safe-area-inset-bottom))] lg:pb-0' : '' }} {{ $bottomBar === 'product' ? 'pb-[calc(var(--spacing-bar-action)+env(safe-area-inset-bottom))] lg:pb-0' : '' }}"
-        x-data="{ drawerOpen: false, filtersOpen: false, scrolled: false, selectionCount: {{ $selectionCount }} }"
+        x-data="{ drawerOpen: false, drawerFrom: null, filtersOpen: false, scrolled: false, selectionCount: {{ $selectionCount }} }"
         x-on:scroll.window.passive="scrolled = window.scrollY > 8"
         x-on:keydown.escape.window="drawerOpen = false"
         x-on:selection-changed.window="selectionCount = $event.detail.count"
@@ -205,12 +206,13 @@
             class="sticky top-0 z-(--z-sticky) border-b border-border bg-surface transition-shadow motion-reduce:transition-none"
             x-bind:class="scrolled ? 'elev-1 border-border-strong!' : ''"
         >
-            <div class="mx-auto flex h-storefront-header max-w-7xl items-center gap-1 px-2 md:gap-4 md:px-6">
+            {{-- lg+: two equal side columns keep the search field on the page's centre line, over the menu links. --}}
+            <div class="mx-auto flex h-storefront-header max-w-7xl items-center gap-1 px-2 md:gap-4 md:px-6 lg:grid lg:grid-cols-[1fr_minmax(0,26rem)_1fr]">
                 <button
                     type="button"
                     class="flex size-11 shrink-0 items-center justify-center rounded-sm text-text-primary lg:hidden"
                     x-ref="drawerOpener"
-                    x-on:click="drawerOpen = true"
+                    x-on:click="drawerFrom = $el; drawerOpen = true"
                     aria-label="{{ __('storefront.nav.open_menu') }}"
                     aria-controls="storefront-drawer"
                     x-bind:aria-expanded="drawerOpen"
@@ -219,21 +221,27 @@
                 </button>
 
                 {{-- The Catalog menu lives in the content strip below, next to Home. --}}
-                <a href="{{ route('storefront.home') }}" wire:navigate class="flex h-11 shrink-0 items-center px-2 md:px-0 lg:mr-4">
+                <a href="{{ route('storefront.home') }}" wire:navigate class="flex h-11 shrink-0 items-center px-2 md:px-0 lg:justify-self-start">
                     <x-logo size="md" class="lg:text-3xl" />
                 </a>
 
-                <x-storefront.search-form id="sf-search-d" :value="$searchQuery" class="hidden min-w-0 flex-1 md:block" />
+                <button type="button" x-on:click="drawerFrom = $el; drawerOpen = true" aria-controls="storefront-drawer" aria-haspopup="dialog" x-bind:aria-expanded="drawerOpen" @if ($catalogActive) aria-current="true" @endif class="hidden md:inline-flex lg:hidden {{ $catalogButton }}">
+                    <x-storefront.icon name="catalog-grid" class="size-5" />
+                    {{ __('storefront.nav.catalog_trigger') }}
+                </button>
+
+                <x-storefront.search-form id="sf-search-d" :value="$searchQuery" class="hidden min-w-0 flex-1 md:mx-auto md:block md:max-w-[26rem] lg:w-full" />
 
                 <div class="flex-1 md:hidden"></div>
 
+                <div class="flex shrink-0 items-center lg:gap-4 lg:justify-self-end">
                 <nav aria-label="{{ __('storefront.nav.language') }}" class="hidden lg:block">
                     <x-storefront.locale-switch compact />
                 </nav>
 
                 <a
                     href="{{ route('storefront.offer-request.show') }}"
-                    wire:navigate
+                    x-on:click.prevent="Livewire.dispatch('open-offer-request')"
                     class="relative flex size-11 shrink-0 items-center justify-center rounded-sm text-text-primary hover:bg-surface-hover"
                     title="{{ __('storefront.nav.selection_label') }}"
                 >
@@ -247,39 +255,22 @@
                         class="absolute top-0.5 right-0.5 flex h-5 min-w-5 items-center justify-center rounded-xs bg-accent-700 px-1 text-xs font-medium text-white tabular-nums"
                     >{{ $selectionCount }}</span>
                 </a>
+                </div>
             </div>
         </header>
 
         @unless ($hideContentNav)
-            <x-storefront.content-strip :mega="$mega" :catalog-active="$catalogActive" :links="$stripLinks" :for-sellers-url="$forSellersUrl" :for-sellers-active="$forSellersActive" />
+            <x-storefront.content-strip :mega="$mega" :catalog-active="$catalogActive" :links="$stripLinks" />
         @endunless
 
-            <div class="border-b border-border bg-surface px-4 py-2 md:hidden">
-                <x-storefront.search-form id="sf-search-m" :value="$searchQuery" compact />
-            </div>
-
-        {{-- Category chip row: phones and tablets only (below lg); the mega panel carries categories at lg+. --}}
-        @if (! $hideCategoryNav && $navCategories->isNotEmpty())
-            <nav aria-label="{{ __('storefront.nav.catalog_menu_label') }}" class="border-b border-border bg-surface-band lg:hidden">
-                <div
-                    class="no-scrollbar mx-auto flex max-w-7xl snap-x gap-2 overflow-x-auto px-4 py-2 md:px-6"
-                    x-init="$el.querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' })"
-                >
-                    @foreach ($navCategories as $navCategory)
-                        @php
-                            $navSlug = $navCategory->slug[$currentLocale] ?? '';
-                            $navActive = $activeCategorySlug !== null && $activeCategorySlug === $navSlug;
-                        @endphp
-                        <a
-                            href="{{ route('storefront.catalog.show', ['categorySlug' => $navSlug]) }}"
-                            wire:navigate
-                            @if ($navActive) aria-current="page" @endif
-                            class="hit inline-flex h-11 shrink-0 snap-start items-center rounded-sm border px-3 text-sm font-medium whitespace-nowrap {{ $navActive ? 'border-accent-700 bg-accent-700 text-white' : 'border-border-input bg-surface text-text-primary hover:bg-surface-hover' }}"
-                        >{{ $navCategory->name[$currentLocale] ?? '' }}</a>
-                    @endforeach
-                </div>
-            </nav>
-        @endif
+        <div class="flex items-center gap-2 border-b border-border bg-surface px-4 py-2 md:hidden">
+                <button type="button" x-on:click="drawerFrom = $el; drawerOpen = true" aria-controls="storefront-drawer" aria-haspopup="dialog" x-bind:aria-expanded="drawerOpen" @if ($catalogActive) aria-current="true" @endif class="inline-flex {{ $catalogButton }}">
+                    <x-storefront.icon name="catalog-grid" class="size-5" />
+                    {{ __('storefront.nav.catalog_trigger') }}
+                </button>
+            {{-- Short placeholder: the long one is cut off beside the Catalog button. --}}
+            <x-storefront.search-form id="sf-search-m" :value="$searchQuery" :placeholder="__('storefront.nav.search_submit').'…'" class="min-w-0 flex-1" />
+        </div>
 
         {{-- Drawer (below lg) --}}
         <div x-show="drawerOpen" x-cloak x-transition.opacity class="fixed inset-0 z-(--z-nav-backdrop) bg-scrim lg:hidden" x-on:click="drawerOpen = false"></div>
@@ -291,7 +282,7 @@
             {{-- Return focus to the opener only on an open→closed change.
                  x-effect also ran on init and after each wire:navigate, which
                  stole focus from the skip link on every page (QA N-03). --}}
-            x-init="$watch('drawerOpen', (open, wasOpen) => { if (! open && wasOpen) $nextTick(() => $refs.drawerOpener?.focus({ preventScroll: true })) })"
+            x-init="$watch('drawerOpen', (open, wasOpen) => { if (! open && wasOpen) $nextTick(() => (drawerFrom ?? $refs.drawerOpener)?.focus({ preventScroll: true })) })"
             role="dialog"
             aria-modal="true"
             aria-label="{{ __('storefront.nav.menu') }}"
@@ -318,6 +309,7 @@
             <div class="flex-1 overflow-y-auto overscroll-contain py-2">
                 <div class="px-2">
                     <a href="{{ route('storefront.home') }}" wire:navigate x-on:click="drawerOpen = false" @if (request()->routeIs('storefront.home')) aria-current="page" @endif class="{{ $drawerRow }} {{ request()->routeIs('storefront.home') ? $drawerOn : $drawerOff }}"><span class="flex min-w-0 items-center gap-3"><x-storefront.icon name="home" class="size-5 shrink-0 text-text-muted" /><span>{{ __('storefront.nav.home') }}</span></span></a>
+                    <a href="{{ $sellersLink['url'] }}" wire:navigate x-on:click="drawerOpen = false" @if ($sellersLink['active']) aria-current="page" @endif class="{{ $drawerRow }} {{ $sellersLink['active'] ? $drawerOn : $drawerOff }}"><span class="flex min-w-0 items-center gap-3"><x-storefront.icon name="store" class="size-5 shrink-0 text-text-muted" /><span>{{ $sellersLink['label'] }}</span></span></a>
                 </div>
 
                 <p class="px-4 pt-4 pb-1 text-xs font-semibold text-text-muted uppercase tracking-[0.04em]">{{ __('storefront.nav.catalog') }}</p>
@@ -339,7 +331,6 @@
 
                 <p class="px-4 pt-2 pb-1 text-xs font-semibold text-text-muted uppercase tracking-[0.04em]">{{ __('storefront.footer.sellers_heading') }}</p>
                 <div class="px-2">
-                    <a href="{{ $forSellersUrl }}" wire:navigate x-on:click="drawerOpen = false" @if ($forSellersActive) aria-current="page" @endif class="{{ $drawerRow }} {{ $forSellersActive ? $drawerOn : $drawerOff }}"><span class="flex min-w-0 items-center gap-3"><x-storefront.icon name="store" class="size-5 shrink-0 text-text-muted" /><span>{{ __('storefront.nav.for_sellers') }}</span></span></a>
                     <a href="{{ route('sellers.register') }}" wire:navigate x-on:click="drawerOpen = false" class="{{ $drawerRow }} {{ $drawerOff }}"><span class="flex min-w-0 items-center gap-3"><x-storefront.icon name="user-add" class="size-5 shrink-0 text-text-muted" /><span>{{ __('storefront.nav.become_seller') }}</span></span></a>
                     <a href="{{ route('login') }}" wire:navigate x-on:click="drawerOpen = false" class="{{ $drawerRow }} {{ $drawerOff }}"><span class="flex min-w-0 items-center gap-3"><x-storefront.icon name="login" class="size-5 shrink-0 text-text-muted" /><span>{{ __('storefront.nav.seller_login') }}</span></span></a>
                 </div>
@@ -368,7 +359,7 @@
         <footer class="{{ $flushMain ? '' : 'mt-16' }} border-t border-border bg-surface-band">
             <div class="mx-auto max-w-7xl px-4 py-10 md:px-6 md:py-12">
                 {{-- lg+: columns spread edge to edge, however many of the optional ones exist. --}}
-                <div class="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:flex lg:justify-between lg:gap-x-8">
+                <div class="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:flex lg:justify-between lg:gap-x-6">
                     <div class="col-span-2 sm:col-span-3 lg:max-w-xs">
                         <a href="{{ route('storefront.home') }}" wire:navigate class="inline-flex min-h-11 items-center">
                             <x-logo size="md" />
@@ -397,15 +388,21 @@
                     <div>
                         <p class="{{ $footerHeading }}">{{ __('storefront.footer.company_heading') }}</p>
                         <ul class="mt-2">
-                            @foreach ($menuPages['footer']['company'] as $footerPage)
+                            <li><a href="{{ route('storefront.articles.index') }}" wire:navigate class="{{ $footerLink }}">{{ __('storefront.articles.title') }}</a></li>
+                            @foreach ($companyPages as $footerPage)
                                 <li><a href="{{ $footerPage['url'] }}" wire:navigate class="{{ $footerLink }}">{{ $footerPage['title'] }}</a></li>
                             @endforeach
                             <li><a href="{{ route('storefront.contact') }}" wire:navigate class="{{ $footerLink }}">{{ __('storefront.nav.contact') }}</a></li>
-                            <li><a href="{{ route('storefront.articles.index') }}" wire:navigate class="{{ $footerLink }}">{{ __('storefront.articles.title') }}</a></li>
-                            <li><a href="{{ route('storefront.news.index') }}" wire:navigate class="{{ $footerLink }}">{{ __('storefront.nav.news') }}</a></li>
-                            @unless (collect($menuPages['footer']['company'])->contains('key', 'for-sellers'))
+                        </ul>
+                    </div>
+
+                    <div>
+                        <p class="{{ $footerHeading }}">{{ __('storefront.footer.sellers_heading') }}</p>
+                        <ul class="mt-2">
+                            <li><a href="{{ route('storefront.sellers.index') }}" wire:navigate class="{{ $footerLink }}">{{ __('storefront.nav.sellers') }}</a></li>
+                            @if ($forSellersUrl)
                                 <li><a href="{{ $forSellersUrl }}" wire:navigate class="{{ $footerLink }}">{{ __('storefront.nav.for_sellers') }}</a></li>
-                            @endunless
+                            @endif
                             <li><a href="{{ route('sellers.register') }}" wire:navigate class="{{ $footerLink }}">{{ __('storefront.nav.become_seller') }}</a></li>
                             <li><a href="{{ route('login') }}" wire:navigate class="{{ $footerLink }}">{{ __('storefront.nav.seller_login') }}</a></li>
                         </ul>
@@ -471,6 +468,10 @@
         @endif
 
         {{-- The Ribbon consultant: on every public page. --}}
+        {{-- The request window: on every storefront page except /request itself, which shows the same form in the page. --}}
+        @unless (request()->routeIs('storefront.offer-request.show'))
+            <livewire:storefront.offer-request.modal />
+        @endunless
         <livewire:storefront.chat-widget />
 
         <x-dev.role-switcher />

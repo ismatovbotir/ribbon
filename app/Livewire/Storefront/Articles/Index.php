@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Support\LocaleUrl;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -26,6 +27,13 @@ class Index extends Component
     protected const SEO_PREFIX = 'articles';
 
     protected const VIEW = 'livewire.storefront.articles.index';
+
+    /**
+     * `/articles` lists articles and news together while there is published
+     * news; `?only=articles` narrows it. /news has its own address.
+     */
+    #[Url]
+    public string $only = '';
 
     /**
      * The retired `?type=` filter 301s to the section it used to select:
@@ -52,22 +60,29 @@ class Index extends Component
         $locale = app()->getLocale();
         $defaultLocale = config('ribbon.locales')[0];
 
+        $hasNews = Article::query()->published()->where('type', 'news')->exists();
+        $current = match (true) {
+            static::TYPE === 'news' => 'news',
+            $hasNews && $this->only === 'articles' => 'articles',
+            default => 'all',
+        };
+
         $articles = Article::query()
-            ->whereNotNull('published_at')
-            ->where('published_at', '<=', now())
-            ->where('type', static::TYPE)
+            ->published()
+            ->when($current !== 'all', fn ($query) => $query->where('type', static::TYPE))
             ->orderByDesc('published_at')
             ->paginate(self::PER_PAGE);
 
         $page = $articles->currentPage();
         // An empty list (e.g. no news yet) is thin content: noindex until it
         // has at least one item. Page 2+ keeps its own self-referential canonical.
-        $robots = $articles->isEmpty() ? 'noindex,follow' : 'index,follow';
+        // The articles-only view repeats part of /articles, so it is not indexed.
+        $robots = $articles->isEmpty() || $current === 'articles' ? 'noindex,follow' : 'index,follow';
         $listPath = route(static::ROUTE_PREFIX.'.index', absolute: false);
 
         $langSuffix = $locale !== $defaultLocale ? '?lang='.$locale : '';
 
-        $canonicalQuery = [];
+        $canonicalQuery = $current === 'articles' ? ['only' => 'articles'] : [];
 
         if ($page > 1) {
             $canonicalQuery['page'] = $page;
@@ -108,7 +123,7 @@ class Index extends Component
                         return [
                             '@type' => 'ListItem',
                             'position' => (($page - 1) * self::PER_PAGE) + $index + 1,
-                            'url' => LocaleUrl::keep(route(static::ROUTE_PREFIX.'.show', ['articleSlug' => $article->slug[$locale] ?? ($article->slug[$defaultLocale] ?? $article->id)]), $locale),
+                            'url' => LocaleUrl::keep($article->publicUrl($locale), $locale),
                             'name' => $article->title[$locale] ?? ($article->title[$defaultLocale] ?? ''),
                         ];
                     })
@@ -118,6 +133,8 @@ class Index extends Component
 
         return view(static::VIEW, [
             'articles' => $articles,
+            'current' => $current,
+            'hasNews' => $hasNews,
             // Retired filter: kept (always '') only so the pre-split
             // articles view keeps rendering until the frontend replaces its
             // type tabs with the two-link Articles/News switch.

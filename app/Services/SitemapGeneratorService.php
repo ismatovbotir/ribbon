@@ -179,8 +179,7 @@ class SitemapGeneratorService
     private function sellerGroups(): array
     {
         // A company with nothing on the storefront is noindex on its page, so it is left out here.
-        return Seller::query()->where('status', 'approved')->whereNotNull('slug')
-            ->whereHas('products', fn ($query) => $query->visibleOnStorefront())
+        return Seller::query()->listedOnStorefront()
             ->get()
             ->map(fn (Seller $seller) => [
                 'urlsByLocale' => $this->queryLocaleUrls(route('storefront.sellers.show', ['sellerSlug' => $seller->slug])),

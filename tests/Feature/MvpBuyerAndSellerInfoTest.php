@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Admin\Sellers\Show;
 use App\Livewire\Admin\Sellers\Show as AdminSellerShow;
 use App\Livewire\Sellers\Products\Create;
 use App\Livewire\Sellers\Products\Edit;
@@ -17,6 +18,9 @@ use App\Models\Product;
 use App\Models\Region;
 use App\Models\Role;
 use App\Models\Seller;
+use App\Models\Setting;
+use App\Models\TelegramLink;
+use App\Models\TelegramOutboxMessage;
 use App\Models\User;
 use App\Services\OfferSelectionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -268,16 +272,100 @@ class MvpBuyerAndSellerInfoTest extends TestCase
 
         Livewire::actingAs($seller->users()->firstOrFail())
             ->test(Profile::class)
-            ->set('vatPayer', 'yes')
             ->set('paymentMethods', ['transfer', 'card'])
             ->set('warrantyInfo', '12 months')
             ->call('saveBusinessInfo')
             ->assertHasNoErrors();
 
         $seller->refresh();
-        $this->assertTrue($seller->is_vat_payer);
+        // The VAT status is not the seller's to set.
+        $this->assertNull($seller->is_vat_payer);
         $this->assertSame(['transfer', 'card'], $seller->payment_methods);
         $this->assertSame('12 months', $seller->warranty_info);
+    }
+
+    // ---- VAT status: set by the Super Admin, the Owner only asks (2027-01-01)
+
+    public function test_the_owner_asks_once_and_again_only_after_the_answer(): void
+    {
+        config(['services.telegram.super_admin_chat_id' => '777']);
+        Setting::current()->update(['telegram_bot_token' => 'x:y']);
+        $seller = $this->seller();
+        $owner = $seller->users()->firstOrFail();
+        $admin = $this->superAdmin();
+
+        $profile = Livewire::actingAs($owner)->test(Profile::class)
+            ->assertSee(__('sellers.profile.vat_request_button', [], 'uz'))
+            ->call('requestVatCheck');
+        $profile->call('requestVatCheck');
+        $profile->assertDontSee(__('sellers.profile.vat_request_button', [], 'uz'));
+
+        $this->assertSame(1, $seller->vatRequests()->count());
+        $this->assertSame(1, TelegramOutboxMessage::where('chat_id', '777')->where('text', 'like', '%VAT status: re-check asked%')->count());
+        $this->assertNull($seller->fresh()->is_vat_payer);
+
+        Livewire::actingAs($admin)->test(Show::class, ['seller' => $seller])
+            ->assertSee(__('admin.sellers.vat_decline'))
+            ->set('vatReason', 'Checked on the tax site')
+            ->call('answerVat', 'payer')
+            ->assertHasNoErrors();
+
+        $request = $seller->vatRequests()->sole();
+        $this->assertTrue($seller->fresh()->is_vat_payer);
+        $this->assertSame(['payer', $admin->id, $owner->id, 'Checked on the tax site'], [$request->decision, $request->answered_by, $request->requested_by, $request->reason]);
+        $this->assertNull($seller->openVatRequest());
+
+        // Answered: the Owner may ask again.
+        Livewire::actingAs($owner)->test(Profile::class)->call('requestVatCheck');
+        $this->assertSame(2, $seller->vatRequests()->count());
+
+        Livewire::actingAs($admin)->test(Show::class, ['seller' => $seller])->call('answerVat', 'declined');
+        $this->assertTrue($seller->fresh()->is_vat_payer);
+        $this->assertNull($seller->openVatRequest());
+    }
+
+    public function test_the_super_admin_sets_vat_without_a_request_and_cannot_decline_nothing(): void
+    {
+        $seller = $this->seller();
+
+        $page = Livewire::actingAs($this->superAdmin())->test(Show::class, ['seller' => $seller])
+            ->assertDontSee(__('admin.sellers.vat_decline'))
+            ->call('answerVat', 'not_payer')->assertHasNoErrors();
+
+        $this->assertFalse($seller->fresh()->is_vat_payer);
+        $this->assertSame(1, $seller->vatRequests()->whereNull('requested_by')->count());
+
+        $page->call('answerVat', 'declined')->assertHasErrors('vatReason');
+        $page->call('answerVat', 'maybe')->assertNotFound();
+    }
+
+    public function test_an_employee_cannot_ask_and_a_moderator_cannot_answer(): void
+    {
+        $seller = $this->seller();
+
+        Livewire::actingAs($this->employeeOf($seller))->test(Profile::class)
+            ->assertDontSee(__('sellers.profile.vat_request_button', [], 'uz'))
+            ->call('requestVatCheck')->assertForbidden();
+        $this->assertSame(0, $seller->vatRequests()->count());
+
+        Livewire::actingAs($this->adminWith('sellers.moderate'))->test(Show::class, ['seller' => $seller])
+            ->assertDontSee(__('admin.sellers.vat_set_label'))
+            ->call('answerVat', 'payer')->assertForbidden();
+        $this->assertNull($seller->fresh()->is_vat_payer);
+    }
+
+    public function test_the_owner_is_told_the_answer_on_telegram(): void
+    {
+        Setting::current()->update(['telegram_bot_token' => 'x:y']);
+        $seller = $this->seller();
+        $owner = $seller->users()->firstOrFail();
+        TelegramLink::create(['user_id' => $owner->id, 'chat_id' => '4242']);
+
+        $seller->requestVatCheck($owner);
+        $seller->answerVat($this->superAdmin(), 'declined', 'No <change>');
+
+        $message = TelegramOutboxMessage::where('chat_id', '4242')->sole();
+        $this->assertStringContainsString('No &lt;change&gt;', $message->text);
     }
 
     public function test_unknown_payment_method_is_rejected(): void
@@ -297,7 +385,7 @@ class MvpBuyerAndSellerInfoTest extends TestCase
         $employee = $this->employeeOf($seller);
 
         Livewire::actingAs($employee)->test(Profile::class)
-            ->set('vatPayer', 'yes')
+            ->set('warrantyInfo', 'x')
             ->call('saveBusinessInfo')
             ->assertForbidden();
 

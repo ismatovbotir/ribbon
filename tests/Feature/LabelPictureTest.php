@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Sellers\Products\Create;
+use App\Livewire\Sellers\Products\Edit;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\CategoryParameter;
@@ -17,6 +18,8 @@ use App\Support\LabelPicture;
 use App\Support\ProductPicture;
 use Database\Seeders\CatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -48,6 +51,31 @@ class LabelPictureTest extends TestCase
     /**
      * @param  array<string, int|float|string>  $values  by parameter code: a number, or an option's English value
      */
+    public function test_a_labels_edit_page_has_no_images_tab_and_takes_no_photo(): void
+    {
+        Storage::fake('public');
+        $owner = $this->seller->users()->firstOrFail();
+        $label = $this->product('TT labels', [CategoryParameter::CODE_LABEL_WIDTH => 58, CategoryParameter::CODE_LABEL_HEIGHT => 40]);
+
+        Livewire::actingAs($owner)->test(Edit::class, ['product' => $label])
+            ->assertDontSeeHtml('product-panel-images')
+            ->set('newImageUpload', UploadedFile::fake()->image('a.jpg'))
+            ->assertHasNoErrors();
+        $this->assertSame(0, $label->images()->count());
+
+        // Photos from before keep the tab, so they can be removed; none can be added.
+        $label->images()->create(['path' => 'items/old.jpg', 'sort_order' => 0]);
+        Livewire::actingAs($owner)->test(Edit::class, ['product' => $label->fresh()])
+            ->assertSeeHtml('product-panel-images')
+            ->assertDontSeeHtml('product-image-upload-slot');
+
+        // A device keeps its Images tab.
+        $printer = $this->product('Label printers', []);
+        Livewire::actingAs($owner)->test(Edit::class, ['product' => $printer])
+            ->assertSeeHtml('product-panel-images')
+            ->assertSeeHtml('product-image-upload-slot');
+    }
+
     private function product(string $category, array $values): Product
     {
         static $n = 0;

@@ -41,7 +41,7 @@
         : null;
 @endphp
 
-<div @if ($dependsOn) x-show="String($wire.parameterValues[{{ $dependsOn }}] ?? '') === '{{ $parameter->show_when_option_id }}'" x-cloak @endif>
+<div @if ($dependsOn) x-show="[].concat($wire.parameterValues[{{ $dependsOn }}] ?? []).map(String).includes('{{ $parameter->show_when_option_id }}')" x-cloak @endif>
     {{-- A group of controls gets a plain heading referenced by aria-labelledby.
          Single controls get a <label for>. --}}
     <{{ $isGroup ? 'p' : 'label' }} id="{{ $fieldId }}-label" @unless ($isGroup) for="{{ $fieldId }}" @endunless class="field-name mb-1 block text-sm font-medium text-text-primary">
@@ -55,16 +55,47 @@
     </{{ $isGroup ? 'p' : 'label' }}>
 
     @if ($parameter->isColour())
-        {{-- The browser's colour picker; the code it gives (#RRGGBB) is what is saved. --}}
-        <div class="flex h-control items-center gap-2">
-            <input type="color" id="{{ $fieldId }}" aria-labelledby="{{ $fieldId }}-label"
-                x-bind:value="$wire.parameterValues[{{ $parameter->id }}] || '#ffffff'"
-                x-on:change="$wire.parameterValues[{{ $parameter->id }}] = $event.target.value.toUpperCase()"
+        {{-- Our own colour picker: a click picks, a double click picks and closes.
+             The code it gives (#RRGGBB) is what is saved. --}}
+        <div class="relative flex h-control items-center gap-2"
+            x-data="colourPicker(() => $wire.parameterValues[{{ $parameter->id }}], (code) => { $wire.parameterValues[{{ $parameter->id }}] = code })"
+            x-on:keydown.escape.stop="close(); $refs.trigger.focus()"
+            x-on:click.outside="close()">
+            <button type="button" x-ref="trigger" id="{{ $fieldId }}" aria-labelledby="{{ $fieldId }}-label" aria-haspopup="dialog" x-bind:aria-expanded="open"
+                x-on:click="toggle()"
                 @class(['h-9 w-12 shrink-0 cursor-pointer rounded-sm border bg-surface p-0.5', 'border-danger-500' => $errors->has($errorKey), 'border-border-input' => ! $errors->has($errorKey)])>
+                <span class="block h-full w-full rounded-xs border border-border" x-bind:style="{ backgroundColor: $wire.parameterValues[{{ $parameter->id }}] || '#FFFFFF' }"></span>
+            </button>
             <span class="font-mono text-xs text-text-secondary" x-text="$wire.parameterValues[{{ $parameter->id }}] || ''"></span>
             @unless ($parameter->is_required)
                 <button type="button" x-show="$wire.parameterValues[{{ $parameter->id }}]" x-cloak x-on:click="$wire.parameterValues[{{ $parameter->id }}] = null; $dispatch('change')" class="text-xs text-text-secondary underline hover:text-text-primary">{{ __('sellers.products.clear_choice') }}</button>
             @endunless
+
+            <div x-show="open" x-cloak x-transition.opacity role="dialog" aria-labelledby="{{ $fieldId }}-label"
+                class="absolute left-0 top-full z-dropdown mt-1 w-56 rounded-md border border-border bg-surface p-3 shadow-lg">
+                {{-- Saturation left to right, brightness top to bottom. --}}
+                <div x-ref="area" tabindex="0" role="slider" aria-label="{{ __('sellers.products.colour_shade') }}" x-bind:aria-valuetext="hex"
+                    class="relative h-36 w-full cursor-crosshair touch-none rounded-sm border border-border"
+                    x-bind:style="{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, ${hueColour})` }"
+                    x-on:pointerdown="dragging = true; $el.setPointerCapture($event.pointerId); pick($event)"
+                    x-on:pointermove="dragging && pick($event)"
+                    x-on:pointerup="dragging = false; done()"
+                    x-on:pointercancel="dragging = false"
+                    x-on:dblclick="pick($event); close(); $refs.trigger.focus()"
+                    x-on:keydown.left.prevent="nudge(-0.02, 0)" x-on:keydown.right.prevent="nudge(0.02, 0)"
+                    x-on:keydown.up.prevent="nudge(0, 0.02)" x-on:keydown.down.prevent="nudge(0, -0.02)"
+                    x-on:keydown.enter.prevent="commit(); done(); close(); $refs.trigger.focus()">
+                    <span class="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white ring-1 ring-black/60"
+                        x-bind:style="{ left: (s * 100) + '%', top: ((1 - v) * 100) + '%', backgroundColor: hex }"></span>
+                </div>
+                <input type="range" min="0" max="359" step="1" aria-label="{{ __('sellers.products.colour_hue') }}"
+                    x-model.number="h" x-on:input="commit()" x-on:dblclick="commit(); close(); $refs.trigger.focus()"
+                    class="colour-hue mt-3 block h-3 w-full cursor-pointer appearance-none rounded-full">
+                <input type="text" inputmode="text" maxlength="7" spellcheck="false" aria-label="{{ __('sellers.products.colour_code') }}"
+                    x-bind:value="hex" x-on:change.stop="typed($event.target.value); done()" x-on:keydown.enter.prevent="typed($event.target.value); done(); close(); $refs.trigger.focus()"
+                    class="mt-3 block h-8 w-full rounded-sm border border-border-input bg-surface px-2 font-mono text-xs text-text-primary">
+                <p class="mt-2 text-xs text-text-muted">{{ __('sellers.products.colour_double_click') }}</p>
+            </div>
         </div>
     @elseif ($parameter->type === 'text')
         <x-input id="{{ $fieldId }}" type="text" wire:model.blur="{{ $model }}" :placeholder="$textExample" :error="$errors->has($errorKey)" />

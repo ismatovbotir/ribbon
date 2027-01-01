@@ -35,25 +35,18 @@ class Index extends Component
     private const SORTABLE = ['name', 'status', 'created_at'];
 
     /**
-     * The category being listed, from the address (/seller/products/{slug});
-     * empty or unknown = all products.
+     * The category being listed, from the address (/seller/category/{uuid});
+     * empty = all products.
      */
     public ?int $open = null;
 
     public function mount(?string $category = null): void
     {
         if ($category !== null) {
-            $found = Category::findBySlugOrId($category);
+            $found = Category::findByUuid($category);
             abort_if($found === null, 404);
 
             $this->open = $found->id;
-
-            return;
-        }
-
-        // Old links (?category=3) go to the category's own address.
-        if (request()->routeIs('seller.products.index') && ($old = Category::find(request()->integer('category')))) {
-            $this->redirect($old->sellerProductsUrl(), navigate: true);
         }
     }
 
@@ -116,6 +109,7 @@ class Index extends Component
             ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('article', 'like', "%{$search}%")
+                ->orWhere('model', 'like', "%{$search}%")
                 ->orWhere('erp_code', 'like', "%{$search}%")))
             ->with(['brand', 'category'])
             // Only the vitrin row is needed for the list column.

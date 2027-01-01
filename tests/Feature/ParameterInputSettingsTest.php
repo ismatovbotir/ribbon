@@ -103,8 +103,7 @@ class ParameterInputSettingsTest extends TestCase
         Livewire::actingAs($seller)->test(Create::class)
             ->set('categoryId', $category->id)
             ->assertSet("parameterValues.{$symbologies->id}", $this->optionId($symbologies, '2D'))
-            ->assertSet("parameterValues.{$interfaces->id}", [(string) $this->optionId($interfaces, 'USB')])
-            ->assertSee('peer sr-only', false);
+            ->assertSet("parameterValues.{$interfaces->id}", [(string) $this->optionId($interfaces, 'USB')]);
     }
 
     public function test_the_gap_between_labels_in_a_row_starts_at_zero_and_stops_at_five(): void
@@ -166,6 +165,9 @@ class ParameterInputSettingsTest extends TestCase
         $fits = $this->parameter('Accessories', 'Fits');
         $models = $this->parameter('Accessories', 'Fits printer models');
         $type = $this->parameter('Accessories', 'Accessory type');
+        // The accessories form no longer asks these (2027-01-01); switched back on, they still follow the rules.
+        CategoryParameter::whereKey([$width->id, $fits->id, $models->id])->update(['is_active' => true]);
+        $models->update(['show_when_option_id' => $this->optionId($fits, 'Specific printer models')]);
 
         $component = Livewire::actingAs($seller)->test(Create::class)
             ->set('categoryId', $category->id)
@@ -195,8 +197,8 @@ class ParameterInputSettingsTest extends TestCase
 
         Livewire::actingAs($admin)->test(AdminCategoryShow::class, ['category' => $category])
             ->call('openEditDrawer', $formFactor->id)
-            ->assertSet('paramInputStyle', 'buttons')
-            ->set('paramInputStyle', 'dropdown')
+            ->assertSet('paramInputStyle', 'dropdown')
+            ->set('paramInputStyle', 'buttons')
             ->set('options.0.is_default', true)
             ->set('options.1.is_default', true)
             ->set('options.0.swatch', 'red')
@@ -208,10 +210,10 @@ class ParameterInputSettingsTest extends TestCase
             ->assertHasNoErrors();
 
         $formFactor->refresh()->load('options');
-        $this->assertSame('dropdown', $formFactor->input_style);
+        $this->assertSame('buttons', $formFactor->input_style);
         $this->assertFalse($formFactor->is_active);
         // One choice only: the first ticked default wins.
-        $this->assertSame([true, false, false], $formFactor->options->sortBy('sort_order')->pluck('is_default')->all());
+        $this->assertSame([true, false, false, false], $formFactor->options->sortBy('sort_order')->pluck('is_default')->all());
         $this->assertSame('#C62828', $formFactor->options->sortBy('sort_order')->first()->swatch);
     }
 
@@ -271,7 +273,7 @@ class ParameterInputSettingsTest extends TestCase
             ->assertSeeHtml('viewBox="0 0 480 480"');
 
         // A category with one group shows no heading; staff can move a field to another group.
-        $os = $this->parameter('PDA / mobile computers', 'Operating system');
+        $os = $this->parameter('PDA / mobile computers', 'Screen size');
         Livewire::actingAs($seller)->test(Create::class)->set('categoryId', $os->category_id)->assertDontSeeHtml('border-b border-border pb-1 text-sm font-semibold');
         $this->assertSame(['main'], $os->category->formGroups()->keys()->all());
 
@@ -377,7 +379,7 @@ class ParameterInputSettingsTest extends TestCase
         }
 
         // Only a colour code is taken: nothing else can reach the drawing.
-        $form->assertSeeHtml('type="color" id="param-'.$colour->id.'"')
+        $form->assertSeeHtml('x-data="colourPicker(() => $wire.parameterValues['.$colour->id.']')
             ->set("parameterValues.{$colour->id}", 'red" onload="x')->call('nextStep')->assertHasErrors(["parameterValues.{$colour->id}"])
             ->set("parameterValues.{$colour->id}", '#FFD400')->call('nextStep')->assertHasNoErrors()
             ->assertSeeHtml('fill="#FFD400"')

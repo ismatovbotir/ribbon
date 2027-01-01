@@ -100,10 +100,12 @@ class TextileLabelCategorySeeder extends Seeder
             'slug' => array_map(fn (string $name) => Str::slug($name), self::NAME),
             'is_active' => true,
             'requires_subscription' => true,
-            // One piece is a roll here: shown as "pcs (roll)" in seller forms.
-            'pcs_is_roll' => true,
             'sort_order' => $sortOrder,
             'icon' => 'label-roll',
+            // One piece is a roll here: shown as "pcs (roll)" in seller forms.
+            // An older migration runs this before the one that adds the column
+            // (which then sets it itself).
+            ...(Schema::hasColumn('categories', 'pcs_is_roll') ? ['pcs_is_roll' => true] : []),
         ]);
     }
 

@@ -1,9 +1,11 @@
 {{-- A company's public page. Centred column: facts and contact first, then what it offers. --}}
-<div class="mx-auto max-w-5xl px-4 py-4 md:px-6">
-    <nav aria-label="{{ __('storefront.catalog.breadcrumb_label') }}" class="mb-4 text-sm text-text-secondary">
-        <a href="{{ route('storefront.home') }}" wire:navigate class="hover:underline">{{ __('storefront.nav.home') }}</a>
-        <span aria-hidden="true" class="mx-1.5">/</span>
-        <span class="text-text-primary">{{ $seller->name }}</span>
+<div class="mx-auto max-w-5xl">
+    <nav aria-label="{{ __('storefront.catalog.breadcrumb_label') }}" class="no-scrollbar -mx-4 mb-3 flex items-center gap-1.5 overflow-x-auto px-4 text-sm whitespace-nowrap md:mx-0 md:px-0">
+        <a href="{{ route('storefront.home') }}" wire:navigate class="hit text-text-secondary hover:text-text-primary hover:underline">{{ __('storefront.catalog.breadcrumb_home') }}</a>
+        <span class="text-text-muted" aria-hidden="true">/</span>
+        <a href="{{ route('storefront.sellers.index') }}" wire:navigate class="hit text-text-secondary hover:text-text-primary hover:underline">{{ __('storefront.sellers_list.title') }}</a>
+        <span class="text-text-muted" aria-hidden="true">/</span>
+        <span class="font-medium text-text-primary" aria-current="page">{{ $seller->name }}</span>
     </nav>
 
     <header class="rounded-md border border-border-strong bg-surface p-4 md:p-6">
@@ -79,10 +81,10 @@
         </dl>
     </header>
 
-    <section class="mt-8" aria-labelledby="seller-products-heading">
-        <h2 id="seller-products-heading" class="text-lg font-semibold text-text-primary">
+    <section class="mt-8 md:mt-12" aria-labelledby="seller-products-heading">
+        <h2 id="seller-products-heading" class="text-lg font-semibold text-text-primary md:text-xl">
             {{ __('storefront.seller_page.products') }}
-            <span class="ml-1 font-mono text-sm font-normal text-text-muted tabular-nums">{{ $productsCount }}</span>
+            <span class="ml-1 text-sm font-normal text-text-muted tabular-nums">{{ $productsCount }}</span>
         </h2>
 
         @forelse ($groups as $group)
@@ -98,7 +100,7 @@
                 </div>
             </div>
         @empty
-            <p class="mt-3 rounded-md border border-border bg-surface px-4 py-6 text-sm text-text-secondary">{{ __('storefront.seller_page.no_products') }}</p>
+            <div class="mt-4 rounded-md border border-border-strong"><x-empty-state variant="empty" :title="__('storefront.seller_page.no_products')" /></div>
         @endforelse
     </section>
 </div>

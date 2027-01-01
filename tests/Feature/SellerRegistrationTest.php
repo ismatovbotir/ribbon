@@ -137,7 +137,7 @@ class SellerRegistrationTest extends TestCase
     public function test_only_the_company_page_is_open_before_approval(): void
     {
         $user = User::factory()->create();
-        $closed = ['/seller/dashboard', '/seller/products', '/seller/products/create', '/seller/requests', '/seller/analytics', '/seller/employees', '/seller/profile'];
+        $closed = ['/seller/dashboard', '/seller/products', '/seller/requests', '/seller/analytics', '/seller/employees', '/seller/profile'];
 
         $check = function () use ($user, $closed) {
             foreach ($closed as $url) {
@@ -453,7 +453,7 @@ class SellerRegistrationTest extends TestCase
         // The register decides the VAT status, not the seller.
         $seller->approve($this->superAdmin());
         Livewire::actingAs($user)->test(Index::class)->assertSee('326070094084')
-            ->set('vatPayer', 'no')->call('saveBusinessInfo')->assertHasNoErrors();
+            ->call('saveBusinessInfo')->assertHasNoErrors();
         $this->assertTrue($seller->fresh()->is_vat_payer);
     }
 

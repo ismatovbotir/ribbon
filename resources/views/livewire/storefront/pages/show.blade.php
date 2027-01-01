@@ -45,7 +45,7 @@
         @endif
 
         @if ($showUpdated)
-            <p class="mt-8 text-xs text-text-muted tabular-nums">{{ __('storefront.pages.updated') }} {{ $page->updated_at->format('d.m.Y') }}</p>
+            <p class="mt-8 text-xs text-text-muted tabular-nums">{{ __('storefront.pages.updated') }} {{ \App\Support\LocalizedDate::short($page->updated_at) }}</p>
         @endif
     </div>
 

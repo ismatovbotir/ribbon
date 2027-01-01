@@ -6,11 +6,15 @@ use App\Models\Category;
 use App\Models\CategoryParameter;
 use App\Models\Product;
 use App\Models\SellerContactEvent;
+use App\Services\AccessoryMatchService;
 use App\Services\OfferSelectionService;
 use App\Services\ProductAnalyticsService;
 use App\Services\RibbonLabelCompatibilityService;
+use App\Support\LocaleUrl;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -24,8 +28,13 @@ class Show extends Component
      */
     private const UNIT_ORDER = ['pcs', 'roll', 'pack', 'box'];
 
+    /** A shorter seller description says less than the generated spec summary, so it is not used in meta data. */
+    private const MIN_META_DESCRIPTION = 40;
+
     public Product $product;
 
+    /** The seller's order unit (Product::orderUnit()); the buyer cannot change it. */
+    #[Locked]
     public string $selectedUnit;
 
     /**
@@ -88,12 +97,19 @@ class Show extends Component
             }
         }
 
+        // An address the product had before forwards to its current one, for good.
+        if (! $found && ($moved = Product::query()->visibleOnStorefront()->whereJsonContains('old_slugs', $productSlug)->first())) {
+            throw new HttpResponseException(redirect()->to(
+                $this->addressFor($moved->slug[$currentLocale] ?? $moved->slug[$locales[0]]), 301
+            ));
+        }
+
         abort_unless($found, 404);
 
         $canonicalSlug = $found->slug[$currentLocale] ?? null;
 
         if ($canonicalSlug && $canonicalSlug !== $productSlug) {
-            $this->redirect(route('storefront.products.show', ['productSlug' => $canonicalSlug]));
+            $this->redirect($this->addressFor($canonicalSlug));
 
             return;
         }
@@ -121,7 +137,7 @@ class Show extends Component
         // pcs row (Product::bootProduct()) and exactly one vitrin row
         // (ProductPrice::bootProductPrice()), so $vitrinPrice is never
         // actually null in practice.
-        $this->selectedUnit = $vitrinPrice->unit ?? 'pcs';
+        $this->selectedUnit = $this->product->orderUnit();
         $this->qty = $this->minQty();
 
         // mount() only ever runs once per page load (unlike render(), which
@@ -131,18 +147,14 @@ class Show extends Component
     }
 
     /**
-     * Switches the unit the "Add to request" button/price line reflects.
-     * Silently ignored for a unit this product hasn't enabled (defensive
-     * against a stale/tampered client-side click on a unit that was never
-     * rendered) rather than raising — the segmented control only ever
-     * renders enabled units in the first place, see doc 12.
+     * Redirect target for a product slug. The query string is kept (campaign
+     * tags on shared links) and a non-default language stays named in it:
+     * a crawler has no session, so without `?lang=` the translated slug would
+     * bounce on to the default language.
      */
-    public function selectUnit(string $unit): void
+    private function addressFor(string $slug): string
     {
-        if ($this->product->prices->contains('unit', $unit)) {
-            $this->selectedUnit = $unit;
-            $this->qty = $this->safeQty();
-        }
+        return LocaleUrl::keep(route('storefront.products.show', ['productSlug' => $slug] + request()->query()));
     }
 
     public function incrementQty(): void
@@ -199,7 +211,7 @@ class Show extends Component
 
     /**
      * "Request offer": ensure the line is in the selection (idempotent -
-     * repeating it never inflates qty), then go to the request form. A
+     * repeating it never inflates qty), then open the request window. A
      * product that is no longer visible 404s instead of being requested.
      */
     public function requestOffer(): mixed
@@ -222,7 +234,10 @@ class Show extends Component
 
         $this->dispatch('selection-changed', count: OfferSelectionService::count());
 
-        return $this->redirect(route('storefront.offer-request.show'), navigate: true);
+        // The request window opens on this page; see OfferRequest\Modal.
+        $this->dispatch('open-offer-request');
+
+        return null;
     }
 
     /**
@@ -398,6 +413,17 @@ class Show extends Component
                 'seller' => $this->product->seller->name,
             ]);
 
+        // A seller-written description (shown on the page) is unique text, so
+        // it replaces the generated one in the snippet and in JSON-LD. Plain
+        // text: escaped by Blade in the meta tags, by the JSON flags in JSON-LD.
+        $sellerDescription = Str::squish((string) $this->product->description);
+        $schemaDescription = $metaDescription;
+
+        if (mb_strlen($sellerDescription) >= self::MIN_META_DESCRIPTION) {
+            $schemaDescription = Str::limit($sellerDescription, 500, '…', preserveWords: true);
+            $metaDescription = Str::limit($displayName.'. '.$sellerDescription, 160, '…', preserveWords: true);
+        }
+
         // Product images first (this is the page's own primary visual
         // content); no dedicated default share image exists yet (same
         // pre-existing gap Home/Catalog\Show already flagged), so this
@@ -431,9 +457,10 @@ class Show extends Component
             '@context' => 'https://schema.org',
             '@type' => 'Product',
             'name' => $displayName,
-            'description' => $metaDescription,
+            'description' => $schemaDescription,
             'url' => $canonicalUrl,
             'sku' => (string) $this->product->id,
+            'model' => filled($this->product->model) ? $this->product->model : null,
             'category' => $categoryName !== '' ? $categoryName : null,
             'brand' => ($this->product->brand && $this->product->brand->id !== 1)
                 ? array_filter([
@@ -497,6 +524,9 @@ class Show extends Component
             'specRows' => $specRows,
             'displayName' => $displayName,
             'fitProducts' => $fitProducts,
+            // Device page: its accessories. Accessory page: the device categories it is for.
+            'accessoryProducts' => AccessoryMatchService::accessoriesFor($this->product),
+            'accessoryCategories' => AccessoryMatchService::categoriesFor($this->product),
             'fitHeading' => $fitHeading,
         ])->layout('layouts.storefront', [
             'title' => $pageTitle,

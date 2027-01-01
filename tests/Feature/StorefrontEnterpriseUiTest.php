@@ -76,9 +76,9 @@ class StorefrontEnterpriseUiTest extends TestCase
         $this->assertSame(1, preg_match('/<section aria-label="Why buy on Ribbon"[^>]*>(.*?)<\/section>/s', $html, $m));
         $this->assertSame(4, substr_count($m[1], '<li'));
         $this->assertDoesNotMatchRegularExpression('/<h[1-6]/', $m[1]);
-        $this->assertStringContainsString('Verified Uzbek companies (INN checked)', $m[1]);
-        $this->assertStringContainsString('Bank transfer, cash or card', $m[1]);
-        $this->assertStringContainsString('No checkout', $m[1]);
+        $this->assertStringContainsString('Uzbek sellers with a checked tax ID', $m[1]);
+        $this->assertStringContainsString('Payment agreed with the seller', $m[1]);
+        $this->assertStringContainsString('No online payment', $m[1]);
     }
 
     public function test_footer_always_shows_disclaimer_and_legal_identity_only_when_set(): void
@@ -125,12 +125,27 @@ class StorefrontEnterpriseUiTest extends TestCase
         $this->assertStringContainsString('aria-controls="mega-catalog"', $html);
         $this->assertStringContainsString('id="mega-catalog"', $html);
         // On an English page every internal link carries the language (KeepLocaleInLinks).
-        $this->assertStringContainsString(url('/news').'?lang=en"', $html);
+        $this->assertStringContainsString(url('/articles').'?lang=en"', $html);
         $this->assertStringContainsString(url('/contact').'?lang=en"', $html);
         $this->assertMatchesRegularExpression('#href="[^"]*/privacy\?lang=en"#', $html);
         $this->assertMatchesRegularExpression('#href="[^"]*/terms\?lang=en"#', $html);
-        // Category links exist in the mega panel, the chip row and the footer.
+        // Category links exist in the mega panel, the drawer and the footer.
         $this->assertGreaterThanOrEqual(3, substr_count($html, 'href="'.url('/catalog/ribbons').'?lang=en"'));
+    }
+
+    public function test_below_lg_one_catalog_button_replaces_the_category_chips(): void
+    {
+        $this->seedPages();
+        $this->category();
+
+        $html = $this->get('/catalog/ribbons?lang=en')->assertOk()->getContent();
+
+        // One in the phone search row, one in the tablet header; both open the drawer.
+        $this->assertSame(2, preg_match_all('#<button[^>]*aria-controls="storefront-drawer"[^>]*aria-haspopup="dialog"#', $html));
+        $this->assertStringNotContainsString('snap-start items-center rounded-sm border', $html);
+        // The drawer marks the category being viewed.
+        $drawer = substr($html, strpos($html, 'id="storefront-drawer"'), strpos($html, '<main') - strpos($html, 'id="storefront-drawer"'));
+        $this->assertMatchesRegularExpression('#href="[^"]*/catalog/ribbons\?lang=en"[^>]*aria-current="page"#', $drawer);
     }
 
     public function test_request_page_hides_the_content_strip(): void

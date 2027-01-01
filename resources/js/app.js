@@ -11,6 +11,75 @@ Trix.config.blockAttributes.heading1.tagName = 'h2';
 // Storefront catalog mega menu (spec 19 section 3.4). Alpine ships with Livewire,
 // so we only register a component on its init event (no second Alpine).
 document.addEventListener('alpine:init', () => {
+    // Our own colour picker (the browser's one can't be closed from the page).
+    // A click picks, a double click picks and closes. The value is #RRGGBB.
+    window.Alpine.data('colourPicker', (read, write) => ({
+        open: false,
+        h: 0,
+        s: 0,
+        v: 1,
+        dragging: false,
+        get hex() {
+            const f = (n) => {
+                const k = (n + this.h / 60) % 6;
+                const c = this.v - this.v * this.s * Math.max(0, Math.min(k, 4 - k, 1));
+                return Math.round(c * 255).toString(16).padStart(2, '0');
+            };
+            return ('#' + f(5) + f(3) + f(1)).toUpperCase();
+        },
+        get hueColour() {
+            return `hsl(${this.h} 100% 50%)`;
+        },
+        load(value) {
+            const m = /^#([0-9a-f]{6})$/i.exec(value || '');
+            if (!m) return false;
+            const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255);
+            const max = Math.max(r, g, b);
+            const d = max - Math.min(r, g, b);
+            let h = 0;
+            if (d) {
+                if (max === r) h = ((g - b) / d) % 6;
+                else if (max === g) h = (b - r) / d + 2;
+                else h = (r - g) / d + 4;
+            }
+            // A grey keeps the hue the slider is on.
+            if (d) this.h = Math.round((h * 60 + 360) % 360);
+            this.s = max ? d / max : 0;
+            this.v = max;
+            return true;
+        },
+        toggle() {
+            this.open = !this.open;
+            if (this.open) this.load(read() || '#FFFFFF');
+        },
+        close() {
+            this.open = false;
+            this.dragging = false;
+        },
+        commit() {
+            write(this.hex);
+        },
+        // The form redraws the product picture on "change": once per pick, not on every drag step.
+        done() {
+            this.$dispatch('change');
+        },
+        pick(event) {
+            const box = this.$refs.area.getBoundingClientRect();
+            this.s = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
+            this.v = 1 - Math.max(0, Math.min(1, (event.clientY - box.top) / box.height));
+            this.commit();
+        },
+        nudge(ds, dv) {
+            this.s = Math.max(0, Math.min(1, this.s + ds));
+            this.v = Math.max(0, Math.min(1, this.v + dv));
+            this.commit();
+        },
+        typed(value) {
+            const code = value.trim().startsWith('#') ? value.trim() : '#' + value.trim();
+            if (this.load(code)) this.commit();
+        },
+    }));
+
     window.Alpine.data('megaMenu', (startId = null) => ({
         open: false,
         pinned: false,

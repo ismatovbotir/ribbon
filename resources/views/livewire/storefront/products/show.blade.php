@@ -25,6 +25,9 @@
     if ($brandName) {
         $datasheet->push(['label' => __('storefront.product_detail.brand_label'), 'value' => $brandName]);
     }
+    if (filled($product->model)) {
+        $datasheet->push(['label' => __('storefront.product_detail.model_label'), 'value' => $product->model]);
+    }
     if (filled($product->article)) {
         $datasheet->push(['label' => __('storefront.product_detail.article_label'), 'value' => $product->article, 'copy' => true]);
     }
@@ -38,11 +41,15 @@
         ->take(4)
         ->map(fn ($row) => $row['label'].': '.$row['value'])
         ->implode('; ');
+    // The picked colour is drawn as a filled circle after the product's name, here and in the heading.
+    $pickedColour = $product->pickedColour();
+    $colourMark = "\u{E000}";
+    $summaryName = $displayName.($pickedColour ? $colourMark : '');
     $summaryParts = [];
     if ($categoryName !== '') {
         $summaryParts[] = $territoryLine !== ''
-            ? __('storefront.product_detail.summary', ['name' => $displayName, 'category' => $categoryName, 'seller' => $product->seller->name, 'location' => $territoryLine])
-            : __('storefront.product_detail.summary_no_location', ['name' => $displayName, 'category' => $categoryName, 'seller' => $product->seller->name]);
+            ? __('storefront.product_detail.summary', ['name' => $summaryName, 'category' => $categoryName, 'seller' => $product->seller->name, 'location' => $territoryLine])
+            : __('storefront.product_detail.summary_no_location', ['name' => $summaryName, 'category' => $categoryName, 'seller' => $product->seller->name]);
     }
     if ($summarySpecs !== '') {
         $summaryParts[] = __('storefront.product_detail.summary_specs', ['specs' => $summarySpecs]);
@@ -76,7 +83,7 @@
             <span class="text-text-secondary">{{ $categoryName }}</span>
         @endif
         <span class="text-text-muted" aria-hidden="true">/</span>
-        <span class="font-medium text-text-primary" aria-current="page">{{ $displayName }}</span>
+        <span class="max-w-[16rem] truncate font-medium text-text-primary" aria-current="page">{{ $displayName }}</span>
     </nav>
 
     <header class="mt-1">
@@ -90,7 +97,7 @@
             </p>
         @endif
         <div class="mt-1 flex items-start justify-between gap-4">
-            <h1 class="min-w-0 text-xl font-semibold text-balance text-text-primary lg:text-2xl">{{ $displayName }}</h1>
+            <h1 class="min-w-0 text-xl font-semibold text-balance text-text-primary md:text-2xl">{{ $displayName }}@if ($pickedColour) <span role="img" aria-label="{{ __('storefront.product_detail.colour_label', ['code' => $pickedColour]) }}" class="ml-1 inline-block size-[0.8em] rounded-full border border-border-strong align-baseline" style="background-color: {{ $pickedColour }}"></span>@endif</h1>
             {{-- The product's maker, not a partner claim about the seller: it stays with the title, away from the seller line. The name is in the text below, so alt is empty. --}}
             @if ($brandName && $product->brand->logo_path)
                 <img src="{{ Storage::disk('public')->url($product->brand->logo_path) }}" alt="" width="128" height="64" data-brand-logo class="h-10 w-20 shrink-0 rounded-sm border border-border bg-white object-contain md:h-16 md:w-32">
@@ -104,9 +111,6 @@
             {{-- Partner badge stays off until approved brand-authorization data exists (CLAUDE.md: self-claims are never shown). --}}
             <x-storefront.seller-line :seller="$product->seller" :labelled="true" />
         </div>
-        @if ($summaryParts !== [])
-            <p class="mt-3 rounded-md border border-border bg-surface-band px-4 py-3 text-sm text-text-secondary">{{ implode(' ', $summaryParts) }}</p>
-        @endif
     </header>
 
     <div class="mt-4 lg:mt-6 lg:grid lg:grid-cols-2 lg:gap-x-8">
@@ -212,31 +216,20 @@
                     </table>
                 </div>
 
-                {{-- Unit switch --}}
-                <p id="unit-switch-label" class="mt-4 mb-1.5 text-sm font-medium text-text-primary">{{ __('storefront.product_detail.unit_selector_label') }}</p>
-                <div role="radiogroup" aria-labelledby="unit-switch-label" class="inline-grid auto-cols-fr grid-flow-col divide-x divide-border-input overflow-hidden rounded-sm border border-border-input">
-                    @foreach ($orderedPrices as $price)
-                        <button
-                            type="button"
-                            wire:click="selectUnit('{{ $price->unit }}')"
-                            role="radio"
-                            aria-checked="{{ $selectedUnit === $price->unit ? 'true' : 'false' }}"
-                            class="flex h-11 min-w-20 items-center justify-center gap-1.5 px-4 text-sm font-medium {{ $selectedUnit === $price->unit ? 'bg-accent-700 text-white' : 'bg-surface text-text-secondary hover:bg-surface-hover' }}"
-                        >
-                            @if ($selectedUnit === $price->unit)
-                                <x-storefront.icon name="check" class="size-4" stroke="2" />
-                            @endif
-                            {{ __('storefront.unit.'.$price->unit) }}
-                        </button>
-                    @endforeach
-                </div>
+                {{-- Order unit: set by the seller, shown, never chosen by the buyer (Product::orderUnit()). --}}
+                <p class="mt-4 text-sm text-text-primary">
+                    <span class="font-medium">{{ __('storefront.product_detail.order_unit_label') }}:</span>
+                    <span class="font-mono tabular-nums">{{ __('storefront.unit.'.$selectedUnit) }}@if ($selectedPrice && (int) $selectedPrice->qty_in_pcs > 1) ({{ (int) $selectedPrice->qty_in_pcs }} {{ __('storefront.unit.pcs') }})@endif</span>
+                </p>
 
                 {{-- Quantity --}}
                 <p class="mt-4 mb-1.5 text-sm font-medium text-text-primary"><label for="product-qty">{{ __('storefront.product_detail.qty_label') }}</label></p>
                 <x-storefront.qty-stepper :value="$qty" :min="$minQty">
                     <input id="product-qty" type="text" inputmode="numeric" wire:model.live="qty" class="h-11 w-16 rounded-none border-0 bg-surface text-center font-mono text-field text-text-primary tabular-nums">
                 </x-storefront.qty-stepper>
-                <p class="mt-1.5 font-mono text-xs text-text-muted tabular-nums">{{ __('storefront.product_detail.min_order', ['qty' => $minQty, 'unit' => __('storefront.unit.'.($selectedPrice->unit ?? 'pcs')), 'pcs' => $moq]) }}</p>
+                @if (($selectedPrice->unit ?? 'pcs') !== 'pcs')
+                    <p class="mt-1.5 font-mono text-xs text-text-muted tabular-nums">{{ __('storefront.product_detail.min_order', ['qty' => $minQty, 'unit' => __('storefront.unit.'.($selectedPrice->unit ?? 'pcs')), 'pcs' => $moq]) }}</p>
+                @endif
 
                 {{-- Actions (lg+; under lg the fixed bottom bar carries them) --}}
                 <div class="mt-5 hidden lg:block">
@@ -255,12 +248,12 @@
                     @enderror
 
                     <x-button
-                        variant="ghost"
+                        variant="secondary"
                         wire:click="addToRequest"
                         wire:target="addToRequest"
                         x-data="{ added: false }"
                         x-on:added-to-request.window="added = true; setTimeout(() => added = false, 1500)"
-                        class="mt-1 w-full"
+                        class="mt-2 w-full"
                     >
                         <span x-show="!added">{{ __('storefront.product_detail.keep_browsing') }}</span>
                         <span x-show="added" x-cloak>{{ __('storefront.product_detail.added') }}</span>
@@ -295,8 +288,11 @@
         </aside>
 
         {{-- Datasheet: always server-rendered, never collapsed --}}
-        <section class="mt-8 lg:col-start-1 lg:row-start-2" aria-labelledby="product-specifications-heading">
+        <section class="mt-8 md:mt-12 lg:col-start-1 lg:row-start-2" aria-labelledby="product-specifications-heading">
             <x-storefront.section-heading id="product-specifications-heading" :title="__('storefront.product_detail.specifications_heading')" />
+            @if ($summaryParts !== [])
+                <p class="mt-3 text-sm text-text-secondary">@foreach (explode($colourMark, implode(' ', $summaryParts)) as $piece)@if (! $loop->first)<span role="img" aria-label="{{ __('storefront.product_detail.colour_label', ['code' => $pickedColour]) }}" class="mx-0.5 inline-block size-3 rounded-full border border-border-strong align-middle" style="background-color: {{ $pickedColour }}"></span>@endif{{ $piece }}@endforeach</p>
+            @endif
 
             @if ($datasheet->isEmpty())
                 <p class="mt-3 text-sm text-text-secondary">{{ __('storefront.product_detail.no_specifications') }}</p>
@@ -336,10 +332,17 @@
                     </table>
                 </div>
             @endif
+            @if (filled($product->description))
+                {{-- The seller's own words: plain text, escaped, line breaks kept. --}}
+                <div class="mt-8">
+                    <x-storefront.section-heading id="product-description-heading" :title="__('storefront.product_detail.description_heading')" />
+                </div>
+                <p class="mt-3 max-w-prose text-sm whitespace-pre-line text-text-secondary">{{ $product->description }}</p>
+            @endif
         </section>
 
         {{-- Seller trust block. Only data the platform holds is shown; empty values are omitted. --}}
-        <section class="mt-8 lg:col-start-1 lg:row-start-3" aria-labelledby="product-seller-heading">
+        <section class="mt-8 md:mt-12 lg:col-start-1 lg:row-start-3" aria-labelledby="product-seller-heading">
             <x-storefront.section-heading id="product-seller-heading" :title="__('storefront.product_detail.seller_label')" />
             <div class="mt-4 overflow-hidden rounded-md border border-border-strong bg-surface">
                 <div class="flex items-center gap-3 border-b border-border bg-surface-band p-4">
@@ -351,7 +354,13 @@
                         </span>
                     @endif
                     <div class="min-w-0">
-                        <h3 class="truncate text-base font-semibold text-text-primary">{{ $product->seller->name }}</h3>
+                        <h3 class="truncate text-base font-semibold text-text-primary">
+                            @if ($sellerUrl = $product->seller->publicUrl())
+                                <a href="{{ $sellerUrl }}" wire:navigate class="hover:text-accent-700 hover:underline">{{ $product->seller->name }}</a>
+                            @else
+                                {{ $product->seller->name }}
+                            @endif
+                        </h3>
                         <div class="mt-1 flex flex-wrap items-center gap-1.5">
                             <x-storefront.verified :labelled="true" />
                         </div>
@@ -393,22 +402,53 @@
             </div>
         </section>
 
-        {{-- Ribbon ↔ label fit, from the Super Admin's compatibility matrix (RibbonLabelCompatibilityService). Full width under both columns. --}}
-        @if ($fitProducts->isNotEmpty())
-            <section class="mt-8 lg:col-span-2 lg:row-start-4" aria-labelledby="product-fits-heading">
-                <x-storefront.section-heading id="product-fits-heading" :title="$fitHeading" />
-                <p class="mt-1 text-sm text-text-secondary">{{ __('storefront.product_detail.fits_note') }}</p>
-                <div class="mt-4 overflow-hidden rounded-md border border-border-strong bg-surface">
-                    <x-storefront.product-list-header />
-                    <ul aria-label="{{ $fitHeading }}">
-                        @foreach ($fitProducts as $fitProduct)
-                            <x-storefront.product-row :product="$fitProduct" wire:key="fit-product-{{ $fitProduct->id }}" />
-                        @endforeach
-                    </ul>
-                </div>
-            </section>
-        @endif
     </div>
+
+    {{-- Ribbon ↔ label fit, from the Super Admin's compatibility matrix (RibbonLabelCompatibilityService). Full width, after the two columns: inside their grid the sticky order panel would slide over it. --}}
+    @if ($fitProducts->isNotEmpty())
+        <section class="mt-8 md:mt-12" aria-labelledby="product-fits-heading">
+            <x-storefront.section-heading id="product-fits-heading" :title="$fitHeading" />
+            <p class="mt-1 text-sm text-text-secondary">{{ __('storefront.product_detail.fits_note') }}</p>
+            <div class="mt-4 overflow-hidden rounded-md border border-border-strong bg-surface">
+                <x-storefront.product-list-header />
+                <ul aria-label="{{ $fitHeading }}">
+                    @foreach ($fitProducts as $fitProduct)
+                        <x-storefront.product-row :product="$fitProduct" wire:key="fit-product-{{ $fitProduct->id }}" />
+                    @endforeach
+                </ul>
+            </div>
+        </section>
+    @endif
+
+    {{-- Accessories for this device, from the Super Admin's table (AccessoryMatchService): matched types, this brand or unbranded. --}}
+    @if ($accessoryProducts->isNotEmpty())
+        <section class="mt-8 md:mt-12" aria-labelledby="product-accessories-heading">
+            <x-storefront.section-heading id="product-accessories-heading" :title="__('storefront.product_detail.accessories_heading')" />
+            <p class="mt-1 text-sm text-text-secondary">{{ __('storefront.product_detail.accessories_note') }}</p>
+            <div class="mt-4 overflow-hidden rounded-md border border-border-strong bg-surface">
+                <x-storefront.product-list-header />
+                <ul aria-label="{{ __('storefront.product_detail.accessories_heading') }}">
+                    @foreach ($accessoryProducts as $accessoryProduct)
+                        <x-storefront.product-row :product="$accessoryProduct" wire:key="accessory-product-{{ $accessoryProduct->id }}" />
+                    @endforeach
+                </ul>
+            </div>
+        </section>
+    @endif
+
+    {{-- An accessory says which device categories it is for. --}}
+    @if ($accessoryCategories->isNotEmpty())
+        <section class="mt-8 md:mt-12" aria-labelledby="product-used-with-heading">
+            <x-storefront.section-heading id="product-used-with-heading" :title="__('storefront.product_detail.used_with_heading')" />
+            <ul class="mt-3 flex flex-wrap gap-2">
+                @foreach ($accessoryCategories as $deviceCategory)
+                    <li>
+                        <a href="{{ route('storefront.catalog.show', ['categorySlug' => $deviceCategory->slug[$locale] ?? $deviceCategory->slug[$defaultLocale]]) }}" wire:navigate class="hit inline-flex items-center rounded-sm border border-border-strong bg-surface px-3 py-1.5 text-sm font-medium text-accent-700 hover:bg-surface-hover hover:underline">{{ $deviceCategory->name[$locale] ?? ($deviceCategory->name[$defaultLocale] ?? '') }}</a>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
 
     {{-- Bottom bar, product mode (below lg). The only fixed element on this page; yellow CTA = "Request offer". --}}
     <div class="elev-up fixed inset-x-0 bottom-0 z-(--z-bar) border-t border-border-strong bg-surface px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] lg:hidden">

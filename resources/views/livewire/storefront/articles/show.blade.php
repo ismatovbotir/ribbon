@@ -22,7 +22,7 @@
             @if ($article->type === 'news')
                 <x-badge variant="info">{{ __('storefront.articles.type.news') }}</x-badge>
             @endif
-            <h1 class="mt-2 text-2xl font-bold text-balance text-text-primary md:text-3xl">{{ $title }}</h1>
+            <h1 class="mt-2 text-xl font-semibold text-balance text-text-primary md:text-2xl">{{ $title }}</h1>
             {{-- Byline (GEO): author, published and updated dates as visible text; matches the Article JSON-LD author. --}}
             <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-secondary">
                 <span>{{ __('storefront.articles.byline', ['author' => __('storefront.nav.brand')]) }}</span>
@@ -44,7 +44,7 @@
         <div class="mt-6 xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:mt-0">
             <div class="space-y-4 xl:sticky xl:top-24 xl:max-h-[calc(100dvh-12rem)] xl:overflow-y-auto xl:overscroll-contain">
                 @if (filled($shortAnswer))
-                    <aside aria-labelledby="short-answer-title" class="border-l-[3px] border-accent-700 bg-surface-subtle p-4">
+                    <aside aria-labelledby="short-answer-title" class="rounded-md border border-border bg-surface-band p-4">
                         <h2 id="short-answer-title" class="text-sm font-semibold text-text-primary">{{ __('storefront.articles.short_answer') }}</h2>
                         <p class="mt-1 text-base leading-7 text-text-primary xl:text-sm xl:leading-6">{{ $shortAnswer }}</p>
                     </aside>
@@ -85,7 +85,7 @@
 
         @if ($faq !== [])
             <section aria-labelledby="article-faq" class="mt-8">
-                <h2 id="article-faq" class="font-display text-xl font-semibold text-text-primary">{{ __('storefront.articles.faq') }}</h2>
+                <h2 id="article-faq" class="font-display text-lg font-semibold text-text-primary md:text-xl">{{ __('storefront.articles.faq') }}</h2>
                 <dl class="mt-3 divide-y divide-border border-y border-border">
                     @foreach ($faq as $item)
                         <div class="py-3">

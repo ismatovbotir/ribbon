@@ -40,9 +40,6 @@ class Index extends Component
     #[Locked]
     public ?string $telegramLinkUrl = null;
 
-    /** '' = not stated, 'yes', 'no'. */
-    public string $vatPayer = '';
-
     /** @var array<int, string> */
     public array $paymentMethods = [];
 
@@ -63,11 +60,6 @@ class Index extends Component
         $seller = $this->seller();
 
         $this->existingLogoPath = $seller->logo_path;
-        $this->vatPayer = match ($seller->is_vat_payer) {
-            true => 'yes',
-            false => 'no',
-            default => '',
-        };
         $this->paymentMethods = $seller->payment_methods ?? [];
         $this->warrantyInfo = (string) $seller->warranty_info;
         $this->about = (string) ($seller->about_pending ?? $seller->about);
@@ -95,12 +87,24 @@ class Index extends Component
         session()->flash('status', __('sellers.telegram.disconnected'));
     }
 
+    /**
+     * The VAT status is the Super Admin's to set. The Owner only asks for a
+     * re-check, and cannot ask again until that request is answered.
+     */
+    public function requestVatCheck(): void
+    {
+        $seller = $this->authorizeOwner();
+
+        session()->flash('status', $seller->requestVatCheck(Auth::user())
+            ? __('sellers.profile.vat_request_sent')
+            : __('sellers.profile.vat_request_waiting'));
+    }
+
     public function saveBusinessInfo(): void
     {
         $this->authorizeOwner();
 
         $this->validate([
-            'vatPayer' => ['nullable', Rule::in(['yes', 'no'])],
             'paymentMethods' => ['array'],
             'paymentMethods.*' => [Rule::in(Seller::PAYMENT_METHODS)],
             'warrantyInfo' => ['nullable', 'string', 'max:1000'],
@@ -109,8 +113,6 @@ class Index extends Component
         ]);
 
         $this->seller()->update([
-            // With a VAT code from the register the status isn't the seller's to change.
-            'is_vat_payer' => $this->seller()->vat_reg_code ? true : ($this->vatPayer === '' ? null : $this->vatPayer === 'yes'),
             'payment_methods' => array_values($this->paymentMethods) ?: null,
             'warranty_info' => trim($this->warrantyInfo) ?: null,
             'map_url' => YandexMapUrl::normalize($this->mapUrl),

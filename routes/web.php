@@ -59,6 +59,7 @@ use App\Livewire\Storefront\OfferRequest\Show as StorefrontOfferRequestShow;
 use App\Livewire\Storefront\Pages\Show as StorefrontPagesShow;
 use App\Livewire\Storefront\Products\Show as StorefrontProductsShow;
 use App\Livewire\Storefront\Search as StorefrontSearch;
+use App\Livewire\Storefront\Sellers\Index as StorefrontSellersIndex;
 use App\Livewire\Storefront\Sellers\Show;
 use App\Models\User;
 use App\Services\LlmsTxtService;
@@ -173,6 +174,10 @@ Route::get('/search', StorefrontSearch::class)->name('storefront.search');
 // the buyer's "cart", not an account.
 Route::get('/request', StorefrontOfferRequestShow::class)->name('storefront.offer-request.show');
 
+// The public list of selling companies. A fixed path, so it cannot clash with
+// /sellers/{sellerSlug} below.
+Route::get('/sellers', StorefrontSellersIndex::class)->name('storefront.sellers.index');
+
 // Public seller sign-up: creates the person's account, signs them in and
 // sends them to /seller/company to enter their company.
 Route::get('/sellers/register', SellerRegister::class)->name('sellers.register');
@@ -259,14 +264,17 @@ Route::prefix('seller')->name('seller.')->group(function () {
     // ordering above: otherwise "create" would be swallowed by the
     // {product} route-model-binding parameter.
     Route::prefix('products')->name('products.')->middleware('seller.auth')->group(function () {
+        // All of the seller's products, whatever the category.
         Route::get('/', SellerProductsIndex::class)->name('index');
-        Route::get('/create', SellerProductsCreate::class)->name('create');
-        // A product id is a ULID; anything else here is a category's slug
-        // (or id): that category's list, e.g. /seller/products/termotransfer-yorliqlar.
         Route::get('/{product}', SellerProductsEdit::class)->whereUlid('product')->name('edit');
-        Route::get('/{category}', SellerProductsIndex::class)->name('category');
-        // A product is created from its category: /seller/products/{slug}/create.
-        Route::get('/{category}/create', SellerProductsCreate::class)->name('category.create');
+    });
+
+    // One category of the seller's products, as the side menu links it, and
+    // the new-product form of that category. The category is addressed by
+    // its uuid (categories.uuid), never by slug or id.
+    Route::prefix('category/{category}')->name('products.category')->middleware('seller.auth')->whereUuid('category')->group(function () {
+        Route::get('/', SellerProductsIndex::class);
+        Route::get('/create', SellerProductsCreate::class)->name('.create');
     });
 
     // Product performance stats (views, search appearances, traffic

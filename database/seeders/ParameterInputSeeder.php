@@ -7,6 +7,7 @@ use App\Models\CategoryParameter;
 use App\Models\CategoryParameterOption;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * How each category parameter is asked and what a new product starts with,
@@ -97,14 +98,6 @@ class ParameterInputSeeder extends Seeder
                 'Max roll OD' => ['min' => 10],
                 'Operation' => ['input' => 'buttons'],
             ],
-            'Label design & printing software' => [
-                'Edition' => ['input' => 'dropdown'],
-                'License type' => ['input' => 'buttons'],
-                'Deployment' => ['default' => ['Windows desktop']],
-                'Interface language' => ['default' => ['Russian', 'English']],
-                'Delivery' => ['input' => 'buttons', 'default' => 'Electronic licence key'],
-                'Support / maintenance included' => ['input' => 'buttons'],
-            ],
         ];
     }
 
@@ -139,7 +132,10 @@ class ParameterInputSeeder extends Seeder
         if ($parameter->type === 'number') {
             $parameter->default_number = is_numeric($setting['default'] ?? null) ? $setting['default'] : $parameter->default_number;
             $parameter->min_value = $setting['min'] ?? $parameter->min_value;
-            $parameter->max_value = $setting['max'] ?? $parameter->max_value;
+            // An older migration runs this before the one that adds the column.
+            if (Schema::hasColumn('category_parameters', 'max_value')) {
+                $parameter->max_value = $setting['max'] ?? $parameter->max_value;
+            }
         }
 
         if ($parameter->type === 'text' && isset($setting['placeholder'])) {

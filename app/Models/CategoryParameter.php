@@ -11,6 +11,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['category_id', 'code', 'name', 'type', 'unit', 'is_required', 'is_filterable', 'sort_order', 'group_code', 'form_order', 'input_style', 'default_number', 'min_value', 'max_value', 'placeholder', 'is_active', 'show_when_option_id'])]
 class CategoryParameter extends Model
 {
+    /** The accessory's type: matched to device categories by the Super Admin (AccessoryMatchService). */
+    public const CODE_ACCESSORY_TYPE = 'accessory_type';
+
     public const CODE_RIBBON_WIDTH = 'ribbon_width';
 
     public const CODE_RIBBON_CORE_WIDTH = 'ribbon_core_width';

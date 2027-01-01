@@ -39,7 +39,7 @@
         unfiltered; the spec list is the category's fixed parameter set.
         Generated from already-true page data, not static marketing copy.
     --}}
-    <div class="mt-3 space-y-1 text-sm text-text-secondary {{ $categoryTopBanner ? '' : 'rounded-md border border-border bg-surface-band px-4 py-3' }}">
+    <div class="mt-3 space-y-1 rounded-md border border-border bg-surface-band px-4 py-3 text-sm text-text-secondary">
         <p>
             @if (! $hasActiveFilters)
                 {{ trans_choice('storefront.catalog.intro_with_count', $products->total(), ['category' => $categoryName]) }}
@@ -77,7 +77,7 @@
                     loading="eager"
                 >
                 @if ($bannerTitle !== '')
-                    <p class="border-t border-border bg-surface-band px-3 py-2 text-sm font-semibold text-text-primary">{{ $bannerTitle }}</p>
+                    <p class="border-t border-border bg-surface-band px-3 py-2 text-center text-sm font-semibold text-text-primary">{{ $bannerTitle }}</p>
                 @endif
             @endif
         </x-storefront.banner-frame>
@@ -242,7 +242,7 @@
         Lists each filterable parameter with its unit or its option values so an
         answer engine can see which specs/values exist in this category.
     --}}
-    <section aria-labelledby="category-about-heading" class="mx-auto mt-12 max-w-3xl">
+    <section aria-labelledby="category-about-heading" class="mx-auto mt-8 max-w-3xl md:mt-12">
         <h2 id="category-about-heading" class="text-lg font-semibold text-text-primary md:text-xl">{{ __('storefront.catalog.about_heading', ['category' => $categoryName]) }}</h2>
         <p class="mt-2 text-base text-text-secondary">{{ __('storefront.catalog.about_lead', ['category' => $categoryName]) }}</p>
         @if ($filterableParameters->isNotEmpty())
@@ -271,11 +271,11 @@
 
     {{-- Related articles --}}
     @if ($relatedArticles->isNotEmpty())
-        <section aria-labelledby="related-articles-heading" class="mt-12">
+        <section aria-labelledby="related-articles-heading" class="mt-8 md:mt-12">
             <x-storefront.section-heading id="related-articles-heading" :title="__('storefront.catalog.related_articles_heading')" />
             <div class="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-3">
                 @foreach ($relatedArticles as $article)
-                    <x-storefront.article-card :article="$article" />
+                    <x-storefront.article-card :article="$article" :media="$relatedArticles->contains(fn ($a) => filled($a->cover_image_path))" />
                 @endforeach
             </div>
         </section>

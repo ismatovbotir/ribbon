@@ -106,9 +106,9 @@ class OfferSelectionService
      * the product+unit line already exists (no duplicate, no qty change).
      * The product id and unit come from the client, so they are NEVER
      * trusted: the product is re-queried through the shared storefront
-     * visibility scope and the unit must be one of its own price rows
-     * (null unit = the is_vitrin row). The qty is raised to at least the
-     * MOQ-satisfying minimum for that unit.
+     * visibility scope and the unit is always the seller's order unit
+     * (Product::orderUnit()); a unit sent by the client is ignored. The
+     * qty is raised to at least the minimum order in that unit.
      *
      * @return bool true if the line is in the selection afterwards; false if
      *              the product is not visible, the unit is not valid, or the
@@ -125,9 +125,9 @@ class OfferSelectionService
             return false;
         }
 
-        $price = $unit === null
-            ? ($product->prices->firstWhere('is_vitrin', true) ?? $product->prices->firstWhere('unit', 'pcs'))
-            : $product->prices->firstWhere('unit', $unit);
+        // The buyer never chooses the unit: it is the seller's order unit,
+        // whatever unit the client sent (Product::orderUnit()).
+        $price = $product->prices->firstWhere('unit', $product->orderUnit()) ?? $product->prices->firstWhere('unit', 'pcs');
 
         if (! $price) {
             return false;

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Jobs\NotifyTelegramOfNewProduct;
 use App\Models\Concerns\FlushesNavMenu;
 use App\Services\SubscriptionService;
 use Illuminate\Database\Eloquent\Attributes\Boot;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use LogicException;
@@ -19,6 +21,8 @@ use LogicException;
 #[Fillable([
     'erp_code',
     'article',
+    'model',
+    'description',
     'acc_code',
     'class_code',
     'package_code',
@@ -28,12 +32,15 @@ use LogicException;
     'name',
     'name_extra',
     'slug',
+    'old_slugs',
     'moq_pcs',
     'moq_unit',
     'status',
     'moderated_by',
     'moderated_at',
     'rejection_reason',
+    'seen_at',
+    'seen_by',
 ])]
 class Product extends Model
 {
@@ -53,7 +60,10 @@ class Product extends Model
             // bootProduct()/generateUniqueSlug() below) — never
             // admin/seller-editable.
             'slug' => 'array',
+            // Addresses this product had before: they forward to the current one.
+            'old_slugs' => 'array',
             'moderated_at' => 'datetime',
+            'seen_at' => 'datetime',
         ];
     }
 
@@ -101,6 +111,18 @@ class Product extends Model
             $product->slug = $slugs;
         });
 
+        // A changed address is remembered, so old links forward to the new one.
+        static::updating(function (Product $product) {
+            if (! $product->isDirty('slug')) {
+                return;
+            }
+
+            $current = array_values((array) $product->slug);
+            $before = array_values(array_filter((array) json_decode((string) $product->getRawOriginal('slug'), true)));
+
+            $product->old_slugs = array_values(array_unique(array_diff([...($product->old_slugs ?? []), ...$before], $current)));
+        });
+
         static::created(function (Product $product) {
             if (! $product->prices()->where('unit', 'pcs')->exists()) {
                 $product->prices()->create([
@@ -133,7 +155,8 @@ class Product extends Model
 
         while (
             static::query()
-                ->where("slug->{$locale}", $slug)
+                // Taken by a live address, or by an old one that still forwards to another product.
+                ->where(fn ($query) => $query->where("slug->{$locale}", $slug)->orWhereJsonContains('old_slugs', $slug))
                 ->when($ignoreId, fn ($query) => $query->where('id', '!=', $ignoreId))
                 ->exists()
         ) {
@@ -167,6 +190,32 @@ class Product extends Model
      */
     public const ARTICLE_MAX = 60;
 
+    public const MODEL_MAX = 80;
+
+    public const DESCRIPTION_MAX = 1000;
+
+    /**
+     * A ribbon's core is as wide as the ribbon unless the seller says
+     * otherwise: a core width left empty is saved as the ribbon's width
+     * (owner, 2026-12-31). The title still names the core only when it differs.
+     *
+     * @param  iterable<CategoryParameter>  $parameters
+     * @param  array<int, mixed>  $values  the form's parameterValues
+     * @return array<int, mixed>
+     */
+    public static function withCoreWidth(iterable $parameters, array $values): array
+    {
+        $parameters = collect($parameters);
+        $core = $parameters->firstWhere('code', CategoryParameter::CODE_RIBBON_CORE_WIDTH);
+        $width = $parameters->firstWhere('code', CategoryParameter::CODE_RIBBON_WIDTH);
+
+        if ($core && $width && blank($values[$core->id] ?? null) && is_numeric($values[$width->id] ?? null)) {
+            $values[$core->id] = (string) ((float) $values[$width->id] + 0);
+        }
+
+        return $values;
+    }
+
     /**
      * The rule for a product's article: the seller's own code for it, asked
      * where the category requires one and never repeated inside one company.
@@ -179,6 +228,49 @@ class Product extends Model
             $category?->requires_article ? 'required' : 'nullable', 'string', 'max:'.self::ARTICLE_MAX,
             Rule::unique('products', 'article')->where('seller_id', $sellerId)->ignore($ignoreId),
         ];
+    }
+
+    /**
+     * The rule for a device's model name: asked where the category requires
+     * one. It may repeat (one model comes in several versions); what may not
+     * repeat is the whole product, see duplicateOf().
+     *
+     * @return list<mixed>
+     */
+    public static function modelRules(?Category $category): array
+    {
+        return [$category?->requires_model ? 'required' : 'nullable', 'string', 'max:'.self::MODEL_MAX];
+    }
+
+    /** Validation rules of the free-text description: plain text, only where the category asks for it. */
+    public static function descriptionRules(): array
+    {
+        return ['nullable', 'string', 'max:'.self::DESCRIPTION_MAX];
+    }
+
+    /** The description as stored: trimmed plain text, or nothing where the category does not ask. */
+    public static function cleanDescription(?Category $category, ?string $text): ?string
+    {
+        return $category?->asks_description ? (trim(strip_tags((string) $text)) ?: null) : null;
+    }
+
+    /**
+     * The seller's other product in this category with the same brand, model
+     * and specifications, i.e. the same composed title; null when there is
+     * none. Only where the category asks for a model.
+     */
+    public static function duplicateOf(?Category $category, int $sellerId, string $title, ?string $ignoreId = null): ?self
+    {
+        if (! $category?->asksModel() || $title === '') {
+            return null;
+        }
+
+        return static::query()
+            ->where('seller_id', $sellerId)
+            ->where('category_id', $category->id)
+            ->where('name', $title)
+            ->when($ignoreId, fn (Builder $query) => $query->whereKeyNot($ignoreId))
+            ->first(['id', 'name']);
     }
 
     /**
@@ -197,13 +289,18 @@ class Product extends Model
             ->get(['id', 'name', 'category_id', 'seller_id']);
     }
 
-    public static function composeLabel(?Brand $brand, iterable $categoryParameters, array $parameterValues, ?string $extra, string $locale): string
+    public static function composeLabel(?Brand $brand, iterable $categoryParameters, array $parameterValues, ?string $extra, string $locale, ?string $model = null): string
     {
         $fallbackLocale = config('ribbon.locales')[0];
         $segments = [];
 
         if ($brand && $brand->id !== 1) {
             $segments[] = $brand->name;
+        }
+
+        // A device's model follows its brand: "Zebra ZT411 ...".
+        if (filled($model)) {
+            $segments[] = trim($model);
         }
 
         $ribbonWidthParameter = collect($categoryParameters)->firstWhere('code', CategoryParameter::CODE_RIBBON_WIDTH);
@@ -286,11 +383,87 @@ class Product extends Model
      */
     protected static function optionValueLabel(?CategoryParameterOption $option, string $locale, string $fallbackLocale): string
     {
-        if (! $option) {
+        // A bare "Yes" or "No" (a tick box's answer) says nothing in a title.
+        if (! $option || in_array($option->value['en'] ?? null, ['Yes', 'No'], true)) {
             return '';
         }
 
         return $option->value[$locale] ?? $option->value[$fallbackLocale] ?? '';
+    }
+
+    /**
+     * The fields that go into a product's address, by stable code. The
+     * title lists every field; the address keeps only what names the
+     * product: "armor-wax-110mm-300m", "70mm-45mm-pp-2500pcs".
+     */
+    public const ADDRESS_CODES = [
+        CategoryParameter::CODE_RIBBON_TYPE, CategoryParameter::CODE_RIBBON_WIDTH, CategoryParameter::CODE_RIBBON_LENGTH,
+        CategoryParameter::CODE_LABEL_WIDTH, CategoryParameter::CODE_LABEL_HEIGHT, CategoryParameter::CODE_LABEL_MATERIAL, CategoryParameter::CODE_LABEL_PER_ROLL,
+        CategoryParameter::CODE_TEXTILE_MATERIAL, CategoryParameter::CODE_TEXTILE_WIDTH, CategoryParameter::CODE_TEXTILE_LENGTH,
+        CategoryParameter::CODE_ACCESSORY_TYPE,
+    ];
+
+    /**
+     * The short text an address is made from (owner, 2027-01-01): brand,
+     * model and the category's key fields only, e.g. "Zebra ZT411". When
+     * that leaves nothing but the brand (a device saved without a model, a
+     * category with no key fields), the full title is used instead.
+     */
+    public static function composeAddressLabel(?Brand $brand, iterable $categoryParameters, array $parameterValues, ?string $extra, string $locale, ?string $model = null): string
+    {
+        $key = collect($categoryParameters)->filter(fn ($parameter) => in_array($parameter->code, self::ADDRESS_CODES, true));
+        $hasKeyAnswer = $key->contains(fn ($parameter) => filled($parameterValues[$parameter->id] ?? null));
+
+        if (! filled($model) && ! $hasKeyAnswer) {
+            return static::composeLabel($brand, $categoryParameters, $parameterValues, $extra, $locale, $model);
+        }
+
+        return static::composeLabel($brand, $key, $parameterValues, null, $locale, $model);
+    }
+
+    /**
+     * The saved answers in the shape the forms and composeLabel() use:
+     * parameter id => text, number, option id or list of option ids.
+     *
+     * @return array<int, mixed>
+     */
+    public function answers(): array
+    {
+        $this->loadMissing(['parameterValues.options', 'category.parameters']);
+        $answers = [];
+
+        foreach ($this->category->parameters as $parameter) {
+            $value = $this->parameterValues->firstWhere('category_parameter_id', $parameter->id);
+
+            if (! $value) {
+                continue;
+            }
+
+            $optionIds = $value->options->pluck('category_parameter_option_id')->map(fn ($id) => (int) $id)->all();
+
+            $answers[$parameter->id] = match ($parameter->type) {
+                'text' => $value->value_text,
+                'number' => $value->value_number,
+                'select_single' => $optionIds[0] ?? null,
+                default => $optionIds,
+            };
+        }
+
+        return $answers;
+    }
+
+    /** Gives the product its short address again; the one it had keeps forwarding. Returns true when it changed. */
+    public function refreshAddress(): bool
+    {
+        $this->loadMissing(['brand', 'category.parameters.options']);
+
+        $slug = static::composeNameAndSlug($this->brand, $this->category->parameters, $this->answers(), $this->name_extra, $this->id, $this->model)['slug'];
+
+        if ($slug === $this->slug) {
+            return false;
+        }
+
+        return $this->update(['slug' => $slug]);
     }
 
     /**
@@ -308,19 +481,19 @@ class Product extends Model
      * @param  array<int, mixed>  $parameterValues
      * @return array{name: string, slug: array<string, string>}
      */
-    public static function composeNameAndSlug(?Brand $brand, iterable $categoryParameters, array $parameterValues, ?string $extra, ?string $ignoreId = null): array
+    public static function composeNameAndSlug(?Brand $brand, iterable $categoryParameters, array $parameterValues, ?string $extra, ?string $ignoreId = null, ?string $model = null): array
     {
         $locales = config('ribbon.locales');
 
         $slug = [];
 
         foreach ($locales as $locale) {
-            $label = static::composeLabel($brand, $categoryParameters, $parameterValues, $extra, $locale);
+            $label = static::composeAddressLabel($brand, $categoryParameters, $parameterValues, $extra, $locale, $model);
             $slug[$locale] = static::generateUniqueSlug($label, $locale, $ignoreId);
         }
 
         return [
-            'name' => static::composeLabel($brand, $categoryParameters, $parameterValues, $extra, $locales[0]),
+            'name' => static::composeLabel($brand, $categoryParameters, $parameterValues, $extra, $locales[0], $model),
             'slug' => $slug,
         ];
     }
@@ -352,6 +525,10 @@ class Product extends Model
             $segments[] = $this->brand->name;
         }
 
+        if (filled($this->model)) {
+            $segments[] = trim($this->model);
+        }
+
         $values = $this->parameterValues
             ->filter(fn (ProductParameterValue $value) => $value->categoryParameter?->is_active)
             ->sortBy(fn (ProductParameterValue $value) => $value->categoryParameter->sort_order);
@@ -360,6 +537,11 @@ class Product extends Model
 
         foreach ($values as $value) {
             $parameter = $value->categoryParameter;
+
+            // A colour code says nothing in a title, as in composeLabel(); pages draw the colour.
+            if ($parameter->isColour()) {
+                continue;
+            }
 
             $display = match ($parameter->type) {
                 'text' => (string) $value->value_text,
@@ -385,6 +567,18 @@ class Product extends Model
         }
 
         return trim(implode(' ', $segments));
+    }
+
+    /**
+     * The colour the seller picked with a colour picker, as "#RRGGBB", or
+     * null: drawn as a filled circle beside the title, never written in it.
+     */
+    public function pickedColour(): ?string
+    {
+        $value = $this->parameterValues
+            ->first(fn (ProductParameterValue $value) => $value->categoryParameter?->is_active && $value->categoryParameter->isColour());
+
+        return $value && preg_match(CategoryParameter::COLOUR_PATTERN, (string) $value->value_text) ? strtoupper($value->value_text) : null;
     }
 
     /**
@@ -463,6 +657,17 @@ class Product extends Model
         }
 
         return [$pcs, 'pcs'];
+    }
+
+    /**
+     * The unit a buyer orders in (owner, 2027-01-01): the buyer does not
+     * choose a unit. It is the unit the seller stated the minimum order
+     * in, or pcs when that unit is gone. The other units' prices are shown
+     * for information only.
+     */
+    public function orderUnit(): string
+    {
+        return $this->moqInUnit()[1];
     }
 
     /** "48 pc" or "2 box (48 pc)", for buyers. */
@@ -568,6 +773,56 @@ class Product extends Model
     }
 
     /**
+     * A seller's new product goes live at once, without staff approval
+     * (owner, 2026-12-31). It is "not seen" until the Super Admin ticks it,
+     * and he is told on Telegram. Staff can still block it (suspend()).
+     *
+     * Call it once the prices are saved: a product without a complete price
+     * stays pending. Nothing happens to one that staff already decided on.
+     */
+    public function publish(): void
+    {
+        // A product just created has no status loaded yet: the column default is pending.
+        if (($this->status ?? 'pending') !== 'pending' || ! $this->hasCompletePricing()) {
+            return;
+        }
+
+        $this->forceFill(['status' => 'approved', 'seen_at' => null, 'seen_by' => null])->save();
+
+        app(SubscriptionService::class)->startFreePeriod($this);
+
+        DB::afterCommit(fn () => NotifyTelegramOfNewProduct::dispatch($this));
+    }
+
+    /** Live products the Super Admin has not looked at yet (new or edited by the seller). */
+    public function scopeNotSeen(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('status'), 'approved')->whereNull($query->qualifyColumn('seen_at'));
+    }
+
+    public function isNotSeen(): bool
+    {
+        return $this->status === 'approved' && $this->seen_at === null;
+    }
+
+    /** The Super Admin's "I saw it" tick. */
+    public function markSeen(User $admin): void
+    {
+        $this->forceFill(['seen_at' => now(), 'seen_by' => $admin->id])->save();
+    }
+
+    /**
+     * The seller changed a live product (details, specifications, prices,
+     * pictures): it stays live and returns to the "not seen" list.
+     */
+    public function changedBySeller(): void
+    {
+        if ($this->seen_at !== null) {
+            $this->forceFill(['seen_at' => null, 'seen_by' => null])->save();
+        }
+    }
+
+    /**
      * Approve this product, recording which admin acted and when. Mirrors
      * Seller::approve() exactly, but against products' `moderated_*`
      * column naming instead of sellers' `approved_*`.
@@ -582,6 +837,8 @@ class Product extends Model
         $this->moderated_by = $admin->id;
         $this->moderated_at = now();
         $this->rejection_reason = null;
+        $this->seen_by = $admin->id;
+        $this->seen_at = now();
         $this->save();
 
         app(SubscriptionService::class)->startFreePeriod($this, $admin);
@@ -600,6 +857,8 @@ class Product extends Model
         $this->moderated_by = $admin->id;
         $this->moderated_at = now();
         $this->rejection_reason = $reason;
+        $this->seen_by = $admin->id;
+        $this->seen_at = now();
         $this->save();
     }
 
@@ -619,6 +878,8 @@ class Product extends Model
         $this->moderated_by = $admin->id;
         $this->moderated_at = now();
         $this->rejection_reason = $reason;
+        $this->seen_by = $admin->id;
+        $this->seen_at = now();
         $this->save();
     }
 }

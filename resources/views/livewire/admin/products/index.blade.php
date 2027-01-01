@@ -14,6 +14,7 @@
         <x-slot:toolbar>
             <x-table.status-tabs :aria-label="__('admin.ui.filter_by_status')">
                 <x-table.tab wire:click="filterByStatus('')" :active="$status === ''" :count="$statusCounts->sum()">{{ __('admin.ui.all') }}</x-table.tab>
+                <x-table.tab wire:key="tab-not-seen" wire:click="filterByStatus('not_seen')" :active="$status === 'not_seen'" :count="$notSeenCount">{{ __('admin.ui.status_not_seen') }}</x-table.tab>
                 @foreach ($statuses as $option)
                     <x-table.tab wire:key="tab-{{ $option }}" wire:click="filterByStatus('{{ $option }}')" :active="$status === $option" :count="$statusCounts[$option] ?? 0">{{ __('admin.ui.status_'.$option) }}</x-table.tab>
                 @endforeach
@@ -26,6 +27,7 @@
                 <x-slot:filters>
                     <x-select wire:model.live="status" :aria-label="__('admin.ui.status')" class="md:hidden">
                         <option value="">{{ __('admin.ui.all_statuses') }}</option>
+                        <option value="not_seen">{{ __('admin.ui.status_not_seen') }}</option>
                         @foreach ($statuses as $option)
                             <option value="{{ $option }}">{{ __('admin.ui.status_'.$option) }}</option>
                         @endforeach
@@ -80,7 +82,12 @@
                         <x-table.cell role="primary">
                             <a href="{{ route('admin.products.show', $product) }}" wire:navigate title="{{ $product->name }}" class="line-clamp-2 after:absolute after:inset-0 hover:text-accent-700 hover:underline md:line-clamp-none">{{ $product->name ?: '(untitled)' }}</a>
                         </x-table.cell>
-                        <x-table.cell role="status"><x-status-badge :status="$product->status" /></x-table.cell>
+                        <x-table.cell role="status">
+                            <x-status-badge :status="$product->status" />
+                            @if ($product->isNotSeen())
+                                <span class="ml-1 text-xs font-medium text-accent-700">{{ __('admin.ui.status_not_seen') }}</span>
+                            @endif
+                        </x-table.cell>
                         <x-table.cell role="meta" :label="__('admin.ui.seller')">
                             @if ($product->seller)
                                 <a href="{{ route('admin.sellers.show', $product->seller) }}" wire:navigate class="relative z-10 hover:text-accent-700 hover:underline">{{ $product->seller->name }}</a>
@@ -94,6 +101,11 @@
                         <x-table.cell role="actions">
                             <x-menu :title="$product->name ?: '(untitled)'" :label="__('admin.ui.row_actions')">
                                 <x-menu.item icon="review" :href="route('admin.products.show', $product)" wire:navigate>{{ __('admin.ui.review') }}</x-menu.item>
+                                @can('super-admin')
+                                    @if ($product->isNotSeen())
+                                        <x-menu.item icon="check" wire:click="markSeen('{{ $product->id }}')">{{ __('admin.ui.i_saw_it') }}</x-menu.item>
+                                    @endif
+                                @endcan
                             </x-menu>
                         </x-table.cell>
                     </x-table.row>

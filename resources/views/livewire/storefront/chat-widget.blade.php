@@ -58,7 +58,7 @@
                         <li wire:key="chat-{{ $m }}" class="max-w-[92%]">
                             <div class="flex items-start gap-2">
                                 @if ($isAi)
-                                    <span class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-700 text-white" title="{{ __('storefront.chat.assistant') }}">
+                                    <span class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-sm bg-accent-700 text-white" title="{{ __('storefront.chat.assistant') }}">
                                         <x-icon name="chat" class="size-4" />
                                         <span class="sr-only">{{ __('storefront.chat.assistant') }}</span>
                                     </span>
@@ -70,7 +70,7 @@
                                     @foreach ($buttons as $b => $button)
                                         @php $action = $button['action'] ?? ''; @endphp
                                         @if ($action === 'ai_option')
-                                            <button type="button" wire:click="press({{ $m }}, {{ $b }})" wire:loading.attr="disabled" class="inline-flex min-h-11 items-center rounded-full border border-accent-700 bg-surface px-4 text-left text-sm font-medium text-accent-700 hover:bg-accent-50 disabled:opacity-60">{{ $button['label'] }}</button>
+                                            <button type="button" wire:click="press({{ $m }}, {{ $b }})" wire:loading.attr="disabled" class="inline-flex min-h-11 items-center rounded-sm border border-accent-700 bg-surface px-3 text-left text-sm font-medium text-accent-700 hover:bg-accent-50 disabled:opacity-60">{{ $button['label'] }}</button>
                                         @elseif ($action === 'ai_skip' || $action === 'ai_cancel')
                                             {{-- Rendered below, on their own row. --}}
                                         @elseif ($action === 'ai_link')
@@ -108,7 +108,7 @@
                 @endforeach
                 {{-- Typing indicator while the assistant works (CSS only; still under prefers-reduced-motion). --}}
                 <li wire:loading.flex.delay wire:target="ask, press" class="items-center gap-2" role="status">
-                    <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-700 text-white"><x-icon name="chat" class="size-4" /></span>
+                    <span class="flex size-7 shrink-0 items-center justify-center rounded-sm bg-accent-700 text-white"><x-icon name="chat" class="size-4" /></span>
                     <span class="flex items-center gap-2 rounded-md border border-border bg-surface-band px-3 py-2 text-sm text-text-secondary">
                         {{ __('storefront.chat.typing') }}
                         <span class="flex gap-1" aria-hidden="true">

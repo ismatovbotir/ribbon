@@ -7,7 +7,7 @@
 
 <div class="w-full">
     <x-page-header :title="__('admin.compatibility.title')" :subtitle="__('admin.compatibility.subtitle')">
-        @if ($typeParameter && $materialParameters->isNotEmpty())
+        @if (($typeParameter && $materialParameters->isNotEmpty()) || ($accessoryType && $deviceCategories->isNotEmpty()))
             <x-slot:actions>
                 <x-button variant="primary" wire:click="save" wire:loading.attr="disabled" wire:target="save">
                     {{ __('admin.compatibility.save') }}
@@ -63,5 +63,43 @@
         </x-section>
         @endforeach
         <p class="mt-3 text-xs text-text-muted">{{ __('admin.compatibility.width_note') }}</p>
+    @endif
+
+    {{-- Accessory type × device category (AccessoryMatchService). Saved by the same Save button. --}}
+    @if ($accessoryType && $deviceCategories->isNotEmpty())
+        <x-section :title="__('admin.compatibility.accessory_heading')" flush class="mt-8" wire:key="matrix-accessories">
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[32rem] text-sm">
+                    <caption class="sr-only">{{ __('admin.compatibility.accessory_heading') }}</caption>
+                    <thead>
+                        <tr class="border-b border-border bg-surface-subtle">
+                            <th scope="col" class="px-4 py-3 text-left font-medium text-text-secondary">{{ __('admin.compatibility.accessory_type') }}</th>
+                            @foreach ($deviceCategories as $device)
+                                <th scope="col" class="px-3 py-3 text-center font-medium text-text-secondary">{{ $device->name[$locale] ?? ($device->name[$fallback] ?? '') }}</th>
+                            @endforeach
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($accessoryType->options as $type)
+                            <tr class="border-b border-border last:border-b-0" wire:key="accessory-type-{{ $type->id }}">
+                                <th scope="row" class="px-4 py-2 text-left font-semibold text-text-primary">{{ $label($type) }}</th>
+                                @foreach ($deviceCategories as $device)
+                                    <td class="px-3 py-1 text-center">
+                                        <div class="inline-flex justify-center">
+                                            <x-checkbox
+                                                wire:model="accessoryPairs"
+                                                value="{{ $type->id }}:{{ $device->id }}"
+                                                :label="$label($type).' + '.($device->name[$locale] ?? ($device->name[$fallback] ?? ''))"
+                                                :sr-only="true" />
+                                        </div>
+                                    </td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </x-section>
+        <p class="mt-3 text-xs text-text-muted">{{ __('admin.compatibility.accessory_note') }}</p>
     @endif
 </div>

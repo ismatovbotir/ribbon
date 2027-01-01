@@ -316,6 +316,7 @@ class LabelPicture
 
         $svg = '<defs>'
             .'<linearGradient id="'.$id.'s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".28" stop-color="#fff" stop-opacity=".07"/><stop offset=".72" stop-color="#000" stop-opacity=".06"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>'
+            .'<linearGradient id="'.$id.'h" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5A4226"/><stop offset=".6" stop-color="#8A683C"/><stop offset="1" stop-color="#A9824F"/></linearGradient>'
             .'<radialGradient id="'.$id.'f" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></radialGradient>'
             .'<linearGradient id="'.$id.'h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset=".12" stop-color="#000" stop-opacity="0"/></linearGradient>'
             .'<clipPath id="'.$id.'c"><rect x="'.$n($left).'" y="'.$n($stripTop).'" width="'.$n($width).'" height="'.$n($stripBottom - $stripTop).'"/></clipPath>'
@@ -338,7 +339,7 @@ class LabelPicture
         }
 
         $svg .= $ellipse($right, $rCore, 'fill="#D8B483" stroke="#A9824F" stroke-width="1" '.$thin)
-            .$ellipse($right, $rHole, 'fill="#FAFAFA" stroke="rgba(21,24,27,.3)" stroke-width=".8" '.$thin);
+            .$ellipse($right, $rHole, 'fill="url(#'.$id.'h)" stroke="#6E5230" stroke-width=".8" '.$thin);
 
         $labelLeft = $left + $edge;
         [$labelTop, $labelBottom] = $this->textile ? [null, null] : [$wound[1], $wound[2]];

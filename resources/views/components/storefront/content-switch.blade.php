@@ -1,9 +1,11 @@
-@props(['current' => 'articles'])
+@props(['current' => 'all'])
 
-{{-- Articles | News switch (spec 19 section 5): two real links to different pages, not a tablist. --}}
+{{-- All | Articles | News (spec 19 section 5): real links to different addresses, not a tablist.
+     Shown only while there is published news. --}}
 @php
     $items = [
-        'articles' => ['label' => __('storefront.articles.type.article'), 'url' => route('storefront.articles.index')],
+        'all' => ['label' => __('storefront.articles.type.all'), 'url' => route('storefront.articles.index')],
+        'articles' => ['label' => __('storefront.articles.type.article'), 'url' => route('storefront.articles.index', ['only' => 'articles'])],
         'news' => ['label' => __('storefront.articles.type.news'), 'url' => route('storefront.news.index')],
     ];
 @endphp
@@ -13,7 +15,7 @@
             href="{{ $item['url'] }}"
             wire:navigate
             @if ($current === $key) aria-current="page" @endif
-            class="flex h-11 shrink-0 items-center border-b-2 px-4 text-sm font-medium {{ $current === $key ? 'border-accent-700 text-accent-800' : 'border-transparent text-text-secondary hover:text-text-primary' }}"
+            class="flex h-11 shrink-0 items-center border-b-2 px-4 text-sm {{ $current === $key ? 'border-accent-700 font-semibold text-accent-800' : 'border-transparent font-medium text-text-secondary hover:text-text-primary' }}"
         >{{ $item['label'] }}</a>
     @endforeach
 </nav>

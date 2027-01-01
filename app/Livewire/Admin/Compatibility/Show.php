@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin\Compatibility;
 
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Services\AccessoryMatchService;
 use App\Services\RibbonLabelCompatibilityService;
 use Livewire\Component;
 
@@ -19,6 +20,9 @@ class Show extends Component
     /** @var array<int, string> "typeOptionId:materialOptionId" */
     public array $pairs = [];
 
+    /** @var array<int, string> "accessoryTypeOptionId:categoryId", see AccessoryMatchService */
+    public array $accessoryPairs = [];
+
     protected function adminAccess(): ?string
     {
         return 'super-admin';
@@ -29,6 +33,7 @@ class Show extends Component
         $this->authorizeSuperAdmin();
 
         $this->pairs = RibbonLabelCompatibilityService::pairKeys();
+        $this->accessoryPairs = AccessoryMatchService::pairKeys();
     }
 
     public function save(): void
@@ -38,11 +43,15 @@ class Show extends Component
         $this->validate([
             'pairs' => ['array'],
             'pairs.*' => ['string', 'regex:/^\d+:\d+$/'],
+            'accessoryPairs' => ['array'],
+            'accessoryPairs.*' => ['string', 'regex:/^\d+:\d+$/'],
         ]);
 
         RibbonLabelCompatibilityService::sync($this->pairs);
+        AccessoryMatchService::sync($this->accessoryPairs);
 
         $this->pairs = RibbonLabelCompatibilityService::pairKeys();
+        $this->accessoryPairs = AccessoryMatchService::pairKeys();
 
         session()->flash('status', __('admin.compatibility.saved'));
     }
@@ -52,6 +61,8 @@ class Show extends Component
         return view('livewire.admin.compatibility.show', [
             'typeParameter' => RibbonLabelCompatibilityService::typeParameter(),
             'materialParameters' => RibbonLabelCompatibilityService::materialParameters(),
+            'accessoryType' => AccessoryMatchService::typeParameter(),
+            'deviceCategories' => AccessoryMatchService::deviceCategories(),
         ])->layout('layouts.admin', [
             'title' => __('admin.compatibility.title'),
             'breadcrumb' => [

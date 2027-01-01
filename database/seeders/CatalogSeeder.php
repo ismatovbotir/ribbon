@@ -62,6 +62,11 @@ class CatalogSeeder extends Seeder
         LabelColourSeeder::apply();
         TextileColourPickerSeeder::apply();
         RibbonFormSeeder::apply();
+        PrinterFormSeeder::apply();
+        ScannerFormSeeder::apply();
+        PdaFormSeeder::apply();
+        AccessoryFormSeeder::apply();
+        ProductModelSeeder::apply();
         ParameterFormLayoutSeeder::apply();
 
         $this->command?->info('Catalog structure seeded: '.count($this->catalog()).' categories.');
@@ -75,7 +80,7 @@ class CatalogSeeder extends Seeder
     private function catalog(): array
     {
         $printer = [
-            [['Resolution', 'Разрешение', 'Rezolyutsiya'], 'select_single', true, true, ['203 dpi', '300 dpi', '600 dpi']],
+            [['Resolution', 'Разрешение', 'Tiniqlik'], 'select_single', true, true, ['203 dpi', '300 dpi', '600 dpi']],
             [['Max print width', 'Макс. ширина печати', 'Maks. bosma kengligi'], 'number', true, true, 'mm'],
             [['Ribbon: max width', 'Риббон: макс. ширина', 'Ribbon: maks. kenglik'], 'number', true, false, 'mm'],
             [['Ribbon: max length', 'Риббон: макс. длина', 'Ribbon: maks. uzunlik'], 'number', true, true, 'm'],
@@ -162,26 +167,6 @@ class CatalogSeeder extends Seeder
                 'parameters' => $printer,
             ],
             [
-                'name' => ['Printheads & spare parts', 'Печатающие головки и запчасти', 'Bosma kallaklar va ehtiyot qismlar'],
-                'icon' => 'printhead',
-                'parameters' => [
-                    [['Part type', 'Тип детали', 'Qism turi'], 'select_single', true, true, [
-                        ['Printhead', 'Печатающая головка', 'Bosma kallak'], ['Platen roller', 'Прижимной вал', 'Bosuvchi val'],
-                        ['Cutter module', 'Модуль отрезчика', 'Kesgich moduli'], ['Peeler module', 'Модуль отделителя', 'Ajratgich moduli'],
-                        ['Rewinder module', 'Модуль подмотчика', "O'ragich moduli"], ['Sensor', 'Датчик', 'Sensor'],
-                        ['Belt', 'Ремень', 'Tasma'], ['Main board', 'Материнская плата', 'Asosiy plata'],
-                        ['Power supply', 'Блок питания', 'Quvvat bloki'], ['Other', 'Другое', 'Boshqa'],
-                    ]],
-                    [['Fits printer models', 'Подходит к моделям', 'Mos printer modellari'], 'text', true, false, null],
-                    // Required only when Part type = Printhead — conditional
-                    // rules aren't modelled yet, so optional for now.
-                    [['Resolution', 'Разрешение', 'Rezolyutsiya'], 'select_single', false, true, ['203 dpi', '300 dpi', '600 dpi']],
-                    [['Original / compatible', 'Оригинал / совместимый', 'Original / mos'], 'select_single', true, true, [
-                        ['Original (OEM)', 'Оригинал (OEM)', 'Original (OEM)'], ['Compatible', 'Совместимый', 'Mos'],
-                    ]],
-                ],
-            ],
-            [
                 'name' => ['Barcode scanners', 'Сканеры штрих-кодов', 'Shtrix-kod skanerlari'],
                 'icon' => 'scanner',
                 'parameters' => [
@@ -222,49 +207,6 @@ class CatalogSeeder extends Seeder
                         ['Manual', 'Ручной', "Qo'lda"], ['Powered', 'С приводом', 'Elektr yuritmali'],
                         ['Semi-automatic', 'Полуавтоматический', 'Yarim avtomatik'], ['Fully automatic', 'Автоматический', "To'liq avtomatik"],
                     ]],
-                ],
-            ],
-            [
-                // Proposed 2026-11-02, awaiting owner confirmation — see categories.md §9.
-                // Brand = vendor (Seagull Scientific, Loftware, TEKLYNX, Zebra);
-                // model = product line (BarTender, NiceLabel, CODESOFT, ZebraDesigner).
-                // One licence is priced as unit `pcs`.
-                'name' => ['Label design & printing software', 'ПО для дизайна и печати этикеток', 'Yorliq dizayni va chop etish dasturlari'],
-                'icon' => 'software',
-                'parameters' => [
-                    [['Edition', 'Редакция', 'Nashr'], 'select_single', true, true, [
-                        'Starter', 'Designer', 'Professional', 'Automation', 'Enterprise', 'Cloud',
-                        ['Free', 'Бесплатная', 'Bepul'], ['Other', 'Другая', 'Boshqa'],
-                    ]],
-                    [['License type', 'Тип лицензии', 'Litsenziya turi'], 'select_single', true, true, [
-                        ['Perpetual', 'Бессрочная', 'Muddatsiz'],
-                        ['Subscription (annual)', 'Подписка (год)', 'Obuna (yillik)'],
-                        ['Subscription (monthly)', 'Подписка (месяц)', 'Obuna (oylik)'],
-                    ]],
-                    [['Deployment', 'Развёртывание', 'O\'rnatish'], 'select_multiple', true, true, [
-                        ['Windows desktop', 'Windows (локально)', 'Windows (lokal)'],
-                        ['Server / network', 'Сервер / сеть', 'Server / tarmoq'],
-                        ['Cloud / web', 'Облако / веб', 'Bulut / veb'],
-                    ]],
-                    [['Printers licensed', 'Принтеров в лицензии', 'Litsenziyadagi printerlar'], 'number', false, true, 'printers'],
-                    [['Users / seats', 'Пользователей / мест', 'Foydalanuvchilar / o\'rinlar'], 'number', false, true, 'users'],
-                    [['Features', 'Возможности', 'Imkoniyatlar'], 'select_multiple', false, true, [
-                        ['Database connection', 'Подключение к базам данных', 'Ma\'lumotlar bazasiga ulanish'],
-                        ['ERP / SAP integration', 'Интеграция с ERP / SAP', 'ERP / SAP integratsiyasi'],
-                        ['Print automation', 'Автоматизация печати', 'Chop etishni avtomatlashtirish'],
-                        ['RFID encoding', 'Кодирование RFID', 'RFID kodlash'],
-                        ['Web / mobile printing', 'Печать из веба / мобильных', 'Veb / mobil chop etish'],
-                        ['Audit & approval (GMP / FDA)', 'Аудит и согласование (GMP / FDA)', 'Audit va tasdiqlash (GMP / FDA)'],
-                    ]],
-                    [['Interface language', 'Язык интерфейса', 'Interfeys tili'], 'select_multiple', false, true, [
-                        ['Russian', 'Русский', 'Rus'], ['English', 'Английский', 'Ingliz'], ['Uzbek', 'Узбекский', 'O\'zbek'],
-                    ]],
-                    [['Delivery', 'Поставка', 'Yetkazish'], 'select_single', false, false, [
-                        ['Electronic licence key', 'Электронный ключ', 'Elektron kalit'],
-                        ['USB dongle', 'USB-ключ', 'USB kalit'],
-                        ['Boxed', 'Коробочная версия', 'Qutili versiya'],
-                    ]],
-                    [['Support / maintenance included', 'Поддержка / обновления включены', 'Qo\'llab-quvvatlash kiritilgan'], 'select_single', false, true, self::YES_NO],
                 ],
             ],
         ];

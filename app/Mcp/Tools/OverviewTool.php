@@ -36,6 +36,8 @@ class OverviewTool extends RibbonTool
             ],
             'products' => [
                 'pending_review' => Product::where('status', 'pending')->count(),
+                // Live, added or changed by a seller, not yet ticked "I saw it".
+                'not_seen' => Product::query()->notSeen()->count(),
                 'live_on_storefront' => Product::visibleOnStorefront()->count(),
             ],
             'leads' => [

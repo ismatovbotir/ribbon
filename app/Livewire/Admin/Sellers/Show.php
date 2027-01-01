@@ -4,6 +4,7 @@ namespace App\Livewire\Admin\Sellers;
 
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Seller;
+use App\Models\SellerVatRequest;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\SubscriptionService;
@@ -227,6 +228,33 @@ class Show extends Component
     public ?string $correctDate = null;
 
     public string $correctReason = '';
+
+    public string $vatReason = '';
+
+    /** Super Admin only: the Moderator sees the status, not the buttons. */
+    public function canSetVat(): bool
+    {
+        return Gate::allows('super-admin');
+    }
+
+    /** Sets the VAT status or declines the seller's open request; see Seller::answerVat(). */
+    public function answerVat(string $decision): void
+    {
+        $this->authorizeSuperAdmin();
+
+        abort_unless(in_array($decision, SellerVatRequest::DECISIONS, true), 404);
+        $this->validate(['vatReason' => ['nullable', 'string', 'max:'.SellerVatRequest::REASON_MAX]]);
+
+        if (! $this->seller->answerVat($this->actingAdmin(), $decision, $this->vatReason)) {
+            $this->addError('vatReason', __('admin.sellers.vat_no_request'));
+
+            return;
+        }
+
+        $this->vatReason = '';
+        $this->seller->refresh();
+        session()->flash('status', __('admin.sellers.vat_saved'));
+    }
 
     protected function canManageSubscriptions(): bool
     {

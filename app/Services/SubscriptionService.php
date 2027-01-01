@@ -150,12 +150,13 @@ class SubscriptionService
     }
 
     /**
-     * Called when a product is approved. Starts the seller's free period
-     * if this is a paid category and the period is still waiting. A rule of
-     * the platform, not a staff decision, so a Moderator's approval starts
-     * it too; the approver is recorded in the payment and audit rows.
+     * Called when a product goes live: published by its seller (no staff
+     * member, $approver is null) or approved by staff. Starts the seller's
+     * free period if this is a paid category and the period is still
+     * waiting. A rule of the platform, not a staff decision; a staff
+     * approver is recorded in the payment and audit rows.
      */
-    public function startFreePeriod(Product $product, User $approver): void
+    public function startFreePeriod(Product $product, ?User $approver = null): void
     {
         if (! $product->category?->requires_subscription) {
             return;
@@ -170,7 +171,7 @@ class SubscriptionService
 
             [$start, $end] = $this->freePeriodFrom(today());
             $months = (int) config('ribbon.free_period.months');
-            $note = 'Free period: first product in a paid category approved.';
+            $note = 'Free period: first product in a paid category went live.';
 
             $seller->forceFill(['free_period_starts_on' => $start, 'subscription_paid_until' => $end])->save();
 
@@ -180,7 +181,7 @@ class SubscriptionService
                 'months' => $months,
                 'period_start' => $start,
                 'period_end' => $end,
-                'recorded_by' => $approver->id,
+                'recorded_by' => $approver?->id,
                 'note' => $note,
             ]);
 
@@ -277,11 +278,11 @@ class SubscriptionService
         });
     }
 
-    private function audit(Seller $seller, User $admin, string $action, ?Carbon $old, ?Carbon $new, ?int $amount, ?int $months, ?string $note): void
+    private function audit(Seller $seller, ?User $admin, string $action, ?Carbon $old, ?Carbon $new, ?int $amount, ?int $months, ?string $note): void
     {
         SellerSubscriptionAudit::create([
             'seller_id' => $seller->id,
-            'user_id' => $admin->id,
+            'user_id' => $admin?->id,
             'action' => $action,
             'old_paid_until' => $old,
             'new_paid_until' => $new,

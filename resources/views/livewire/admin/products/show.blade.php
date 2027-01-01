@@ -74,7 +74,15 @@
         @if ($product->status !== 'approved')
             <x-button variant="primary" wire:click="approve" wire:loading.attr="disabled" wire:target="approve">{{ __('admin.ui.approve') }}</x-button>
         @else
-            <span class="self-center text-sm text-text-muted">{{ __('admin.ui.already_approved') }}</span>
+            @can('super-admin')
+                @if ($product->isNotSeen())
+                    <x-button variant="primary" wire:click="markSeen" wire:loading.attr="disabled" wire:target="markSeen">{{ __('admin.ui.i_saw_it') }}</x-button>
+                @else
+                    <span class="self-center text-sm text-text-muted">{{ __('admin.ui.seen_and_live') }}</span>
+                @endif
+            @else
+                <span class="self-center text-sm text-text-muted">{{ __('admin.ui.already_approved') }}</span>
+            @endcan
         @endif
         @if (in_array($product->status, ['pending', 'approved'], true))
             <x-menu :title="__('admin.ui.more_decisions')" :label="__('admin.ui.more')">

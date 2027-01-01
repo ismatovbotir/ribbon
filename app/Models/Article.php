@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\FlushesNavMenu;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -90,6 +91,12 @@ class Article extends Model
     public function isPublished(): bool
     {
         return $this->published_at !== null && ! $this->published_at->isFuture();
+    }
+
+    /** The query form of isPublished(). */
+    public function scopePublished(Builder $query): Builder
+    {
+        return $query->whereNotNull('published_at')->where('published_at', '<=', now());
     }
 
     /** Absolute storefront address in one language. */

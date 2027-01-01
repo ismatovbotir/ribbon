@@ -15,6 +15,7 @@ use App\Models\Seller;
 use App\Services\SubscriptionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -194,22 +195,25 @@ class SellerProductsByCategoryTest extends TestCase
             ->assertOk()
             ->assertDontSee($this->paid->sellerCreateUrl(), false);
 
-        // The address is /seller/products/{slug}; the id and old ?category= links still arrive there.
-        $this->assertStringEndsWith('/seller/products/'.$this->free->slug[app()->getLocale()], $this->free->sellerProductsUrl());
-        $this->get('/seller/products/'.$this->free->id)->assertOk()->assertSee($mine->name);
-        $this->get('/seller/products?category='.$this->free->id)->assertRedirect($this->free->sellerProductsUrl());
-        $this->get('/seller/products/no-such-category')->assertNotFound();
+        // The address is /seller/category/{uuid}; the old slug and id addresses are gone.
+        $this->assertTrue(Str::isUuid($this->free->uuid));
+        $this->assertStringEndsWith('/seller/category/'.$this->free->uuid, $this->free->sellerProductsUrl());
+        $this->get('/seller/category/'.Str::uuid())->assertNotFound();
+        $this->get('/seller/category/'.$this->free->id)->assertNotFound();
+        $this->get('/seller/category/'.$this->free->slug[app()->getLocale()])->assertNotFound();
+        $this->get('/seller/products/'.$this->free->slug[app()->getLocale()])->assertNotFound();
+        $this->get('/seller/products/'.$this->free->id)->assertNotFound();
+        // "All products" lists every category's products.
+        $this->get('/seller/products')->assertOk()->assertSee($mine->name);
         // A product's own address still opens the product.
         $this->get(route('seller.products.edit', $mine))->assertOk();
 
-        // The bare create address goes back to the lists; from a category it opens.
-        $this->get(route('seller.products.create'))->assertRedirect(route('seller.products.index'));
-        $this->assertStringEndsWith('/seller/products/'.$this->free->slug[app()->getLocale()].'/create', $this->free->sellerCreateUrl());
+        // A product is created from its category: /seller/category/{uuid}/create.
+        $this->assertStringEndsWith('/seller/category/'.$this->free->uuid.'/create', $this->free->sellerCreateUrl());
         $this->get($this->free->sellerCreateUrl())->assertOk();
-        $this->get('/seller/products/'.$this->free->id.'/create')->assertOk();
-        $this->get('/seller/products/no-such-category/create')->assertNotFound();
-        // The old address still arrives at the new one.
-        $this->get(route('seller.products.create', ['category' => $this->free->id]))->assertRedirect($this->free->sellerCreateUrl());
+        $this->get('/seller/category/'.Str::uuid().'/create')->assertNotFound();
+        $this->get('/seller/products/create')->assertNotFound();
+        $this->get('/seller/products/'.$this->free->slug[app()->getLocale()].'/create')->assertNotFound();
     }
 
     public function test_locked_category_still_shows_existing_products(): void
@@ -243,17 +247,17 @@ class SellerProductsByCategoryTest extends TestCase
     {
         $this->actAs($this->seller());
 
-        Livewire::test(ProductsCreate::class, ['category' => $this->free->slug['uz']])
+        Livewire::test(ProductsCreate::class, ['category' => $this->free->uuid])
             ->assertSet('categoryId', $this->free->id)
             ->assertSet('categoryFixed', true)
-            ->assertSee(__('sellers.products.create.category_change'));
+            ->assertDontSeeHtml('for="field-categoryId"');
     }
 
     public function test_fixed_category_cannot_be_swapped_from_client(): void
     {
         $this->actAs($this->seller(today()->addMonth()->toDateString()));
 
-        Livewire::test(ProductsCreate::class, ['category' => $this->free->slug['uz']])
+        Livewire::test(ProductsCreate::class, ['category' => $this->free->uuid])
             ->set('categoryId', $this->paid->id)
             ->assertForbidden();
     }
@@ -262,7 +266,7 @@ class SellerProductsByCategoryTest extends TestCase
     {
         $this->actAs($this->seller());
 
-        Livewire::test(ProductsCreate::class, ['category' => $this->paid->slug['uz']])
+        Livewire::test(ProductsCreate::class, ['category' => $this->paid->uuid])
             ->assertSet('categoryFixed', false)
             ->assertSet('categoryId', null)
             ->assertHasErrors(['categoryId']);
@@ -317,13 +321,13 @@ class SellerProductsByCategoryTest extends TestCase
         $this->actAs($seller);
 
         // With no brand name entered, the company name is the brand, and it is preselected for ribbons.
-        $form = Livewire::test(ProductsCreate::class, ['category' => 'tapes-uz']);
+        $form = Livewire::test(ProductsCreate::class, ['category' => $ribbons->uuid]);
         $own = Brand::where('seller_id', $seller->id)->sole();
         $this->assertSame($seller->name, $own->name);
         $form->assertSet('brandId', $own->id)->assertSee(__('sellers.brand.own_option', ['name' => $seller->name]));
 
         // Other categories have no own brand, and another company never sees it.
-        Livewire::test(ProductsCreate::class, ['category' => 'readers-uz'])->assertSet('brandId', Brand::noBrandId())->assertDontSee($seller->name.' (');
+        Livewire::test(ProductsCreate::class, ['category' => $scanners->uuid])->assertSet('brandId', Brand::noBrandId())->assertDontSee($seller->name.' (');
         $this->assertNotContains($own->id, Brand::forCategory($ribbons->id, null, $other->ownBrandIdFor($ribbons))->modelKeys());
         $this->assertNull($seller->ownBrandIdFor($scanners));
 
@@ -339,7 +343,20 @@ class SellerProductsByCategoryTest extends TestCase
         $this->actAs($other);
         Livewire::test(Index::class)->set('brandName', 'LabelStock')->call('saveBrandName')->assertHasErrors(['brandName']);
         // And cannot save a product under the first company's brand.
-        Livewire::test(ProductsCreate::class, ['category' => 'tapes-uz'])->assertDontSee('LabelStock');
+        Livewire::test(ProductsCreate::class, ['category' => $ribbons->uuid])->assertDontSee('LabelStock');
         $this->assertNotContains($own->id, Brand::forCategory($ribbons->id, null, $other->fresh()->ownBrandIdFor($ribbons))->modelKeys());
+    }
+
+    public function test_a_category_made_without_a_uuid_gets_one_for_its_address(): void
+    {
+        $category = Category::withoutEvents(fn () => $this->category('Scanners', true, 5));
+        $this->assertNull($category->fresh()->uuid);
+
+        $url = $category->fresh()->sellerProductsUrl();
+
+        $uuid = $category->fresh()->uuid;
+        $this->assertTrue(Str::isUuid($uuid));
+        $this->assertStringEndsWith('/seller/category/'.$uuid, $url);
+        $this->assertSame($url, $category->fresh()->sellerProductsUrl());
     }
 }

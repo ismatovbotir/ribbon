@@ -8,9 +8,8 @@
 >
     <div class="mx-auto flex max-w-xl items-center gap-3">
         <p class="min-w-0 flex-1 text-sm text-text-primary" aria-live="polite">
-            <span class="font-medium tabular-nums" x-text="selectionCount">{{ $count }}</span>
-            <span x-text="selectionCount === 1 ? @js(__('storefront.selection_bar.item_one')) : @js(__('storefront.selection_bar.items_other'))">{{ $count === 1 ? __('storefront.selection_bar.item_one') : __('storefront.selection_bar.items_other') }}</span>
+            <span class="font-medium tabular-nums" x-text="@js(__('storefront.selection_bar.selected')).replace(':count', selectionCount)">{{ __('storefront.selection_bar.selected', ['count' => $count]) }}</span>
         </p>
-        <x-button tag="a" variant="cta" href="{{ route('storefront.offer-request.show') }}" wire:navigate class="min-h-11 shrink-0 px-5 font-semibold">{{ __('storefront.selection_bar.send') }}</x-button>
+        <x-button tag="a" variant="cta" href="{{ route('storefront.offer-request.show') }}" x-on:click.prevent="Livewire.dispatch('open-offer-request')" class="min-h-11 shrink-0 px-5 font-semibold">{{ __('storefront.selection_bar.send') }}</x-button>
     </div>
 </div>

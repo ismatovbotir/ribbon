@@ -163,7 +163,6 @@ class Home extends Component
             'structuredData' => $structuredData,
             'navCategories' => $navCategories,
             'bottomBar' => 'selection',
-            'hideCategoryNav' => true,
             'flushMain' => true,
         ]);
     }

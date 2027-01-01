@@ -72,7 +72,7 @@ class ChatWidgetAiUiTest extends TestCase
         $this->registered()->set('text', 'I need a ribbon')->call('ask')
             ->assertSee('Good day! Happy to help.')
             ->assertSee('What kind of business are you?')
-            ->assertSeeHtml('rounded-full border border-accent-700')
+            ->assertSeeHtml('rounded-sm border border-accent-700')
             ->assertSee('Pharmacy')
             ->assertSee('Retail')
             ->assertSee(__('storefront.bot.ai_skip'))

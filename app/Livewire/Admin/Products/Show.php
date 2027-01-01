@@ -128,6 +128,16 @@ class Show extends Component
         session()->flash('status', __('admin.ui.product_approved'));
     }
 
+    /** The Super Admin's "I saw it" tick; see Index::markSeen(). */
+    public function markSeen(): void
+    {
+        $this->authorizeSuperAdmin();
+
+        if ($this->product->isNotSeen()) {
+            $this->product->markSeen($this->actingAdmin());
+        }
+    }
+
     public function openRejectForm(): void
     {
         $this->authorizeAdmin('products.moderate');

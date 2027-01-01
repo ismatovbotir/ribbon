@@ -254,7 +254,7 @@ class StorefrontNavigationContentTest extends TestCase
         $this->assertStringContainsString('Title newsy', $news);
         $this->assertStringNotContainsString('Title guide', $news);
 
-        $articles = $main($this->get('/articles')->assertOk()->getContent());
+        $articles = $main($this->get('/articles?only=articles')->assertOk()->getContent());
         $this->assertStringContainsString('Title guide', $articles);
         $this->assertStringNotContainsString('Title newsy', $articles);
     }

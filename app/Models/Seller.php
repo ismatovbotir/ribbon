@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use App\Jobs\NotifySellerOfDecision;
+use App\Jobs\NotifySellerOfVatAnswer;
 use App\Jobs\NotifyTelegramOfNewSeller;
+use App\Jobs\NotifyTelegramOfVatRequest;
 use Illuminate\Database\Eloquent\Attributes\Boot;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -66,6 +69,9 @@ class Seller extends Model
 
     public const ABOUT_MAX = 1500;
 
+    /** Columns a buyer may sort the public list by, each with its first direction. */
+    public const DIRECTORY_SORTS = ['name' => 'asc', 'region' => 'asc', 'products' => 'desc'];
+
     public static function uniqueSlug(string $name, ?int $ignoreId = null): string
     {
         $base = Str::slug($name) ?: 'company';
@@ -76,6 +82,71 @@ class Seller extends Model
         }
 
         return $slug;
+    }
+
+    /**
+     * Companies buyers may browse: approved and with at least one product on
+     * the storefront right now. The one rule for the public sellers list, the
+     * sitemap, llms.txt and any later front end.
+     */
+    public function scopeListedOnStorefront(Builder $query): Builder
+    {
+        return $query
+            ->where($query->qualifyColumn('status'), 'approved')
+            ->whereNotNull($query->qualifyColumn('slug'))
+            ->whereHas('products', fn (Builder $products) => $products->visibleOnStorefront());
+    }
+
+    /** Adds `visible_products_count`: what buyers can see of this company now. */
+    public function scopeWithVisibleProductsCount(Builder $query): Builder
+    {
+        return $query->withCount(['products as visible_products_count' => fn (Builder $products) => $products->visibleOnStorefront()]);
+    }
+
+    /**
+     * The list in the order a buyer asked for (DIRECTORY_SORTS); anything
+     * else gives the default inStorefrontOrder(), which also breaks ties.
+     */
+    public function scopeSortedForDirectory(Builder $query, string $sort, string $direction): Builder
+    {
+        if (! isset(self::DIRECTORY_SORTS[$sort]) || ! in_array($direction, ['asc', 'desc'], true)) {
+            return $query->inStorefrontOrder();
+        }
+
+        if ($sort === 'name') {
+            $query->orderByRaw('lower('.$query->getGrammar()->wrap($query->qualifyColumn('name')).') '.$direction);
+        } elseif ($sort === 'region') {
+            // By region, then city. Every company has a region (the column is required).
+            $query->orderBy(self::localizedName(Region::query()->whereColumn('regions.id', 'sellers.region_id')), $direction)
+                ->orderBy(self::localizedName(City::query()->whereColumn('cities.id', 'sellers.city_id')), $direction);
+        } else {
+            $query->orderBy('visible_products_count', $direction);
+        }
+
+        return $query->inStorefrontOrder();
+    }
+
+    /** Selects a place's name in the current language, or in the default one where it is missing. */
+    private static function localizedName(Builder $place): Builder
+    {
+        $grammar = $place->getQuery()->getGrammar();
+        $locales = config('ribbon.locales');
+        $locale = in_array(app()->getLocale(), $locales, true) ? app()->getLocale() : $locales[0];
+
+        return $place->selectRaw('coalesce('.$grammar->wrap('name->'.$locale).', '.$grammar->wrap('name->'.$locales[0]).')');
+    }
+
+    /**
+     * The public list order: most visible products first, ties by the
+     * earliest approval. Never paid or set by hand. Adds `visible_products_count`.
+     */
+    public function scopeInStorefrontOrder(Builder $query): Builder
+    {
+        return $query
+            ->withVisibleProductsCount()
+            ->orderByDesc('visible_products_count')
+            ->orderBy($query->qualifyColumn('approved_at'))
+            ->orderBy($query->qualifyColumn('id'));
     }
 
     /** The public page, shown only while the company is approved. */
@@ -248,6 +319,83 @@ class Seller extends Model
         $ownerRoleId = Role::where('type', 'seller')->where('slug', 'owner')->value('id');
 
         return $this->users()->wherePivot('role_id', $ownerRoleId)->first();
+    }
+
+    public function vatRequests(): HasMany
+    {
+        return $this->hasMany(SellerVatRequest::class);
+    }
+
+    /** The Owner's VAT re-check request that the Super Admin has not answered yet. */
+    public function openVatRequest(): ?SellerVatRequest
+    {
+        return $this->vatRequests()->whereNull('answered_at')->latest('id')->first();
+    }
+
+    /** The last answered request the Owner sent himself. */
+    public function lastVatAnswer(): ?SellerVatRequest
+    {
+        return $this->vatRequests()->whereNotNull('answered_at')->whereNotNull('requested_by')->latest('id')->first();
+    }
+
+    /**
+     * The Owner asks the Super Admin to re-check the VAT status. Only one
+     * request can be open: a second one is refused (null) until the first
+     * is answered. The Super Admin is told on Telegram.
+     */
+    public function requestVatCheck(User $owner): ?SellerVatRequest
+    {
+        $request = DB::transaction(function () use ($owner) {
+            static::whereKey($this->id)->lockForUpdate()->first();
+
+            if ($this->openVatRequest()) {
+                return null;
+            }
+
+            return $this->vatRequests()->create(['requested_by' => $owner->id, 'status_before' => $this->is_vat_payer]);
+        });
+
+        if ($request) {
+            NotifyTelegramOfVatRequest::dispatchSync($this);
+        }
+
+        return $request;
+    }
+
+    /**
+     * The Super Admin sets the VAT status (payer / not_payer) or declines
+     * the open request. Any answer closes the open request, so the Owner
+     * may ask again; with no open request the change is still recorded.
+     * A decline needs an open request. The Owner is told on Telegram.
+     */
+    public function answerVat(User $admin, string $decision, ?string $reason = null): ?SellerVatRequest
+    {
+        abort_unless(in_array($decision, SellerVatRequest::DECISIONS, true), 422);
+
+        $answer = DB::transaction(function () use ($admin, $decision, $reason) {
+            static::whereKey($this->id)->lockForUpdate()->first();
+
+            $request = $this->openVatRequest();
+
+            if (! $request && $decision === SellerVatRequest::DECLINED) {
+                return null;
+            }
+
+            $request ??= $this->vatRequests()->make(['status_before' => $this->fresh()->is_vat_payer]);
+            $request->fill(['decision' => $decision, 'reason' => filled($reason) ? trim($reason) : null, 'answered_by' => $admin->id, 'answered_at' => now()])->save();
+
+            if ($decision !== SellerVatRequest::DECLINED) {
+                $this->forceFill(['is_vat_payer' => $decision === SellerVatRequest::PAYER])->save();
+            }
+
+            return $request;
+        });
+
+        if ($answer?->requested_by) {
+            NotifySellerOfVatAnswer::dispatchSync($answer);
+        }
+
+        return $answer;
     }
 
     /**

@@ -106,6 +106,7 @@ class Search extends Component
                 $q->where('name', 'like', "%{$term}%")
                     // The seller's article, as a buyer reads it off a box or an old invoice.
                     ->orWhere('article', 'like', "%{$term}%")
+                    ->orWhere('model', 'like', "%{$term}%")
                     ->orWhereHas('brand', fn (Builder $q2) => $q2->where('name', 'like', "%{$term}%"))
                     ->orWhereHas('category', fn (Builder $q2) => $q2->where("name->{$locale}", 'like', "%{$term}%"));
             });

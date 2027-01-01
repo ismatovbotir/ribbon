@@ -37,6 +37,11 @@ class Category extends Model
             // Sellers may sell here under their own brand: see Seller::ownBrand().
             'allows_seller_brand' => 'boolean',
             'requires_article' => 'boolean',
+            'requires_model' => 'boolean',
+            // The model is shown but may stay empty (accessories).
+            'asks_model' => 'boolean',
+            // The seller may describe the product in free text.
+            'asks_description' => 'boolean',
             'sort_order' => 'integer',
             'guide_article_id' => 'integer',
         ];
@@ -108,12 +113,10 @@ class Category extends Model
         });
     }
 
-    /** The seller panel's list of this category: /seller/products/{slug}. */
+    /** The seller panel's list of this category: /seller/category/{uuid}. */
     public function sellerProductsUrl(): string
     {
-        $slug = $this->slug[app()->getLocale()] ?? $this->slug[config('ribbon.locales')[0]] ?? null;
-
-        return route('seller.products.category', ['category' => $slug ?: $this->id]);
+        return route('seller.products.category', ['category' => $this->sellerUuid()]);
     }
 
     /** Every unit there is, smallest first. */
@@ -137,24 +140,46 @@ class Category extends Model
         return __('sellers.products.unit.pcs').($this->pcs_is_roll ? ' ('.__('sellers.products.unit.roll').')' : '');
     }
 
-    /** Where a seller adds a product to this category: /seller/products/{slug}/create. */
+    /** Where a seller adds a product to this category: /seller/category/{uuid}/create. */
     public function sellerCreateUrl(): string
     {
-        $slug = $this->slug[app()->getLocale()] ?? $this->slug[config('ribbon.locales')[0]] ?? null;
-
-        return route('seller.products.category.create', ['category' => $slug ?: $this->id]);
+        return route('seller.products.category.create', ['category' => $this->sellerUuid()]);
     }
 
-    /** Found by its slug in any language, or by its id. */
-    public static function findBySlugOrId(string $value): ?self
+    /** The form shows a model box: required for devices, optional where the category only asks. */
+    public function asksModel(): bool
     {
-        $query = static::query();
+        return (bool) ($this->requires_model || $this->asks_model);
+    }
 
-        foreach (config('ribbon.locales') as $locale) {
-            $query->orWhere("slug->{$locale}", $value);
+    /**
+     * The uuid of the seller panel's addresses. A category made without
+     * model events (the database seeder, a bulk insert) has none yet, so it
+     * gets one here, once.
+     */
+    public function sellerUuid(): string
+    {
+        if (! $this->uuid) {
+            $this->uuid = static::query()->whereKey($this->getKey())->value('uuid') ?: (string) Str::uuid();
+            static::query()->whereKey($this->getKey())->whereNull('uuid')->update(['uuid' => $this->uuid]);
+            $this->syncOriginalAttribute('uuid');
         }
 
-        return $query->first() ?? (ctype_digit($value) ? static::find((int) $value) : null);
+        return $this->uuid;
+    }
+
+    /** Found by the uuid the seller panel's addresses carry. */
+    public static function findByUuid(string $uuid): ?self
+    {
+        return Str::isUuid($uuid) ? static::query()->where('uuid', $uuid)->first() : null;
+    }
+
+    /** Every category gets its uuid when it is created. */
+    protected static function booted(): void
+    {
+        static::creating(function (Category $category) {
+            $category->uuid ??= (string) Str::uuid();
+        });
     }
 
     /** The parameters sellers fill and buyers see. */

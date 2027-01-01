@@ -55,7 +55,7 @@
             @endif
 
             @if ($otherRows->isNotEmpty())
-                <dl class="overflow-hidden rounded-md border border-border bg-surface">
+                <dl class="overflow-hidden rounded-md border border-border-strong bg-surface">
                     @foreach ($otherRows as $r)
                         <div class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 border-b border-border px-4 py-3 last:border-b-0 sm:grid-cols-[9rem_minmax(0,1fr)]">
                             <dt class="text-sm text-text-secondary">{{ $r['label'] }}</dt>
@@ -93,7 +93,7 @@
         </section>
 
         <section aria-labelledby="contact-form" class="rounded-md border border-border-strong bg-surface p-4 md:p-6 lg:sticky lg:top-24">
-            <h2 id="contact-form" class="text-lg font-semibold text-text-primary">{{ __('storefront.contact.form_title') }}</h2>
+            <h2 id="contact-form" class="text-lg font-semibold text-text-primary md:text-xl">{{ __('storefront.contact.form_title') }}</h2>
 
             @if ($submitted)
                 <x-alert variant="success" class="mt-4 mb-0">{{ __('storefront.contact.success', ['phone' => $phone]) }}</x-alert>

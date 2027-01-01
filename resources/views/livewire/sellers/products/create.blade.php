@@ -57,7 +57,7 @@
                 <h2 class="text-lg font-semibold text-text-primary">{{ __('sellers.products.create.section_specifications') }}</h2>
             </div>
             {{-- Category, brand and, where the category asks for it, the article: one line. --}}
-            <div @class(['grid grid-cols-1 gap-4 p-5 sm:grid-cols-2', 'lg:grid-cols-3' => $this->selectedCategory?->requires_article])>
+            <div @class(['grid grid-cols-1 gap-4 p-5 sm:grid-cols-2', 'lg:grid-cols-3' => $this->selectedCategory?->requires_article || $this->selectedCategory?->asksModel()])>
                 <div>
                     @if ($categoryFixed)
                         {{-- Opened from a category's own Add button: category is fixed, only its fields show. --}}
@@ -65,7 +65,6 @@
                         <p class="flex h-9 items-center rounded-sm border border-border bg-surface-sunken px-3 text-base text-text-secondary">
                             {{ $this->selectedCategory->name[app()->getLocale()] ?? $this->selectedCategory->name[config('ribbon.locales')[0]] }}
                         </p>
-                        <a href="{{ route('seller.products.index') }}" wire:navigate class="mt-1 inline-block text-xs font-medium text-accent-700 hover:underline">{{ __('sellers.products.create.category_change') }}</a>
                     @else
                         <label for="field-categoryId" class="mb-1 block text-sm font-medium text-text-primary">
                             {{ __('sellers.products.create.category_label') }} <span class="text-danger-600">*</span>
@@ -97,6 +96,19 @@
                     @enderror
                 </div>
 
+                @if ($this->selectedCategory?->asksModel())
+                    <div>
+                        <label for="field-model" class="mb-1 block text-sm font-medium text-text-primary">
+                            {{ __('sellers.products.model.label') }} @if ($this->selectedCategory->requires_model)<span class="text-danger-600">*</span>@endif
+                        </label>
+                        <x-input id="field-model" type="text" maxlength="80" wire:model.blur="model" class="font-mono" placeholder="{{ __('sellers.products.model.placeholder') }}" :error="$errors->has('model')" aria-describedby="field-model-hint" />
+                        <p id="field-model-hint" class="mt-1 text-xs text-text-muted">{{ __('sellers.products.model.hint') }}</p>
+                        @error('model')
+                            <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                @endif
+
                 @if ($this->selectedCategory?->requires_article)
                     <div>
                         <label for="field-article" class="mb-1 block text-sm font-medium text-text-primary">
@@ -119,6 +131,17 @@
                     <p class="text-sm text-text-secondary">{{ __('sellers.products.no_parameters') }}</p>
                 @else
                     @include('livewire.sellers.products.partials.specifications', ['category' => $this->selectedCategory, 'keyPrefix' => 'create'])
+
+                    @if ($this->selectedCategory->asks_description)
+                        <div class="mt-5">
+                            <label for="field-description" class="mb-1 block text-sm font-medium text-text-primary">{{ __('sellers.products.description.label') }}</label>
+                            <x-textarea id="field-description" rows="4" maxlength="{{ \App\Models\Product::DESCRIPTION_MAX }}" wire:model.blur="description" placeholder="{{ __('sellers.products.description.placeholder') }}" :error="$errors->has('description')" aria-describedby="field-description-hint" />
+                            <p id="field-description-hint" class="mt-1 text-xs text-text-muted">{{ __('sellers.products.description.hint', ['max' => \App\Models\Product::DESCRIPTION_MAX]) }}</p>
+                            @error('description')
+                                <p class="mt-1 text-xs text-danger-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    @endif
                 @endif
             </div>
         </div>

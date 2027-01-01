@@ -6,11 +6,13 @@
             <span class="font-medium text-text-primary" aria-current="page">{{ __('storefront.news.title') }}</span>
         </nav>
 
-        <h1 id="news-heading" class="mt-2 text-xl font-semibold text-text-primary md:text-2xl">{{ __('storefront.news.title') }}</h1>
-        <p class="mx-auto mt-1 max-w-2xl text-base text-balance text-text-secondary">{{ __('storefront.news.subtitle') }}</p>
+        <h1 id="news-heading" class="mt-3 text-xl font-semibold text-text-primary md:text-2xl">{{ __('storefront.news.title') }}</h1>
+        <p class="mx-auto mt-2 max-w-2xl text-base text-balance text-text-secondary">{{ __('storefront.news.subtitle') }}</p>
     </header>
 
-    <x-storefront.content-switch current="news" />
+    @if ($hasNews)
+        <x-storefront.content-switch :current="$current" />
+    @endif
 
     @if ($articles->isEmpty())
         <div class="rounded-md border border-border-strong">
@@ -20,7 +22,7 @@
         <h2 class="sr-only">{{ __('storefront.news.list_heading') }}</h2>
         <div id="list" class="grid-balanced [--gap:1.5rem] sm:[--cols:2] lg:[--cols:3]">
             @foreach ($articles as $article)
-                <x-storefront.article-card :article="$article" wire:key="article-{{ $article->id }}" />
+                <x-storefront.article-card :article="$article" :media="$articles->getCollection()->contains(fn ($a) => filled($a->cover_image_path))" wire:key="article-{{ $article->id }}" />
             @endforeach
         </div>
 

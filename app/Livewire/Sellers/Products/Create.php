@@ -67,7 +67,7 @@ class Create extends Component
             return;
         }
 
-        $this->validateOnly('article', ['article' => Product::articleRules($this->selectedCategory, $this->seller()->id)], attributes: ['article' => __('sellers.products.article.label')]);
+        $this->validateOnly('article', ['article' => Product::articleRules($this->selectedCategory, $this->seller()->id)], attributes: ['article' => __('sellers.products.article.label'), 'model' => __('sellers.products.model.label')]);
     }
 
     /** Units the seller may add by hand on the price step. */
@@ -104,6 +104,12 @@ class Create extends Component
 
     /** The seller's own article; required for ribbons and labels, unique inside the company. */
     public ?string $article = null;
+
+    /** The device's model name; required where the category asks for one. */
+    public ?string $model = null;
+
+    /** Free-text description, where the category asks for one. */
+    public ?string $description = null;
 
     /**
      * The only seller-editable piece of `name` — appended to the end of the
@@ -175,20 +181,13 @@ class Create extends Component
         // "No Brand" is selected until the seller picks one.
         $this->brandId = Brand::noBrandId();
 
-        // The category comes from the address: /seller/products/{slug}/create.
-        if ($category !== null) {
-            $category = Category::findBySlugOrId($category);
-            abort_if($category === null || ! $category->is_active, 404);
-        } else {
-            // Old links (/seller/products/create?category=3) go to the
-            // category's own address; the bare one goes back to the lists.
-            if (request()->routeIs('seller.products.create')) {
-                $old = Category::where('is_active', true)->find(request()->integer('category'));
-                $this->redirect($old ? $old->sellerCreateUrl() : route('seller.products.index'), navigate: true);
-            }
-
+        // The category comes from the address: /seller/category/{uuid}/create.
+        if ($category === null) {
             return;
         }
+
+        $category = Category::findByUuid($category);
+        abort_if($category === null || ! $category->is_active, 404);
 
         if (! $subscriptions->canListIn($this->seller(), $category)) {
             // Fall back to the picker with an explanation, not a dead end.
@@ -255,6 +254,27 @@ class Create extends Component
         return ProductPicture::preview($this->selectedCategory, $this->parameterValues);
     }
 
+    /** The model as it is stored: trimmed, and only where the category asks for one. */
+    private function modelName(): ?string
+    {
+        return $this->selectedCategory?->asksModel() ? (trim((string) $this->model) ?: null) : null;
+    }
+
+    /** Refuses a second product with the same brand, model and specifications. */
+    private function notADuplicate(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) {
+            // Where the model is optional, two products without one are not compared.
+            $twin = $this->modelName() || $this->selectedCategory?->requires_model
+                ? Product::duplicateOf($this->selectedCategory, $this->seller()->id, $this->previewName())
+                : null;
+
+            if ($twin) {
+                $fail(__('sellers.products.model.duplicate', ['name' => $twin->name]));
+            }
+        };
+    }
+
     #[Computed]
     public function previewName(): string
     {
@@ -264,6 +284,7 @@ class Create extends Component
             $this->parameterValues,
             $this->nameExtra,
             config('ribbon.locales')[0],
+            $this->modelName(),
         );
     }
 
@@ -286,6 +307,8 @@ class Create extends Component
             $this->selectedCategory->parameters,
             $this->parameterValues,
             $this->nameExtra,
+            null,
+            $this->modelName(),
         )['slug'];
     }
 
@@ -469,6 +492,8 @@ class Create extends Component
                 // Only a brand offered in the chosen category.
                 'brandId' => ['required', Rule::in(Brand::forCategory($this->categoryId ?: null, null, $this->ownBrandId())->modelKeys())],
                 'article' => Product::articleRules($this->selectedCategory, $this->seller()->id),
+                'model' => [...Product::modelRules($this->selectedCategory), $this->notADuplicate()],
+                'description' => Product::descriptionRules(),
                 ...($this->selectedCategory ? $this->parameterRules($this->selectedCategory) : []),
             ],
             2 => [
@@ -493,7 +518,7 @@ class Create extends Component
         $this->step = max(1, min(self::STEPS, $this->step));
 
         if ($rules = $this->stepRules($this->step)) {
-            $this->validate($rules, attributes: ['article' => __('sellers.products.article.label')]);
+            $this->validate($rules, attributes: ['article' => __('sellers.products.article.label'), 'model' => __('sellers.products.model.label')]);
         }
 
         $this->step = min(self::STEPS, $this->step + 1);
@@ -544,7 +569,7 @@ class Create extends Component
             }
 
             try {
-                $this->validate($rules, attributes: ['article' => __('sellers.products.article.label')]);
+                $this->validate($rules, attributes: ['article' => __('sellers.products.article.label'), 'model' => __('sellers.products.model.label')]);
             } catch (ValidationException $e) {
                 $this->step = $step;
 
@@ -554,12 +579,17 @@ class Create extends Component
 
         $seller = $this->seller();
 
+        // An empty core width is the ribbon's own width.
+        $this->parameterValues = Product::withCoreWidth($category->parameters, $this->parameterValues);
+
         $product = DB::transaction(function () use ($seller, $category) {
             $composed = Product::composeNameAndSlug(
                 Brand::find($this->brandId),
                 $category->parameters,
                 $this->parameterValues,
                 $this->nameExtra,
+                null,
+                $this->modelName(),
             );
 
             // The pcs price row is auto-created by Product::bootProduct() —
@@ -571,6 +601,8 @@ class Create extends Component
                 'category_id' => $category->id,
                 'brand_id' => $this->brandId,
                 'article' => trim((string) $this->article) ?: null,
+                'model' => $this->modelName(),
+                'description' => Product::cleanDescription($category, $this->description),
                 'name' => $composed['name'],
                 'name_extra' => $this->nameExtra,
                 'slug' => $composed['slug'],
@@ -612,6 +644,9 @@ class Create extends Component
                     'sort_order' => $index,
                 ]);
             }
+
+            // Live at once, no staff approval; the Super Admin is told and checks it afterwards.
+            $product->publish();
 
             return $product;
         });

@@ -6,6 +6,12 @@
 @endphp
 
 <div>
+    <nav aria-label="{{ __('storefront.catalog.breadcrumb_label') }}" class="no-scrollbar -mx-4 mb-3 flex items-center gap-1.5 overflow-x-auto px-4 text-sm whitespace-nowrap md:mx-0 md:px-0">
+        <a href="{{ route('storefront.home') }}" wire:navigate class="hit text-text-secondary hover:text-text-primary hover:underline">{{ __('storefront.catalog.breadcrumb_home') }}</a>
+        <span class="text-text-muted" aria-hidden="true">/</span>
+        <span class="font-medium text-text-primary" aria-current="page">{{ __('storefront.search.heading_empty') }}</span>
+    </nav>
+
     @if ($zero)
         {{-- Zero results: still the page's only H1, with a way forward (spec 18 7.2). --}}
         <section aria-labelledby="zero-title" class="text-center">

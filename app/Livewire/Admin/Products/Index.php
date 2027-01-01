@@ -4,6 +4,7 @@ namespace App\Livewire\Admin\Products;
 
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Product;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -32,6 +33,9 @@ class Index extends Component
     public string $sortDirection = 'desc';
 
     public const STATUSES = ['pending', 'approved', 'rejected', 'suspended'];
+
+    /** Not a status: live products the Super Admin has not ticked "I saw it" on. */
+    public const NOT_SEEN = 'not_seen';
 
     /**
      * Columns a staff member is allowed to sort this table by.
@@ -78,6 +82,18 @@ class Index extends Component
         $this->resetPage();
     }
 
+    /**
+     * The Super Admin's "I saw it" tick on a live product a seller added or
+     * changed. Super Admin only: the list is his own check, not moderation.
+     */
+    public function markSeen(string $productId): void
+    {
+        $this->authorizeSuperAdmin();
+
+        $product = Product::query()->notSeen()->find($productId);
+        $product?->markSeen(Auth::user());
+    }
+
     public function clearFilters(): void
     {
         $this->authorizeAdmin('products.moderate');
@@ -96,7 +112,8 @@ class Index extends Component
             ->when($this->search !== '', function ($query) {
                 $query->where('name', 'like', "%{$this->search}%");
             })
-            ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))
+            ->when($this->status === self::NOT_SEEN, fn ($query) => $query->notSeen())
+            ->when($this->status !== '' && $this->status !== self::NOT_SEEN, fn ($query) => $query->where('status', $this->status))
             ->orderBy($sortField, $this->sortDirection)
             ->paginate(25);
 
@@ -108,6 +125,7 @@ class Index extends Component
         return view('livewire.admin.products.index', [
             'products' => $products,
             'statusCounts' => $statusCounts,
+            'notSeenCount' => Product::query()->notSeen()->count(),
             'statuses' => self::STATUSES,
             'defaultLocale' => config('ribbon.locales')[0],
         ])->layout('layouts.admin', [

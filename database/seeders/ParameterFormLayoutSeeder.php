@@ -35,32 +35,10 @@ class ParameterFormLayoutSeeder extends Seeder
             'roll' => ['Core'],
             'compat' => ['Recommended ribbon type'],
         ],
-        'Label printers' => [
-            'main' => ['Class', 'Printhead type', 'Resolution', 'Max print width', 'Print speed'],
-            'media' => ['Ribbon: max width', 'Ribbon: max length', 'Ribbon: core', 'Ribbon: ink side', 'Max media roll OD', 'Media core'],
-            'connect' => ['Interfaces', 'Printer language / emulation'],
-            'options' => ['Cutter', 'Peeler', 'Rewinder', 'RFID'],
-        ],
-        'Printheads & spare parts' => [
-            'main' => ['Part type', 'Original / compatible', 'Resolution'],
-            'compat' => ['Fits printer models'],
-        ],
-        'Barcode scanners' => [
-            'main' => ['Form factor', 'Symbologies', 'RFID'],
-            'connect' => ['Interfaces'],
-        ],
-        'PDA / mobile computers' => [
-            'main' => ['Operating system', 'Screen size', 'Scanner', 'RFID'],
-        ],
-        'Accessories' => [
-            'main' => ['Accessory type', 'Operation'],
-            'size' => ['Max media width', 'Max roll OD'],
-            'compat' => ['Fits', 'Fits printer models'],
-        ],
-        'Label design & printing software' => [
-            'main' => ['Edition', 'Features', 'Interface language'],
-            'license' => ['License type', 'Deployment', 'Printers licensed', 'Users / seats', 'Delivery', 'Support / maintenance included'],
-        ],
+        PrinterFormSeeder::CATEGORY => PrinterFormSeeder::LAYOUT,
+        ScannerFormSeeder::CATEGORY => ScannerFormSeeder::LAYOUT,
+        PdaFormSeeder::CATEGORY => PdaFormSeeder::LAYOUT,
+        AccessoryFormSeeder::CATEGORY => AccessoryFormSeeder::LAYOUT,
     ];
 
     public function run(): void

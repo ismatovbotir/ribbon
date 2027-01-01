@@ -30,7 +30,7 @@ class LlmsTxtService
         $lines = [
             '# Ribbon',
             '',
-            '> Ribbon ('.parse_url(url('/'), PHP_URL_HOST).') is a B2B marketplace for the auto-ID industry in Uzbekistan and the CIS: thermal transfer ribbons, labels, label printers, barcode scanners, mobile computers (PDA), label software and accessories. Verified Uzbek companies list products with full specifications and a visible price; buyers browse without an account and send a request for a commercial offer, or call the seller.',
+            '> Ribbon ('.parse_url(url('/'), PHP_URL_HOST).') is a B2B marketplace for the auto-ID industry in Uzbekistan and the CIS: thermal transfer ribbons, labels, label printers, barcode scanners, mobile computers (PDA) and accessories. Verified Uzbek companies list products with full specifications and a visible price; buyers browse without an account and send a request for a commercial offer, or call the seller.',
             '',
             '- There is no checkout and no online payment: a request goes to the seller, who answers the buyer directly. Delivery and payment are agreed with the seller.',
             '- Every seller is a registered Uzbek company whose tax number (STIR/INN) was checked before approval.',
@@ -58,17 +58,14 @@ class LlmsTxtService
 
         $lines[] = '- [Search]('.$this->en(route('storefront.search')).'): search all products by name, brand or specification (`?q=`).';
 
-        $sellers = Seller::query()->where('status', 'approved')->whereNotNull('slug')
-            ->whereHas('products', fn ($query) => $query->visibleOnStorefront())
-            ->withCount(['products' => fn ($query) => $query->visibleOnStorefront()])
-            ->orderByDesc('products_count')->limit(self::SELLERS)->get();
+        $sellers = Seller::query()->listedOnStorefront()->inStorefrontOrder()->limit(self::SELLERS)->get();
 
         if ($sellers->isNotEmpty()) {
             array_push($lines, '', '## Sellers', '');
 
             foreach ($sellers as $seller) {
                 $lines[] = '- ['.$this->text($seller->name).']('.$this->en(route('storefront.sellers.show', ['sellerSlug' => $seller->slug])).'): verified company, '
-                    .$seller->products_count.' '.($seller->products_count === 1 ? 'product' : 'products').' listed';
+                    .$seller->visible_products_count.' '.((int) $seller->visible_products_count === 1 ? 'product' : 'products').' listed';
             }
         }
 
